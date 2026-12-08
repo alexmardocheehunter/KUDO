@@ -1,0 +1,770 @@
+import type {
+  AdminForbiddenName,
+  AdminMember,
+  AdminPromoCreate,
+  AdminPromoRow,
+  AdminQuestion,
+  AdminReport,
+  AdminSettings,
+  AnswerRequest,
+  Candidate,
+  Flame,
+  FlamesResponse,
+  Gender,
+  InviteInfo,
+  LeaderboardResponse,
+  Me,
+  PromoPublic,
+  QuestionPublic,
+  Relation,
+  ReportResolveAction,
+  Role,
+  SessionState,
+} from "@/lib/contracts/types";
+import { ApiError, siteUrl, type HttpMethod } from "../client";
+import * as D from "./data";
+
+/**
+ * Routeur simulé : imite l'API HTTP de docs/CONTRACT.md (mêmes chemins, mêmes erreurs, mêmes formes).
+ * L'état est conservé dans localStorage (navigateur) pour survivre aux rechargements ; côté serveur il est
+ * recréé à neuf (utile seulement pour les métadonnées / images OpenGraph).
+ */
+
+const KEY = "fl_mock_db_v1";
+const MY_INVITE_CODE = "k9x2";
+
+interface MockMe {
+  id: string;
+  displayName: string;
+  gender: Gender;
+  photoUrl: string | null;
+  classNickname: string | null;
+  isAnonymous: boolean;
+  notificationsEnabled: boolean;
+  appInstalled: boolean;
+  hiddenFromPolls: boolean;
+  promoCode: string;
+}
+
+interface Db {
+  v: 1;
+  me: MockMe | null;
+  joinedAt: number;
+  openedPromos: string[];
+  session: {
+    counter: number;
+    index: number;
+    pauseUntil: number | null;
+    shuffleNonce: number;
+    shuffled: number[];
+    unlockArmedAt: number | null;
+  };
+  relations: Record<string, Relation>;
+  blocked: string[];
+  flames: Array<{ id: string; qId: string; hint: string; receivedAt: number; seen: boolean; shared: boolean }>;
+  arrivals: number;
+  invitedCount: number;
+  rejectNextPhoto: boolean;
+  admin: {
+    questions: AdminQuestion[];
+    promos: AdminPromoRow[];
+    reports: AdminReport[];
+    settings: AdminSettings;
+    forbidden: AdminForbiddenName[];
+    ambassadors: Record<string, string>;
+  };
+}
+
+function freshDb(): Db {
+  return {
+    v: 1,
+    me: null,
+    joinedAt: 0,
+    openedPromos: [],
+    session: { counter: 0, index: 1, pauseUntil: null, shuffleNonce: 0, shuffled: [], unlockArmedAt: null },
+    relations: {},
+    blocked: [],
+    flames: [],
+    arrivals: 0,
+    invitedCount: 0,
+    rejectNextPhoto: false,
+    admin: {
+      questions: D.seedAdminQuestions(),
+      promos: D.ADMIN_PROMOS.map((p) => ({ ...p })),
+      reports: D.seedAdminReports(),
+      settings: { ...D.DEFAULT_SETTINGS },
+      forbidden: D.SEED_FORBIDDEN.map((f) => ({ ...f })),
+      ambassadors: {},
+    },
+  };
+}
+
+let serverDb: Db | null = null;
+
+function load(): Db {
+  if (typeof window === "undefined") return (serverDb ??= freshDb());
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const db = JSON.parse(raw) as Db;
+      if (db.v === 1) return db;
+    }
+  } catch {
+    /* état corrompu : on repart de zéro */
+  }
+  return freshDb();
+}
+
+function save(db: Db) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(db));
+  } catch {
+    /* quota : tant pis, la démo continue en mémoire */
+  }
+}
+
+// ───────── Utilitaires ─────────
+
+const iso = (ms: number) => new Date(ms).toISOString();
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function roleOverride(): Role | "admin" | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const q = new URLSearchParams(location.search).get("fl_role");
+    if (q) sessionStorage.setItem("fl_role", q);
+    const v = sessionStorage.getItem("fl_role");
+    return v === "ambassador" || v === "player" || v === "admin" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function seedByCode(code: string): D.MockPromoSeed | null {
+  const real = D.CODE_ALIASES[code] ?? code;
+  return D.PROMOS.find((p) => p.code === real) ?? null;
+}
+
+function buildPromo(db: Db, seed: D.MockPromoSeed): PromoPublic {
+  const joined = !!db.me && db.me.promoCode === seed.code;
+  let count = seed.baseCount;
+  if (joined) {
+    count += 1 + db.invitedCount;
+    if (seed.autoFill) count += Math.min(2, Math.floor((Date.now() - db.joinedAt) / 6000));
+  }
+  const open = count >= seed.openThreshold || db.openedPromos.includes(seed.id);
+  if (open && joined && !db.openedPromos.includes(seed.id)) {
+    db.openedPromos.push(seed.id);
+    save(db);
+  }
+  return {
+    id: seed.id,
+    label: D.promoLabel(seed),
+    etablissement: seed.etablissement,
+    filiere: seed.filiere,
+    niveau: seed.niveau,
+    annee: seed.annee,
+    memberCount: count,
+    openThreshold: seed.openThreshold,
+    isOpen: open,
+    missing: open ? 0 : Math.max(0, seed.openThreshold - count),
+    scope: "promo",
+    suggestWiden: false,
+    ambassadorName: seed.ambassadorName,
+  };
+}
+
+function myPromo(db: Db): PromoPublic | null {
+  if (!db.me) return null;
+  const seed = seedByCode(db.me.promoCode);
+  return seed ? buildPromo(db, seed) : null;
+}
+
+function requireMe(db: Db): MockMe {
+  if (!db.me) throw new ApiError(401, "unauthenticated", "Pas de session.");
+  return db.me;
+}
+
+function composeMe(db: Db): Me {
+  const m = requireMe(db);
+  const ro = roleOverride();
+  return {
+    id: m.id,
+    displayName: m.displayName,
+    gender: m.gender,
+    photoUrl: m.photoUrl,
+    classNickname: m.classNickname,
+    isAnonymous: m.isAnonymous,
+    notificationsEnabled: m.notificationsEnabled,
+    appInstalled: m.appInstalled,
+    hiddenFromPolls: m.hiddenFromPolls,
+    role: ro === "ambassador" ? "ambassador" : "player",
+    isAdmin: ro === "player" || ro === "ambassador" ? false : true,
+    promo: myPromo(db),
+    flamesUnread: db.flames.filter((f) => !f.seen).length,
+    flamesTotal: db.flames.length,
+  };
+}
+
+function questionPublic(db: Db, qId: string): QuestionPublic {
+  const q = db.admin.questions.find((x) => x.id === qId) ?? D.QUESTIONS.find((x) => x.id === qId) ?? D.QUESTIONS[0];
+  return { id: q.id, text: q.text, theme: q.theme };
+}
+
+function inviteInfo(db: Db): InviteInfo {
+  const promo = myPromo(db);
+  if (!promo) throw new ApiError(404, "not_found", "Pas de promo.");
+  return {
+    code: MY_INVITE_CODE,
+    url: `${siteUrl()}/j/${MY_INVITE_CODE}`,
+    joinedCount: db.invitedCount,
+    promo,
+  };
+}
+
+function prettyLink(url: string): string {
+  return url.replace(/^https?:\/\//, "");
+}
+
+function flameToApi(db: Db, f: Db["flames"][number], invite: InviteInfo): Flame {
+  const welcome = f.hint.startsWith("Un compliment de l'équipe");
+  const locked = db.admin.settings.hintRequiresNotifications && !db.me?.notificationsEnabled && !welcome;
+  const q = questionPublic(db, f.qId);
+  const props = new URLSearchParams({
+    q: q.text,
+    label: invite.promo.label,
+    n: String(db.flames.length),
+    link: prettyLink(invite.url),
+  });
+  return {
+    id: f.id,
+    question: q,
+    hint: locked ? null : f.hint,
+    hintLocked: locked,
+    receivedAt: iso(f.receivedAt),
+    shared: f.shared,
+    seen: f.seen,
+    cardUrl: `/mock/share/flame/${f.id}?${props.toString()}`,
+  };
+}
+
+// ───────── Sondage ─────────
+
+function activeQuestions(db: Db) {
+  const list = db.admin.questions.filter((q) => q.active);
+  return list.length ? list : db.admin.questions;
+}
+
+function candidatesFor(db: Db, audience: "all" | "boys" | "girls", nonce: number): Candidate[] {
+  const pool = D.PEOPLE.filter(
+    (p) =>
+      db.relations[p.id] !== "unknown" &&
+      !db.blocked.includes(p.id) &&
+      (audience === "all" || (audience === "boys" ? p.gender === "boy" : p.gender === "girl")),
+  );
+  const rng = mulberry32(hash(`${db.session.counter}-${db.session.index}-${nonce}`));
+  const weighted = [...pool].sort((a, b) => {
+    const wa = (db.relations[a.id] === "know" ? 0.35 : 0) + rng();
+    const wb = (db.relations[b.id] === "know" ? 0.35 : 0) + rng();
+    return wb - wa;
+  });
+  return weighted.slice(0, 4).map((p) => ({
+    userId: p.id,
+    displayName: `${p.first} ${p.initial}.`,
+    photoUrl: p.photo ? D.avatarDataUrl(p.hue) : null,
+    classNickname: p.nickname,
+  }));
+}
+
+function sessionState(db: Db): SessionState {
+  const promo = myPromo(db);
+  if (!promo) throw new ApiError(401, "unauthenticated", "Pas de promo.");
+  if (!promo.isOpen) return { status: "locked", promo };
+
+  const s = db.session;
+  if (s.pauseUntil) {
+    if (s.unlockArmedAt && Date.now() - s.unlockArmedAt > 5000) {
+      // Un camarade vient de s'inscrire par ton lien : session suivante débloquée.
+      db.invitedCount += 1;
+      s.pauseUntil = null;
+      s.unlockArmedAt = null;
+      s.counter += 1;
+      s.index = 1;
+      s.shuffled = [];
+      s.shuffleNonce = 0;
+      save(db);
+    } else if (Date.now() >= s.pauseUntil) {
+      s.pauseUntil = null;
+      s.counter += 1;
+      s.index = 1;
+      s.shuffled = [];
+      s.shuffleNonce = 0;
+      save(db);
+    } else {
+      return { status: "pause", resumeAt: iso(s.pauseUntil), invite: inviteInfo(db) };
+    }
+  }
+
+  const list = activeQuestions(db);
+  const q = list[(s.counter * db.admin.settings.questionsPerSession + s.index - 1) % list.length];
+  const candidates = candidatesFor(db, q.audience, s.shuffleNonce);
+  if (candidates.length < 4) return { status: "no_candidates", promo };
+  return {
+    status: "active",
+    sessionId: `s${s.counter}`,
+    index: s.index,
+    total: db.admin.settings.questionsPerSession,
+    question: { id: q.id, text: q.text, theme: q.theme },
+    candidates,
+    shuffleAvailable: !s.shuffled.includes(s.index),
+  };
+}
+
+function answer(db: Db, body: AnswerRequest): SessionState {
+  const cur = sessionState(db);
+  if (cur.status === "locked") throw new ApiError(403, "promo_not_open", "Promo pas ouverte.");
+  if (cur.status === "pause") throw new ApiError(409, "pause_active", "Pause en cours.");
+  if (cur.status !== "active") throw new ApiError(409, "conflict", "Pas de question.");
+  if (body.sessionId !== cur.sessionId || body.questionId !== cur.question.id) {
+    throw new ApiError(409, "conflict", "Cette question n'est plus d'actualité.");
+  }
+  const s = db.session;
+  if (body.action === "shuffle") {
+    if (s.shuffled.includes(s.index)) throw new ApiError(409, "shuffle_used", "Déjà mélangé.");
+    s.shuffled.push(s.index);
+    s.shuffleNonce += 1;
+    save(db);
+    return sessionState(db);
+  }
+  // vote ou passer : on avance
+  if (s.index >= db.admin.settings.questionsPerSession) {
+    s.pauseUntil = Date.now() + db.admin.settings.pauseMinutes * 60_000;
+    s.unlockArmedAt = null;
+    // Démo : une flamme « arrive » à la fin de chaque session.
+    const arrival = D.ARRIVING_FLAMES[db.arrivals % D.ARRIVING_FLAMES.length];
+    db.arrivals += 1;
+    db.flames.push({ id: `fa${db.arrivals}`, qId: arrival.qId, hint: arrival.hint, receivedAt: Date.now(), seen: false, shared: false });
+  } else {
+    s.index += 1;
+    s.shuffleNonce = 0;
+  }
+  save(db);
+  return sessionState(db);
+}
+
+// ───────── Classement ─────────
+
+function leaderboard(db: Db): LeaderboardResponse {
+  const now = new Date();
+  const day = (now.getUTCDay() + 6) % 7; // lundi = 0
+  const monday = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - day);
+  const entry = (rank: 1 | 2 | 3, id: string, flames: number) => {
+    const p = D.PEOPLE.find((x) => x.id === id) ?? D.PEOPLE[0];
+    return {
+      rank,
+      userId: p.id,
+      displayName: `${p.first} ${p.initial}.`,
+      photoUrl: p.photo ? D.avatarDataUrl(p.hue) : null,
+      flames,
+    };
+  };
+  const rows: Array<[string, [string, number, string, number, string, number]]> = [
+    ["q01", ["u_brice", 31, "u_awa", 27, "u_koffi", 19]],
+    ["q02", ["u_yao", 28, "u_mariam", 24, "u_adjoua", 22]],
+    ["q04", ["u_awa", 35, "u_yao", 26, "u_serge", 18]],
+    ["q05", ["u_nadege", 29, "u_brice", 21, "u_fatou", 20]],
+    ["q06", ["u_ibrahim", 33, "u_junior", 25, "u_kevin", 17]],
+    ["q07", ["u_koffi", 24, "u_mariam", 23, "u_olivia", 16]],
+    ["q09", ["u_serge", 30, "u_koffi", 22, "u_brice", 15]],
+    ["q12", ["u_junior", 26, "u_salimata", 21, "u_moussa", 14]],
+  ];
+  return {
+    weekStart: iso(monday),
+    resetsAt: iso(monday + 7 * 86_400_000),
+    questions: rows.map(([qId, [a, na, b, nb, c, nc]]) => ({
+      question: questionPublic(db, qId),
+      top3: [entry(1, a, na), entry(2, b, nb), entry(3, c, nc)],
+    })),
+  };
+}
+
+// ───────── Table de routage ─────────
+
+type Handler = (ctx: { db: Db; params: string[]; body: unknown; query: URLSearchParams }) => unknown | Promise<unknown>;
+
+const routes: Array<[HttpMethod, RegExp, Handler]> = [];
+const route = (m: HttpMethod, re: RegExp, h: Handler) => routes.push([m, re, h]);
+
+route("GET", /^\/api\/promos\/by-invite\/([^/]+)$/, ({ params }) => {
+  const db = load();
+  const seed = seedByCode(decodeURIComponent(params[0]));
+  if (!seed) throw new ApiError(404, "not_found", "Lien inconnu.");
+  return buildPromo(db, seed);
+});
+
+route("POST", /^\/api\/join$/, ({ db, body }) => {
+  const b = body as { inviteCode: string; displayName: string; gender: Gender; isAdult: boolean; classNickname?: string };
+  if (db.me) throw new ApiError(409, "already_member", "Déjà inscrit.");
+  if (!b.isAdult) throw new ApiError(403, "adult_required", "18 ans requis.");
+  const name = (b.displayName ?? "").trim();
+  if (name.length < 2 || name.length > 24) throw new ApiError(422, "validation", "Prénom invalide.");
+  if (D.FORBIDDEN_NAME_RE.test(name) || db.admin.forbidden.some((f) => name.toLowerCase().includes(f.word))) {
+    throw new ApiError(422, "name_not_allowed", "Prénom refusé.");
+  }
+  const seed = seedByCode(b.inviteCode);
+  if (!seed) throw new ApiError(404, "not_found", "Lien inconnu.");
+  db.me = {
+    id: "me_1",
+    displayName: name,
+    gender: b.gender,
+    photoUrl: null,
+    classNickname: b.classNickname?.trim() || null,
+    isAnonymous: true,
+    notificationsEnabled: false,
+    appInstalled: false,
+    hiddenFromPolls: false,
+    promoCode: seed.code,
+  };
+  db.joinedAt = Date.now();
+  db.flames = D.SEED_FLAMES.map((f, i) => ({
+    id: `f${i + 1}`,
+    qId: f.qId,
+    hint: f.hint,
+    receivedAt: Date.now() - f.hoursAgo * 3_600_000,
+    seen: f.seen,
+    shared: false,
+  }));
+  save(db);
+  return { me: composeMe(db) };
+});
+
+route("GET", /^\/api\/me$/, ({ db }) => composeMe(db));
+
+route("PATCH", /^\/api\/me$/, ({ db, body }) => {
+  const m = requireMe(db);
+  const b = body as Partial<Pick<MockMe, "displayName" | "classNickname" | "hiddenFromPolls" | "appInstalled" | "notificationsEnabled">>;
+  if (b.displayName !== undefined) m.displayName = b.displayName.trim() || m.displayName;
+  if (b.classNickname !== undefined) m.classNickname = b.classNickname?.trim() || null;
+  if (b.hiddenFromPolls !== undefined) m.hiddenFromPolls = b.hiddenFromPolls;
+  if (b.appInstalled !== undefined) m.appInstalled = b.appInstalled;
+  if (b.notificationsEnabled !== undefined) m.notificationsEnabled = b.notificationsEnabled;
+  save(db);
+  return composeMe(db);
+});
+
+route("POST", /^\/api\/me\/photo$/, async ({ db, body }) => {
+  const m = requireMe(db);
+  if (db.rejectNextPhoto) {
+    db.rejectNextPhoto = false;
+    save(db);
+    throw new ApiError(422, "photo_rejected", "Photo refusée.");
+  }
+  const file = body instanceof FormData ? (body.get("file") as Blob | null) : null;
+  if (!file) throw new ApiError(422, "validation", "Fichier manquant.");
+  const url = await new Promise<string>((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(new ApiError(500, "internal", "Lecture impossible."));
+    r.readAsDataURL(file);
+  });
+  m.photoUrl = url;
+  save(db);
+  return { photoUrl: url };
+});
+
+route("DELETE", /^\/api\/me\/photo$/, ({ db }) => {
+  requireMe(db).photoUrl = null;
+  save(db);
+});
+
+route("DELETE", /^\/api\/me$/, () => {
+  if (typeof window !== "undefined") {
+    localStorage.removeItem(KEY);
+  } else {
+    serverDb = freshDb();
+  }
+});
+
+route("PUT", /^\/api\/me\/push-subscription$/, ({ db }) => {
+  requireMe(db).notificationsEnabled = true;
+  save(db);
+});
+route("DELETE", /^\/api\/me\/push-subscription$/, ({ db }) => {
+  requireMe(db).notificationsEnabled = false;
+  save(db);
+});
+
+route("GET", /^\/api\/me\/invite$/, ({ db }) => {
+  requireMe(db);
+  return inviteInfo(db);
+});
+
+route("GET", /^\/api\/promos\/([^/]+)$/, ({ db, params }) => {
+  requireMe(db);
+  const p = myPromo(db);
+  if (!p || p.id !== params[0]) throw new ApiError(403, "forbidden", "Pas ta promo.");
+  return p;
+});
+
+route("GET", /^\/api\/session$/, ({ db }) => {
+  requireMe(db);
+  return sessionState(db);
+});
+route("POST", /^\/api\/session\/answer$/, ({ db, body }) => {
+  requireMe(db);
+  return answer(db, body as AnswerRequest);
+});
+
+route("POST", /^\/api\/people\/([^/]+)\/relation$/, ({ db, params, body }) => {
+  requireMe(db);
+  db.relations[decodeURIComponent(params[0])] = (body as { relation: Relation }).relation;
+  save(db);
+});
+
+route("GET", /^\/api\/flames$/, ({ db }): FlamesResponse => {
+  requireMe(db);
+  const invite = inviteInfo(db);
+  const items = [...db.flames].sort((a, b) => b.receivedAt - a.receivedAt).map((f) => flameToApi(db, f, invite));
+  return { items, unreadCount: db.flames.filter((f) => !f.seen).length };
+});
+route("POST", /^\/api\/flames\/([^/]+)\/seen$/, ({ db, params }) => {
+  const f = db.flames.find((x) => x.id === params[0]);
+  if (f) f.seen = true;
+  save(db);
+});
+route("POST", /^\/api\/flames\/([^/]+)\/shared$/, ({ db, params }) => {
+  const f = db.flames.find((x) => x.id === params[0]);
+  if (f) f.shared = true;
+  save(db);
+});
+
+route("GET", /^\/api\/leaderboard$/, ({ db }) => {
+  requireMe(db);
+  return leaderboard(db);
+});
+
+route("POST", /^\/api\/reports$/, ({ db, body }) => {
+  requireMe(db);
+  const b = body as { kind: AdminReport["kind"]; targetUserId: string };
+  const p = D.PEOPLE.find((x) => x.id === b.targetUserId);
+  db.admin.reports.unshift({
+    id: `r${Date.now()}`,
+    kind: b.kind,
+    status: "open",
+    promoId: myPromo(db)?.id ?? "",
+    targetUserId: b.targetUserId,
+    targetDisplayName: p ? `${p.first} ${p.initial}.` : null,
+    targetPhotoUrl: p?.photo ? D.avatarDataUrl(p.hue) : null,
+    reportCount: 1,
+    createdAt: iso(Date.now()),
+  });
+  save(db);
+});
+route("POST", /^\/api\/blocks$/, ({ db, body }) => {
+  requireMe(db);
+  db.blocked.push((body as { targetUserId: string }).targetUserId);
+  save(db);
+});
+route("POST", /^\/api\/events$/, ({ db, body }) => {
+  const ev = (body as { event: string }).event;
+  // Démo « inviter pour débloquer » : un partage pendant la pause déclenche l'arrivée d'un camarade, 5 s plus tard.
+  if (ev === "share_clicked" && db.session.pauseUntil && !db.session.unlockArmedAt) {
+    db.session.unlockArmedAt = Date.now();
+    save(db);
+  }
+});
+route("POST", /^\/api\/__mock\/admin-session$/, ({ db }) => {
+  // Démo de l'espace d'administration : ouvre une session sans passer par le parcours joueur.
+  if (!db.me) {
+    db.me = {
+      id: "me_admin",
+      displayName: "Alex",
+      gender: "boy",
+      photoUrl: null,
+      classNickname: null,
+      isAnonymous: false,
+      notificationsEnabled: false,
+      appInstalled: false,
+      hiddenFromPolls: true,
+      promoCode: "fhb-droit-l3",
+    };
+    db.joinedAt = Date.now();
+    save(db);
+  }
+});
+route("POST", /^\/api\/__mock\/secure$/, ({ db }) => {
+  requireMe(db).isAnonymous = false;
+  save(db);
+});
+
+// ───── Administration ─────
+
+route("GET", /^\/api\/admin\/kpis$/, ({ query }) => D.mockKpis(Number(query.get("days") ?? 28)));
+
+route("GET", /^\/api\/admin\/questions$/, ({ db }) => db.admin.questions);
+route("POST", /^\/api\/admin\/questions$/, ({ db, body }) => {
+  const b = body as { items?: Array<Omit<AdminQuestion, "id" | "createdAt">> } & Omit<AdminQuestion, "id" | "createdAt">;
+  const mk = (x: Omit<AdminQuestion, "id" | "createdAt">, i = 0): AdminQuestion => ({
+    ...x,
+    id: `q${Date.now()}${i}`,
+    createdAt: iso(Date.now()),
+  });
+  if (Array.isArray(b.items)) {
+    const created = b.items.map(mk);
+    db.admin.questions.unshift(...created);
+    save(db);
+    return created;
+  }
+  const one = mk(b);
+  db.admin.questions.unshift(one);
+  save(db);
+  return one;
+});
+route("PATCH", /^\/api\/admin\/questions\/([^/]+)$/, ({ db, params, body }) => {
+  const q = db.admin.questions.find((x) => x.id === params[0]);
+  if (!q) throw new ApiError(404, "not_found", "Question inconnue.");
+  Object.assign(q, body);
+  save(db);
+  return q;
+});
+route("DELETE", /^\/api\/admin\/questions\/([^/]+)$/, ({ db, params }) => {
+  db.admin.questions = db.admin.questions.filter((x) => x.id !== params[0]);
+  save(db);
+});
+
+route("GET", /^\/api\/admin\/promos$/, ({ db }) => db.admin.promos);
+route("POST", /^\/api\/admin\/promos$/, ({ db, body }) => {
+  const b = body as AdminPromoCreate;
+  const row: AdminPromoRow = {
+    id: `p${Date.now()}`,
+    label: `${b.etablissement} · ${b.filiere} · ${b.niveau} · ${b.annee}`,
+    memberCount: 0,
+    openThreshold: b.openThreshold ?? db.admin.settings.openThreshold,
+    isOpen: false,
+    scope: "promo",
+    ambassadorName: null,
+    createdAt: iso(Date.now()),
+  };
+  db.admin.promos.unshift(row);
+  save(db);
+  return row;
+});
+route("PATCH", /^\/api\/admin\/promos\/([^/]+)$/, ({ db, params, body }) => {
+  const p = db.admin.promos.find((x) => x.id === params[0]);
+  if (!p) throw new ApiError(404, "not_found", "Promo inconnue.");
+  Object.assign(p, body);
+  p.isOpen = p.memberCount >= p.openThreshold;
+  save(db);
+  return p;
+});
+route("GET", /^\/api\/admin\/promos\/([^/]+)\/members$/, ({ db, params }): AdminMember[] => {
+  const amb = db.admin.ambassadors[params[0]];
+  return D.PEOPLE.slice(0, 12).map((p, i) => ({
+    userId: p.id,
+    displayName: `${p.first} ${p.initial}.`,
+    photoUrl: p.photo ? D.avatarDataUrl(p.hue) : null,
+    role: amb === p.id ? "ambassador" : "player",
+    joinedAt: iso(Date.now() - (i + 1) * 86_400_000 * 0.8),
+  }));
+});
+route("POST", /^\/api\/admin\/promos\/([^/]+)\/ambassador$/, ({ db, params, body }) => {
+  const userId = (body as { userId: string }).userId;
+  db.admin.ambassadors[params[0]] = userId;
+  const p = db.admin.promos.find((x) => x.id === params[0]);
+  const person = D.PEOPLE.find((x) => x.id === userId);
+  if (p && person) p.ambassadorName = person.first;
+  save(db);
+});
+route("DELETE", /^\/api\/admin\/promos\/([^/]+)\/ambassador$/, ({ db, params }) => {
+  delete db.admin.ambassadors[params[0]];
+  const p = db.admin.promos.find((x) => x.id === params[0]);
+  if (p) p.ambassadorName = null;
+  save(db);
+});
+route("POST", /^\/api\/admin\/promos\/([^/]+)\/invite-link$/, ({ params }) => {
+  const code = `${params[0].replace(/^p_?/, "").slice(0, 8) || "promo"}-${(hash(params[0]) % 9000) + 1000}`;
+  return { code, url: `${siteUrl()}/j/${code}` };
+});
+
+route("GET", /^\/api\/admin\/reports$/, ({ db, query }) => {
+  const status = query.get("status") ?? "open";
+  const ro = roleOverride();
+  return db.admin.reports.filter((r) => r.status === status && (ro !== "ambassador" || r.promoId === "p_droit_l3"));
+});
+route("POST", /^\/api\/admin\/reports\/([^/]+)\/resolve$/, ({ db, params, body }) => {
+  const r = db.admin.reports.find((x) => x.id === params[0]);
+  if (!r) throw new ApiError(404, "not_found", "Signalement inconnu.");
+  const action = (body as { action: ReportResolveAction }).action;
+  r.status = action === "dismiss" ? "dismissed" : "actioned";
+  save(db);
+});
+
+route("GET", /^\/api\/admin\/settings$/, ({ db }) => db.admin.settings);
+route("PATCH", /^\/api\/admin\/settings$/, ({ db, body }) => {
+  Object.assign(db.admin.settings, body);
+  save(db);
+  return db.admin.settings;
+});
+
+route("GET", /^\/api\/admin\/forbidden-names$/, ({ db }) => db.admin.forbidden);
+route("POST", /^\/api\/admin\/forbidden-names$/, ({ db, body }) => {
+  const word = String((body as { word: string }).word).trim().toLowerCase();
+  if (!word) throw new ApiError(422, "validation", "Mot vide.");
+  const row = { id: `fw${Date.now()}`, word };
+  db.admin.forbidden.push(row);
+  save(db);
+  return row;
+});
+
+// ───────── Point d'entrée ─────────
+
+export async function mockRequest<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
+  if (typeof window !== "undefined") await sleep(50 + Math.random() * 110);
+  const [pathname, search = ""] = path.split("?");
+  const query = new URLSearchParams(search);
+  const db = load();
+  for (const [m, re, handler] of routes) {
+    if (m !== method) continue;
+    const match = re.exec(pathname);
+    if (!match) continue;
+    const out = await handler({ db, params: match.slice(1), body, query });
+    return (out === undefined ? undefined : JSON.parse(JSON.stringify(out))) as T;
+  }
+  throw new ApiError(404, "not_found", `Route simulée inconnue : ${method} ${pathname}`);
+}
+
+if (typeof window !== "undefined") {
+  // Aides de test (Playwright, démonstration) : window.__flMock
+  (window as unknown as { __flMock: unknown }).__flMock = {
+    reset() {
+      localStorage.removeItem(KEY);
+    },
+    rejectNextPhoto() {
+      const db = load();
+      db.rejectNextPhoto = true;
+      save(db);
+    },
+    db: () => load(),
+  };
+}

@@ -1,0 +1,115 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { API_MOCKS, getMe } from "@/lib/api";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Display";
+import { TextField } from "@/components/ui/Form";
+import { FlameMark, Icon } from "@/components/ui/Icon";
+
+/** Extrait le code d'un lien collé (« https://…/j/ab12 ») ou d'un code seul. */
+function extractCode(input: string): string {
+  const m = input.trim().match(/\/j\/([A-Za-z0-9_-]+)/);
+  return (m ? m[1] : input.trim()).replace(/[^A-Za-z0-9_-]/g, "");
+}
+
+/**
+ * Page d'entrée sans lien : la session fait la reconnexion (joueur déjà inscrit → sondage).
+ * Sinon on explique le jeu et on demande le lien de la promo.
+ */
+export function HomeLanding() {
+  const router = useRouter();
+  const [code, setCode] = useState("");
+  const [checking, setChecking] = useState(true);
+
+  useEffect(() => {
+    let alive = true;
+    getMe().then(
+      () => alive && router.replace("/sondage"),
+      () => alive && setChecking(false),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [router]);
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    const c = extractCode(code);
+    if (c) router.push(`/j/${c}`);
+  }
+
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col px-5 pt-10 pb-8">
+      <div className="a-rise flex items-center gap-2">
+        <FlameMark size={34} />
+        <span className="font-serif text-[26px] font-medium text-fg">Flamme</span>
+      </div>
+
+      <div className="a-rise a-stagger mt-10" style={{ "--i": 1 } as CSSProperties}>
+        <h1 className="text-[38px] leading-[1.08] text-balance text-fg">Les compliments de ta promo, en anonyme.</h1>
+        <p className="mt-4 text-[18px] leading-relaxed text-muted">
+          Tu votes pour des prénoms, tu reçois des flammes, tu les partages en statut. Que du positif, entre étudiants de 18 ans et plus.
+        </p>
+      </div>
+
+      <ul className="mt-8 space-y-3">
+        {[
+          ["users", "Ta promo, rien que ta promo"],
+          ["shield", "Vote 100 % anonyme"],
+          ["flame", "Aucun texte libre : que du positif"],
+        ].map(([icon, label], i) => (
+          <li key={label} className="a-rise a-stagger flex items-center gap-3 text-[17px] text-fg" style={{ "--i": i + 2 } as CSSProperties}>
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line text-flame">
+              <Icon name={icon as "users" | "shield" | "flame"} size={19} />
+            </span>
+            {label}
+          </li>
+        ))}
+      </ul>
+
+      <Card className="mt-10">
+        <form onSubmit={onSubmit} className="space-y-3" aria-busy={checking}>
+          <TextField
+            label="Le lien de ta promo"
+            placeholder="Colle le lien ou le code"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            hint="Demande-le à ton délégué ou à un camarade."
+          />
+          <Button type="submit" variant="primary" size="lg" fullWidth disabled={!extractCode(code)}>
+            Rejoindre ma promo
+          </Button>
+        </form>
+      </Card>
+
+      {API_MOCKS && (
+        <Card className="mt-4">
+          <p className="fl-label">Mode démo</p>
+          <p className="mt-1 text-[14px] text-muted">Données simulées, aucun serveur. Deux promos d&apos;essai :</p>
+          <div className="mt-3 flex flex-col gap-2">
+            <Link className="fl-link text-[16px]" href="/j/fhb-droit-l3">
+              Université FHB · Droit · L3 : 17/20 (promo fermée)
+            </Link>
+            <Link className="fl-link text-[16px]" href="/j/esatic-rt-l3">
+              ESATIC · Réseaux &amp; Télécoms · L3 : promo ouverte
+            </Link>
+          </div>
+        </Card>
+      )}
+
+      <footer className="mt-auto pt-10 text-[13px] leading-relaxed text-muted">
+        <nav aria-label="Informations légales" className="flex flex-wrap gap-x-4 gap-y-1">
+          <Link href="/conditions" className="fl-link">Conditions</Link>
+          <Link href="/confidentialite" className="fl-link">Confidentialité</Link>
+          <Link href="/suppression-donnees" className="fl-link">Suppression des données</Link>
+        </nav>
+      </footer>
+    </main>
+  );
+}

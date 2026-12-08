@@ -1,0 +1,85 @@
+# Configuration Supabase LOCALE (CLI : `supabase start`, `supabase db reset`).
+# Ne contient aucun secret. Le projet hébergé se règle dans le tableau de bord (voir docs/BACKEND.md,
+# « Mise en ligne ») : `supabase config push` n'est PAS prévu pour la section [auth].
+project_id = "flamme"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[db.migrations]
+enabled = true
+
+[db.seed]
+enabled = true
+# `supabase db reset` : 100 questions candidates (INACTIVES) + promo de démonstration.
+sql_paths = ["./seed/questions-candidates.sql", "./seed/dev.sql"]
+
+[realtime]
+enabled = false
+
+[studio]
+enabled = true
+port = 54323
+api_url = "http://127.0.0.1"
+
+[inbucket]
+enabled = true
+port = 54324
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false
+
+[storage]
+enabled = true
+file_size_limit = "5MiB"
+
+# Photos de profil : bucket PRIVÉ (servi uniquement par GET /api/photos/{userId}, réservé aux membres de la promo).
+[storage.buckets.avatars]
+public = false
+file_size_limit = "300KiB"
+allowed_mime_types = ["image/jpeg", "image/png", "image/webp"]
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = [
+  "http://localhost:3000/auth/callback",
+  "http://127.0.0.1:3000/auth/callback",
+]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_signup = true
+# Connexion anonyme à l'arrivée (aucune inscription avant le premier vote).
+enable_anonymous_sign_ins = true
+# Nécessaire à `auth.linkIdentity({ provider: "google" })` : sécuriser son compte plus tard.
+enable_manual_linking = true
+minimum_password_length = 8
+
+# Aucun mot de passe dans Flamme : l'e-mail + mot de passe est désactivé.
+[auth.email]
+enable_signup = false
+enable_confirmations = false
+
+# Google (liaison de compte + connexion de l'admin). DÉSACTIVÉ en local : le placeholder ci-dessous
+# fait échouer `supabase start` tant que les identifiants Google n'existent pas. Pour l'activer :
+#   1) créer un client OAuth « Application Web » sur Google Cloud Console ;
+#   2) mettre enabled = true et définir SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID / _SECRET dans supabase/.env ;
+#   3) en production : Dashboard Supabase > Authentication > Providers > Google.
+[auth.external.google]
+enabled = false
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+skip_nonce_check = false

@@ -1,0 +1,161 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState, type CSSProperties } from "react";
+import type { Me, PromoPublic } from "@/lib/contracts/types";
+import { friendlyError, getMe, getPromoByInvite, isApiError } from "@/lib/api";
+import { Button } from "@/components/ui/Button";
+import { Card, ErrorState, Pill } from "@/components/ui/Display";
+import { FlameMark, Icon } from "@/components/ui/Icon";
+import { ScoreBar } from "@/components/ui/ScoreBar";
+import { useAsync } from "@/lib/ui/hooks";
+import { plural } from "@/lib/ui/format";
+
+/**
+ * Accueil de promo (`/j/[code]`) : nom de la promo, nombre d'inscrits, compteur avant ouverture, bouton « Rejoindre ».
+ * Les données du serveur (aperçu de lien) s'affichent tout de suite ; le navigateur relit ensuite la promo,
+ * ce qui enregistre le clic sur le lien (`invite_click`) côté back.
+ */
+export function InviteHero({ code, initialPromo }: { code: string; initialPromo: PromoPublic | null }) {
+  const fresh = useAsync(() => getPromoByInvite(code), code);
+  const [me, setMe] = useState<Me | null>(null);
+
+  // Déjà inscrit ? (session permanente : on propose de continuer au lieu de refaire le profil)
+  useEffect(() => {
+    let alive = true;
+    getMe().then(
+      (m) => alive && setMe(m),
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const promo = fresh.data ?? initialPromo;
+
+  if (!promo) {
+    if (fresh.loading) return <InviteSkeleton />;
+    const notFound = isApiError(fresh.error) && fresh.error.code === "not_found";
+    return (
+      <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col justify-center px-5">
+        <ErrorState
+          message={notFound ? "Ce lien n'est plus valable. Demande-en un nouveau à ton délégué." : friendlyError(fresh.error)}
+          onRetry={notFound ? undefined : fresh.reload}
+        />
+      </main>
+    );
+  }
+
+  const alreadyIn = !!me?.promo;
+  const open = promo.isOpen;
+
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col px-5 pt-8 pb-6">
+      <div className="a-rise flex items-center gap-2">
+        <FlameMark size={30} />
+        <span className="font-serif text-[24px] font-medium text-fg">Flamme</span>
+      </div>
+
+      <div className="a-rise a-stagger mt-9" style={{ "--i": 1 } as CSSProperties}>
+        <p className="fl-label">Tu es invité(e) dans</p>
+        <h1 className="mt-2 text-[36px] leading-[1.08] text-balance text-fg">
+          {promo.filiere} {promo.niveau}
+        </h1>
+        <p className="mt-2 text-[17px] text-muted">
+          {promo.etablissement} · {promo.annee}
+        </p>
+        {promo.ambassadorName && (
+          <p className="mt-3">
+            <Pill tone="accent">
+              <Icon name="flame" size={14} filled /> Fondateur de promo : {promo.ambassadorName}
+            </Pill>
+          </p>
+        )}
+      </div>
+
+      <Card className="a-rise a-stagger relative mt-8 overflow-hidden px-5 py-6" style={{ "--i": 2 } as CSSProperties}>
+        {open ? (
+          <div className="flex items-center gap-4">
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-flame/15 text-flame">
+              <Icon name="users" size={28} />
+            </span>
+            <div>
+              <p className="fl-tabular font-serif text-[40px] leading-none font-medium text-fg">{promo.memberCount}</p>
+              <p className="mt-1 text-[16px] text-muted">{plural(promo.memberCount, "camarade déjà inscrit", "camarades déjà inscrits")}. Le sondage est ouvert.</p>
+            </div>
+          </div>
+        ) : (
+          <div>
+            <div className="flex items-end justify-between">
+              <p className="fl-tabular font-serif text-[56px] leading-none font-medium text-fg">
+                {promo.memberCount}
+                <span className="text-muted">/{promo.openThreshold}</span>
+              </p>
+              <span className="a-flicker mb-1">
+                <FlameMark size={40} />
+              </span>
+            </div>
+            <div className="mt-4">
+              <ScoreBar value={promo.memberCount} max={promo.openThreshold} className="h-3" label="Inscrits de la promo" />
+            </div>
+            <p className="mt-3 text-[17px] leading-snug text-fg">
+              Plus que <strong className="font-bold">{promo.missing}</strong> {plural(promo.missing, "inscrit", "inscrits")} pour ouvrir la promo. Rejoins et invite tes camarades !
+            </p>
+          </div>
+        )}
+      </Card>
+
+      <ul className="mt-7 space-y-3">
+        {[
+          ["shield", "Tes votes sont anonymes"],
+          ["flame", "Que du positif, aucun message libre"],
+          ["user-plus", "Réservé aux 18 ans et plus"],
+        ].map(([icon, label], i) => (
+          <li key={label} className="a-rise a-stagger flex items-center gap-3 text-[16px] text-fg" style={{ "--i": i + 3 } as CSSProperties}>
+            <Icon name={icon as "shield" | "flame" | "user-plus"} size={20} className="shrink-0 text-flame" />
+            {label}
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-auto pt-8">
+        {alreadyIn ? (
+          <Button href="/sondage" variant="primary" size="lg" fullWidth icon="flame">
+            Continuer à voter
+          </Button>
+        ) : (
+          <Button href={`/j/${encodeURIComponent(code)}/profil`} variant="primary" size="lg" fullWidth icon="arrow-right">
+            Rejoindre ma promo
+          </Button>
+        )}
+        <p className="mt-4 text-center text-[13px] leading-relaxed text-muted">
+          En continuant, tu acceptes les{" "}
+          <Link href="/conditions" className="fl-link">
+            conditions
+          </Link>{" "}
+          et la{" "}
+          <Link href="/confidentialite" className="fl-link">
+            politique de confidentialité
+          </Link>
+          .
+        </p>
+      </div>
+    </main>
+  );
+}
+
+export function InviteSkeleton() {
+  return (
+    <main aria-busy="true" aria-label="Chargement" className="mx-auto flex min-h-dvh max-w-[480px] flex-col px-5 pt-8">
+      <div className="fl-skeleton h-8 w-36" />
+      <div className="fl-skeleton mt-10 h-5 w-40" />
+      <div className="fl-skeleton mt-3 h-10 w-64" />
+      <div className="fl-skeleton mt-3 h-5 w-52" />
+      <div className="fl-skeleton mt-8 h-40 w-full rounded-[18px]" />
+      <div className="mt-auto pb-6 pt-8">
+        <div className="fl-skeleton h-12 w-full rounded-full" />
+      </div>
+    </main>
+  );
+}

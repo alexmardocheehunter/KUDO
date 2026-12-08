@@ -1,0 +1,36 @@
+import { ApiError } from "@/lib/server/errors";
+import { json, rateLimit, readJson, requireUser, route } from "@/lib/server/http";
+import { assertNamesAllowed } from "@/lib/server/names";
+import { joinSchema } from "@/lib/server/schemas";
+import { buildMe } from "@/lib/server/service";
+import { newVisitorId, readVisitorId, visitorSetCookie } from "@/lib/server/visitor";
+
+/**
+ * Inscription : exige une session (compte anonyme suffisant). Un seul compte par navigateur
+ * (cookie `fl_vid`, lié au profil). Crée le profil, l'appartenance, le parrainage et la flamme de bienvenue.
+ */
+export const POST = route(async (req, _ctx, deps) => {
+  const user = await requireUser(req, deps);
+  // Limites larges : plusieurs étudiants partagent souvent la même adresse IP (Wi-Fi du campus, réseau mobile).
+  await rateLimit(deps, req, { name: "join", limit: 8, windowSeconds: 3600 }, { userId: user.id });
+  await rateLimit(deps, req, { name: "join-ip", limit: 200, windowSeconds: 3600 }, { ip: true });
+
+  const body = await readJson(req, joinSchema);
+  if (!body.isAdult) throw new ApiError("adult_required", "Tu dois avoir 18 ans ou plus pour rejoindre Flamme.");
+  await assertNamesAllowed(deps.db, body.displayName, body.classNickname);
+
+  let visitor = readVisitorId(req);
+  const issueCookie = !visitor;
+  if (!visitor) visitor = newVisitorId();
+
+  await deps.db.rpc("fl_join", {
+    p_user: user.id,
+    p_invite_code: body.inviteCode,
+    p_display_name: body.displayName,
+    p_gender: body.gender,
+    p_class_nickname: body.classNickname ? body.classNickname : null,
+    p_visitor_id: deps.config.singleAccountPerBrowser ? visitor : null,
+  });
+  const me = await buildMe(deps, user, false);
+  return json({ me }, 201, issueCookie ? { "Set-Cookie": visitorSetCookie(visitor, deps.config) } : {});
+});

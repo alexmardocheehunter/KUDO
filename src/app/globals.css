@@ -1,0 +1,505 @@
+@import "tailwindcss";
+
+/*
+ * Flamme — système de design.
+ * Tokens : docs/BRANDING.md (sombre = capture de référence, clair = fond beige, même jaune).
+ * Thème : attribut data-theme sur <html> posé par le script inline du layout racine (avant le premier rendu).
+ * Sans JavaScript, le repli suit prefers-color-scheme.
+ */
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e0d0b;
+  --surface: #151410;
+  --surface-nav: #11100c;
+  --border: #2d2a25;
+  --border-strong: #7d796b;
+  --accent-edge: transparent;
+  --track: #25221b;
+  --text: #fafaf2;
+  --text-muted: #a9a697;
+  --accent: #f6cb4e;
+  --on-accent: #0e0d0b;
+  --flame: #ed6636;
+  --focus: #f6cb4e;
+  --danger: #ff8d7b;
+  --success: #7bd88f;
+  --overlay: rgb(0 0 0 / 0.62);
+  --shadow-card: none;
+  --skeleton: #1d1b16;
+  --skeleton-hi: #2a2720;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4ede0;
+  --surface: #fbf7ee;
+  --surface-nav: #f8f2e6;
+  --border: #e2d9c6;
+  --border-strong: #857f6d;
+  --accent-edge: rgb(26 24 20 / 0.62);
+  --track: #e8dfcb;
+  --text: #1a1814;
+  --text-muted: #6b665a;
+  --accent: #f6cb4e;
+  --on-accent: #1a1814;
+  --flame: #ed6636;
+  --focus: #1a1814;
+  --danger: #b42318;
+  --success: #1c6b34;
+  --overlay: rgb(26 24 20 / 0.5);
+  --shadow-card: 0 1px 2px rgb(26 24 20 / 0.05), 0 6px 18px rgb(26 24 20 / 0.06);
+  --skeleton: #ebe2cf;
+  --skeleton-hi: #f3ecdd;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --bg: #f4ede0;
+    --surface: #fbf7ee;
+    --surface-nav: #f8f2e6;
+    --border: #e2d9c6;
+    --border-strong: #857f6d;
+    --accent-edge: rgb(26 24 20 / 0.62);
+    --track: #e8dfcb;
+    --text: #1a1814;
+    --text-muted: #6b665a;
+    --on-accent: #1a1814;
+    --focus: #1a1814;
+    --danger: #b42318;
+    --success: #1c6b34;
+    --overlay: rgb(26 24 20 / 0.5);
+    --shadow-card: 0 1px 2px rgb(26 24 20 / 0.05), 0 6px 18px rgb(26 24 20 / 0.06);
+    --skeleton: #ebe2cf;
+    --skeleton-hi: #f3ecdd;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-nav: var(--surface-nav);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-track: var(--track);
+  --color-fg: var(--text);
+  --color-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-flame: var(--flame);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Source Serif 4", "Source Serif Pro", Georgia, "Times New Roman", serif;
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+
+  html {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: auto;
+  }
+
+  body {
+    min-height: 100dvh;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 16px;
+    line-height: 1.45;
+    font-feature-settings: "cv11", "ss01", "calt" 0;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  button,
+  [role="button"],
+  a,
+  summary,
+  label {
+    touch-action: manipulation;
+  }
+
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+
+  input,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+
+  ::placeholder {
+    color: var(--text-muted);
+    opacity: 1;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-serif);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+}
+
+/* ───────── Composants à classes (peu nombreux) ───────── */
+
+.fl-link {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 3px;
+}
+
+.fl-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.fl-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow-card);
+}
+
+.fl-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.fl-scroll-x {
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.fl-scroll-x::-webkit-scrollbar {
+  display: none;
+}
+
+.fl-no-scrollbar {
+  scrollbar-width: none;
+}
+
+/* Contour fin des états actifs jaunes : en clair, le jaune seul est trop proche du beige (1,3:1) pour signaler l'état. */
+.fl-accent-edge {
+  box-shadow: inset 0 0 0 1px var(--accent-edge);
+}
+
+/* Rail + barre : la barre translate (transform) au lieu de changer sa largeur. */
+.fl-bar-rail {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--track);
+}
+.fl-bar-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--flame);
+  transform: translate3d(var(--fl-from, -100%), 0, 0);
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+/* Dialogue plein écran (élément <dialog>) */
+dialog.fl-sheet {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+}
+dialog.fl-sheet[open] {
+  display: flex;
+  flex-direction: column;
+  animation: fl-sheet-up 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+dialog.fl-sheet::backdrop {
+  background: var(--overlay);
+}
+dialog.fl-sheet.fl-sheet-bottom {
+  height: auto;
+  max-height: 92dvh;
+  inset: auto 0 0 0;
+  border-radius: 24px 24px 0 0;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+dialog.fl-sheet.fl-sheet-bottom[open] {
+  max-width: 520px;
+  margin-inline: auto;
+}
+
+/* Squelettes */
+.fl-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--skeleton);
+  border-radius: 12px;
+}
+.fl-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--skeleton-hi), transparent);
+  transform: translate3d(-100%, 0, 0);
+  animation: fl-shimmer 1.4s ease-in-out infinite;
+}
+
+/* ───────── Animations (transform + opacity uniquement) ───────── */
+
+@keyframes fl-sheet-up {
+  from {
+    transform: translate3d(0, 28px, 0);
+    opacity: 0;
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+@keyframes fl-shimmer {
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+@keyframes fl-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fl-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes fl-slide-in {
+  from {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes fl-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+/* Ressort léger : choix d'un prénom */
+@keyframes fl-choose {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.06);
+  }
+  60% {
+    transform: scale(0.98);
+  }
+  100% {
+    transform: scale(1.03);
+  }
+}
+@keyframes fl-leave {
+  to {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+/* La flamme qui s'envoie */
+@keyframes fl-fly {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.5);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(0, -6px, 0) scale(1.2);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -130px, 0) scale(0.7) rotate(-8deg);
+  }
+}
+/* Arrivée d'une flamme */
+@keyframes fl-arrive {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -18px, 0) scale(0.92);
+  }
+  55% {
+    opacity: 1;
+    transform: translate3d(0, 3px, 0) scale(1.02);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes fl-flicker {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+  30% {
+    transform: scale(1.05, 0.97) rotate(-2deg);
+  }
+  60% {
+    transform: scale(0.97, 1.05) rotate(2deg);
+  }
+}
+@keyframes fl-glow {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.08);
+  }
+}
+@keyframes fl-count-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.a-fade {
+  animation: fl-fade 200ms ease-out both;
+}
+.a-rise {
+  animation: fl-rise 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.a-slide {
+  animation: fl-slide-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.a-pop {
+  animation: fl-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.a-choose {
+  animation: fl-choose 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.a-leave {
+  animation: fl-leave 200ms ease-in both;
+}
+.a-fly {
+  animation: fl-fly 700ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+.a-arrive {
+  animation: fl-arrive 520ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+.a-flicker {
+  animation: fl-flicker 2.4s ease-in-out infinite;
+  transform-origin: 50% 90%;
+}
+.a-glow {
+  animation: fl-glow 2.8s ease-in-out infinite;
+}
+.a-count-pop {
+  animation: fl-count-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Décalage d'entrée en cascade : style="--i:2" */
+.a-stagger {
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    scroll-behavior: auto !important;
+  }
+  .a-rise,
+  .a-slide,
+  .a-pop,
+  .a-choose,
+  .a-arrive,
+  dialog.fl-sheet[open] {
+    animation: fl-fade 120ms linear both;
+  }
+  .a-leave {
+    animation: fl-fade 120ms linear reverse both;
+  }
+  .a-fly {
+    animation: fl-fade 400ms linear both;
+    animation-direction: alternate;
+    animation-iteration-count: 2;
+  }
+  .a-flicker,
+  .a-glow,
+  .a-count-pop,
+  .fl-skeleton::after {
+    animation: none;
+  }
+  .fl-bar-fill {
+    transition: none;
+  }
+}
