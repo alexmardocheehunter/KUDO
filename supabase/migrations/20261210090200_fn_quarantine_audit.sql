@@ -282,7 +282,7 @@ $$;
 --   dismiss        : classer sans suite (lève une quarantaine en cours)
 --   remove_member  : sanction, retrait de la promo
 --   restore_member : lever la quarantaine / rétablir
---   remove_photo   : masquer sa photo
+--   (remove_photo supprimé : les photos sont désactivées ; l'action est refusée avec `validation`)
 create or replace function public.fl_admin_resolve_report(
   p_actor uuid, p_is_admin boolean, p_report uuid, p_action text, p_now timestamptz default now()
 )
@@ -297,7 +297,7 @@ begin
   if not coalesce(p_is_admin, false) then
     perform fl_err('forbidden', 'Les signalements sont réservés à l''administration.');
   end if;
-  if p_action not in ('dismiss', 'remove_member', 'restore_member', 'remove_photo') then
+  if p_action not in ('dismiss', 'remove_member', 'restore_member') then
     perform fl_err('validation', 'Action inconnue.');
   end if;
   select * into r from reports where id = p_report;
@@ -331,7 +331,7 @@ begin
     update reports set status = 'actioned', resolved_at = p_now, resolved_by = p_actor
     where target_user_id = r.target_user_id and promo_id = r.promo_id and status = 'open';
 
-  elsif p_action = 'restore_member' then
+  else -- restore_member
     if tm.user_id is null then
       perform fl_err('not_found', 'Membre introuvable.');
     end if;
@@ -339,12 +339,6 @@ begin
     set status = 'active', removed_reason = null, removed_at = null, quarantined_until = null
     where user_id = tm.user_id;
     update reports set status = 'dismissed', resolved_at = p_now, resolved_by = p_actor
-    where target_user_id = r.target_user_id and promo_id = r.promo_id and status = 'open';
-
-  else -- remove_photo
-    update profiles set photo_status = 'removed'
-    where id = r.target_user_id and photo_status in ('unchecked', 'approved');
-    update reports set status = 'actioned', resolved_at = p_now, resolved_by = p_actor
     where target_user_id = r.target_user_id and promo_id = r.promo_id and status = 'open';
   end if;
 

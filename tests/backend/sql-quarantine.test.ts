@@ -311,6 +311,37 @@ describe("matrice 6 : l'admin examine, lève ou sanctionne, tout est journalisé
   });
 });
 
+describe("décisions admin : actions autorisées et quarantaine non renouvelable par un rejeu", () => {
+  it("remove_photo n'existe plus (photos désactivées) : validation, aucun effet ni journal", async () => {
+    const { users } = await makeCrowd(t, 6, 6);
+    const target = users[0];
+    for (const i of [1, 2, 3]) await report(users[i].id, "not_in_promo", target.id);
+    const [item] = (await t.rpc<Array<{ id: string; targetUserId: string }>>("fl_admin_reports", { p_actor: ADMIN, p_is_admin: true }))
+      .filter((r) => r.targetUserId === target.id);
+    expect(await errOf(t.rpc("fl_admin_resolve_report", { p_actor: ADMIN, p_is_admin: true, p_report: item.id, p_action: "remove_photo" }))).toBe("validation");
+    expect(await errOf(t.rpc("fl_admin_resolve_report", { p_actor: ADMIN, p_is_admin: true, p_report: item.id, p_action: "n_importe_quoi" }))).toBe("validation");
+    expect((await member(target.id)).status).toBe("quarantined");
+    expect(await audit("report_remove_photo", target.id)).toEqual([]);
+    const still = await t.rpc<Array<{ targetUserId: string }>>("fl_admin_reports", { p_actor: ADMIN, p_is_admin: true });
+    expect(still.some((r) => r.targetUserId === target.id)).toBe(true);
+  });
+
+  it("après l'échéance, rejouer un signalement déjà fait ne relance pas la quarantaine ; un NOUVEAU signaleur éligible la relance", async () => {
+    const { users } = await makeCrowd(t, 7, 6);
+    const target = users[0];
+    for (const i of [1, 2, 3]) await report(users[i].id, "not_in_promo", target.id);
+    const [{ until }] = await t.q<{ until: string }>("select quarantined_until until from memberships where user_id=$1", [target.id]);
+    const after = new Date(new Date(until).getTime() + 3_600_000).toISOString();
+    expect((await t.rpc<{ membershipStatus: string }>("fl_get_me", { p_user: target.id, p_now: after })).membershipStatus).toBe("active");
+    // un des trois signaleurs d'origine rejoue son signalement : idempotent, la cible reste active
+    expect((await report(users[1].id, "not_in_promo", target.id, after)).quarantined).toBe(false);
+    expect((await member(target.id)).status).toBe("active");
+    // un quatrième compte éligible signale : nouvelle preuve, nouvelle quarantaine de 24 h
+    expect((await report(users[4].id, "not_in_promo", target.id, after)).quarantined).toBe(true);
+    expect((await member(target.id)).status).toBe("quarantined");
+  });
+});
+
 describe("journal d'audit : ajout seul, aucun accès client", () => {
   it("UPDATE, DELETE et TRUNCATE sont refusés, même pour un superutilisateur", async () => {
     await t.rpc("fl_audit", { p_actor: ADMIN, p_action: "test_probe", p_details: { a: 1 } });

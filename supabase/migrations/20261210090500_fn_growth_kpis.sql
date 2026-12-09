@@ -150,7 +150,8 @@ begin
   select jsonb_object_agg(f.event, coalesce(c.n, 0)) into v_funnel
   from (values ('invite_click'), ('join'), ('first_vote'), ('install_prompt_shown'), ('install_accepted'),
                ('notif_prompt_shown'), ('notif_accepted'), ('share_clicked'), ('share_completed'),
-               ('account_secured'), ('return_d7')) as f(event)
+               ('account_secured'), ('return_d7'),
+               ('share_intent'), ('referral_visit'), ('signup_attributed'), ('session_completed'), ('referral_qualified')) as f(event)
   left join (
     select e.event, count(distinct coalesce(e.user_id::text, e.visitor_id)) as n
     from events e
