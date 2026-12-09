@@ -13,12 +13,12 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: "Flamme · les compliments de ta promo", template: "%s · Flamme" },
+  title: { default: "Kudo · les compliments de ta communauté", template: "%s · Kudo" },
   description:
-    "Vote anonymement pour les compliments de ta promo, reçois des flammes et partage-les en statut. Que du positif, entre étudiants de 18 ans et plus.",
-  applicationName: "Flamme",
+    "Vote anonymement pour les compliments de ta communauté, reçois des Kudos et partage-les en statut. Que du positif, entre personnes de 18 ans et plus.",
+  applicationName: "Kudo",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "Flamme", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "Kudo", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false, email: false, address: false },
   icons: {
     icon: [
@@ -29,10 +29,10 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    siteName: "Flamme",
+    siteName: "Kudo",
     locale: "fr_FR",
-    title: "Flamme · les compliments de ta promo",
-    description: "Que du positif : choisis des prénoms, reçois des flammes, partage-les en statut.",
+    title: "Kudo · les compliments de ta communauté",
+    description: "Que du positif : choisis des prénoms, reçois des Kudos, partage-les en statut.",
   },
   twitter: { card: "summary_large_image" },
   robots: { index: false, follow: false },

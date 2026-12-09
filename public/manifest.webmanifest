@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Flamme",
-  "short_name": "Flamme",
-  "description": "Les compliments anonymes de ta promo. Choisis, reçois des flammes, partage en statut.",
+  "name": "Kudo",
+  "short_name": "Kudo",
+  "description": "Les compliments anonymes de ta communauté. Choisis, reçois des Kudos, partage en statut. 18 ans et plus.",
   "lang": "fr",
   "dir": "ltr",
   "start_url": "/sondage?source=pwa",
@@ -19,7 +19,7 @@
     { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ],
   "shortcuts": [
-    { "name": "Mes flammes", "short_name": "Flammes", "url": "/flammes", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Classement", "short_name": "Classement", "url": "/classement", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Mes Kudos", "short_name": "Mes Kudos", "url": "/flammes", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Sondage", "short_name": "Sondage", "url": "/sondage", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }
