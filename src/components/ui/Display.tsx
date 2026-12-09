@@ -52,54 +52,11 @@ export function SectionLabel({ children, className = "" }: { children: ReactNode
   return <h2 className={`fl-label !font-sans ${className}`}>{children}</h2>;
 }
 
-/* ───────── Barre de score (rail + barre flamme) : voir ScoreBar.tsx ───────── */
+/* ───────── Barre de progression (rail + barre) : voir ScoreBar.tsx ───────── */
 
 export { ScoreBar };
 
-/** Ligne de classement/score : nom en gras, catégorie en gris, barre flamme sur rail, valeur en gras + ▲. */
-export function ScoreRow({
-  title,
-  subtitle,
-  value,
-  max,
-  leading,
-  className = "",
-  index = 0,
-}: {
-  title: string;
-  subtitle?: string;
-  value: number;
-  max: number;
-  leading?: ReactNode;
-  className?: string;
-  index?: number;
-}) {
-  return (
-    <div
-      className={`a-rise a-stagger fl-card flex min-h-14 items-center gap-3 rounded-[22px] px-4 py-2.5 ${className}`}
-      style={{ "--i": index } as CSSProperties}
-    >
-      {leading}
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="truncate text-[17px] font-bold text-fg">{title}</span>
-          {subtitle && <span className="shrink-0 text-[14px] text-muted">{subtitle}</span>}
-        </div>
-      </div>
-      <div className="w-16 shrink-0">
-        <ScoreBar value={value} max={max} />
-      </div>
-      <span className="fl-tabular flex w-12 shrink-0 items-baseline justify-end gap-1 text-[17px] font-bold text-fg">
-        {value}
-        <span aria-hidden="true" className="text-[10px] text-muted">
-          ▲
-        </span>
-      </span>
-    </div>
-  );
-}
-
-/* ───────── Avatar (photo ou initiales) ───────── */
+/* ───────── Avatar graphique (initiale sur pastille chaude, aucune photo) ───────── */
 
 function hueFromName(name: string): number {
   let h = 0;
@@ -107,41 +64,16 @@ function hueFromName(name: string): number {
   return h % 60; // teintes chaudes (0–60°)
 }
 
-export function Avatar({
-  name,
-  photoUrl,
-  size = 48,
-  className = "",
-}: {
-  name: string;
-  photoUrl?: string | null;
-  size?: number;
-  className?: string;
-}) {
+/** Aucune photo dans Kudo : l'avatar est toujours graphique (initiale + teinte dérivée du prénom). */
+export function Avatar({ name, size = 48, className = "" }: { name: string; size?: number; className?: string }) {
   const initial = name.trim().charAt(0).toUpperCase() || "?";
   const hue = hueFromName(name);
   const style: CSSProperties = { width: size, height: size, fontSize: size * 0.42 };
-  if (photoUrl) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element -- photos déjà compressées (≤ 512 px) et servies par Supabase Storage
-      <img
-        src={photoUrl}
-        alt=""
-        width={size}
-        height={size}
-        loading="lazy"
-        decoding="async"
-        draggable={false}
-        className={`shrink-0 rounded-full object-cover ${className}`}
-        style={style}
-      />
-    );
-  }
   return (
     <span
       aria-hidden="true"
       className={`inline-flex shrink-0 items-center justify-center rounded-full font-bold ${className}`}
-      style={{ ...style, background: `hsl(${hue} 55% 30%)`, color: "#fff1d6" }}
+      style={{ ...style, background: `linear-gradient(135deg, hsl(${hue} 62% 38%), hsl(${(hue + 22) % 360} 58% 26%))`, color: "#fff1d6" }}
     >
       {initial}
     </span>

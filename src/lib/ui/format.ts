@@ -34,16 +34,11 @@ export function shortDateTime(iso: string): string {
   return DATE_TIME_FMT.format(new Date(iso));
 }
 
-/** « lundi dans 3 j » pour la remise à zéro du classement. */
-export function daysUntil(iso: string, now: number): number {
-  return Math.max(0, Math.ceil((new Date(iso).getTime() - now) / 86_400_000));
-}
-
 export function plural(n: number, one: string, many: string): string {
   return n > 1 ? many : one;
 }
 
-/** « flamme.app/j/ab12 » à partir d'une URL complète. */
+/** « kudo.example/j/ab12 » à partir d'une URL complète (sans protocole). */
 export function prettyLink(url: string): string {
   return url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 }

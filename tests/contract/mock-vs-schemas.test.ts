@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mockRequest } from "@/lib/api/mock/router";
-import { RESPONSE_SCHEMAS, type ResponseKey } from "@/lib/contracts/schemas";
+import { RESPONSE_SCHEMAS, joinRequestSchema, type ResponseKey } from "@/lib/contracts/schemas";
 
 type Method = "GET" | "POST" | "PATCH";
 
@@ -19,9 +19,10 @@ async function check(key: ResponseKey, path: string, body?: unknown): Promise<Js
 describe("données simulées du front = schémas du contrat", () => {
   it("parcours joueur complet", async () => {
     await check("GET /api/promos/by-invite/{code}", "/api/promos/by-invite/demo");
-    const joined = await check("POST /api/join", "/api/join", {
-      inviteCode: "demo", displayName: "Awa", gender: "girl", isAdult: true,
-    });
+    // Contrat v2 : prénom + case « 18 ans ou plus » seulement (ni genre, ni surnom, ni photo).
+    const joinBody = { inviteCode: "demo", displayName: "Awa", isAdult: true };
+    expect(joinRequestSchema.safeParse(joinBody).success).toBe(true);
+    const joined = await check("POST /api/join", "/api/join", joinBody);
     await check("GET /api/me", "/api/me");
     await check("GET /api/me/invite", "/api/me/invite");
     await check("GET /api/promos/{promoId}", `/api/promos/${joined.me.promo.id}`);
@@ -37,9 +38,16 @@ describe("données simulées du front = schémas du contrat", () => {
     }
     expect(["pause", "locked", "no_candidates"]).toContain(state.status);
 
-    await check("GET /api/flames", "/api/flames");
-    await check("GET /api/leaderboard", "/api/leaderboard");
-    await check("PATCH /api/me", "/api/me", { classNickname: "Boss" });
+    const flames = await check("GET /api/flames", "/api/flames");
+    // Un Kudo n'expose ni indice ni verrou d'indice.
+    for (const f of flames.items) expect(Object.keys(f)).not.toEqual(expect.arrayContaining(["hint"]));
+    await check("PATCH /api/me", "/api/me", { hiddenFromPolls: true });
+    // Le partage est une intention : il ne change pas l'état de la pause.
+    const before = await mockRequest("GET", "/api/session");
+    await mockRequest("POST", "/api/events", { event: "share_intent" });
+    expect(await mockRequest("GET", "/api/session")).toEqual(before);
+    // Un événement réservé au serveur est refusé.
+    await expect(mockRequest("POST", "/api/events", { event: "referral_qualified" })).rejects.toMatchObject({ code: "validation" });
   });
 
   it("espace admin", async () => {
@@ -48,9 +56,20 @@ describe("données simulées du front = schémas du contrat", () => {
     await check("GET /api/admin/questions", "/api/admin/questions");
     const promos = await check("GET /api/admin/promos", "/api/admin/promos");
     await check("GET /api/admin/promos/{id}/members", `/api/admin/promos/${promos[0].id}/members`);
-    await check("GET /api/admin/reports", "/api/admin/reports?status=open");
     await check("GET /api/admin/settings", "/api/admin/settings");
     await check("GET /api/admin/forbidden-names", "/api/admin/forbidden-names");
-    await check("GET /api/admin/photos", "/api/admin/photos?status=unchecked");
+    const reports = await check("GET /api/admin/reports", "/api/admin/reports?status=open");
+    expect(reports.length).toBeGreaterThan(0);
+    // Journal : pagination décroissante par curseur `before`, et une décision y laisse une entrée.
+    const page1 = await check("GET /api/admin/audit", "/api/admin/audit?limit=3");
+    expect(page1).toHaveLength(3);
+    const page2 = await check("GET /api/admin/audit", `/api/admin/audit?limit=3&before=${page1[2].id}`);
+    expect(page2[0].id).toBeLessThan(page1[2].id);
+    const quarantined = reports.find((r: { targetStatus?: string }) => r.targetStatus === "quarantined");
+    await mockRequest("POST", `/api/admin/reports/${quarantined.id}/resolve`, { action: "restore_member" });
+    const after = await check("GET /api/admin/audit", "/api/admin/audit?limit=1");
+    expect(after[0].action).toBe("report_restore_member");
+    // Les photos n'existent plus dans le faux serveur.
+    await expect(mockRequest("GET", "/api/admin/photos?status=unchecked")).rejects.toMatchObject({ status: 404 });
   });
 });

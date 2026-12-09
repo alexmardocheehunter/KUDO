@@ -17,6 +17,14 @@ export function noContent(headers: Record<string, string> = {}): Response {
   return new Response(null, { status: 204, headers: { ...NO_STORE, ...headers } });
 }
 
+/**
+ * Photos désactivées (PHOTOS_ENABLED absent) : `410 { "error": "photos_disabled" }` (corps volontairement
+ * minimal, hors `ApiErrorBody`). Appelé EN PREMIER par les routes photo : aucun accès à la base, aucune session requise.
+ */
+export function photosDisabledResponse(): Response {
+  return NextResponse.json({ error: "photos_disabled" }, { status: 410, headers: NO_STORE });
+}
+
 export function errorResponse(e: unknown): Response {
   let err: ApiError;
   if (e instanceof ApiError) {

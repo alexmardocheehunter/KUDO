@@ -49,7 +49,8 @@ export async function joinUser(
   const id = opts.id ?? randomUUID();
   const gender = opts.gender ?? "boy";
   const name = opts.name ?? `${(gender === "boy" ? NAMES_B : NAMES_G)[Math.floor(Math.random() * 20)]} ${String.fromCharCode(65 + Math.floor(Math.random() * 26))}.`;
-  await t.q("insert into auth.users (id, is_anonymous) values ($1, true)", [id]);
+  // l'ancienneté du compte d'authentification (source de vérité de l'éligibilité d'un signaleur) suit `ageHours`
+  await t.q("insert into auth.users (id, is_anonymous, created_at) values ($1, true, $2)", [id, hoursAgo(opts.ageHours ?? 100)]);
   await t.rpc("fl_join", {
     p_user: id,
     p_invite_code: code,

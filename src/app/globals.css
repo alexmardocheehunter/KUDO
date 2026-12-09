@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * Flamme — système de design.
+ * Kudo (ex-Flamme) — système de design.
  * Tokens : docs/BRANDING.md. Thème PAR DÉFAUT = clair (fond beige, même jaune) ; le sombre est une option.
  * Les valeurs de :root sont les valeurs CLAIRES : sans JavaScript (ou sans réglage mémorisé), l'écran est clair.
  * Le sombre ne s'applique que par data-theme="dark" sur <html> (posé par le script inline du layout racine avant le

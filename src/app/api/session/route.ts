@@ -5,5 +5,5 @@ import { toSessionState } from "@/lib/server/mappers";
 export const GET = route(async (req, _ctx, deps) => {
   const user = await requireUser(req, deps);
   const sql = await deps.db.rpc<Parameters<typeof toSessionState>[0]>("fl_session_state", { p_user: user.id });
-  return json(toSessionState(sql, deps.config.siteUrl));
+  return json(toSessionState(sql, deps.config.siteUrl, deps.config.photosEnabled));
 });

@@ -3,6 +3,18 @@
 create role anon nologin;
 create role authenticated nologin;
 create role service_role nologin bypassrls;
+-- Rôle qui crée les objets de la plateforme Supabase (extensions, tableau de bord) en plus de `postgres`.
+create role supabase_admin nologin superuser;
+
+-- Privilèges par défaut POSÉS PAR LA PLATEFORME SUPABASE (reproduits ici pour que les tests voient le même
+-- terrain que la production) : tout objet créé plus tard dans `public` par `postgres` ou `supabase_admin`
+-- est accordé à anon / authenticated / service_role.
+alter default privileges for role postgres in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges for role postgres in schema public grant all on functions to anon, authenticated, service_role;
+alter default privileges for role postgres in schema public grant all on sequences to anon, authenticated, service_role;
+alter default privileges for role supabase_admin in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges for role supabase_admin in schema public grant all on functions to anon, authenticated, service_role;
+alter default privileges for role supabase_admin in schema public grant all on sequences to anon, authenticated, service_role;
 
 create schema auth;
 create table auth.users (

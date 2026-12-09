@@ -28,7 +28,7 @@ export function ShareCardScreen({ id }: { id: string }) {
 
   // On prépare le fichier AVANT le clic : le partage natif doit partir directement du geste de l'utilisateur.
   const file = useAsync(
-    () => (flame ? prepareImageFile(flame.cardUrl, "flamme.png") : new Promise<File>(() => {})),
+    () => (flame ? prepareImageFile(flame.cardUrl, "kudo.png") : new Promise<File>(() => {})),
     flame?.cardUrl ?? "none",
   );
   const [imgLoaded, setImgLoaded] = useState(false);
@@ -39,26 +39,26 @@ export function ShareCardScreen({ id }: { id: string }) {
     return (
       <>
         <Header />
-        <EmptyState icon="flame" title="Flamme introuvable" action={<Button href="/flammes" variant="primary" size="lg" fullWidth>Retour à mes flammes</Button>}>
-          Cette flamme n&apos;existe plus ou n&apos;est pas à toi.
+        <EmptyState icon="flame" title="Kudo introuvable" action={<Button href="/flammes" variant="primary" size="lg" fullWidth>Retour à mes Kudos</Button>}>
+          Ce Kudo n&apos;existe plus ou n&apos;est pas à toi.
         </EmptyState>
       </>
     );
   }
 
   const link = invite ? invite.url : "";
-  const text = flame ? flameShareText(flame.question.text, me.promo?.label ?? "ma promo", link) : "";
+  const text = flame ? flameShareText(flame.question.text, me.promo?.label ?? "ma communauté", link) : "";
   const ready = !!flame && !file.loading;
 
   async function onShare() {
     if (!flame) return;
     setBusy(true);
-    track("share_clicked");
+    // Intention seulement : ouvrir le menu de partage ne prouve pas que la carte a été publiée.
+    track("share_intent");
     const r = await shareImageFile(file.data ?? null, text);
     if (r === "shared" || r === "downloaded") {
-      track("share_completed");
       await markFlameShared(flame.id).catch(() => {});
-      toast(r === "shared" ? "Partagée. Ta promo va adorer !" : "Image téléchargée : poste-la en statut", "flame");
+      toast(r === "shared" ? "Carte envoyée vers ton appli de partage. Poste-la en statut !" : "Image téléchargée : poste-la en statut", "flame");
     } else if (r === "error") {
       toast("Le partage n'a pas marché. Télécharge l'image et poste-la à la main.");
     }
@@ -68,7 +68,7 @@ export function ShareCardScreen({ id }: { id: string }) {
   function onDownload() {
     if (!file.data || !flame) return;
     downloadFile(file.data);
-    track("share_clicked");
+    track("share_intent");
     void markFlameShared(flame.id).catch(() => {});
     toast("Image téléchargée");
   }
@@ -86,7 +86,7 @@ export function ShareCardScreen({ id }: { id: string }) {
               {/* eslint-disable-next-line @next/next/no-img-element -- image générée par le serveur (1080×1920), pas un fichier statique */}
               <img
                 src={flame.cardUrl}
-                alt={`Carte de partage : « ${flame.question.text} »`}
+                alt={`Carte de partage Kudo : « ${flame.question.text} »`}
                 width={1080}
                 height={1920}
                 decoding="async"
@@ -113,7 +113,7 @@ export function ShareCardScreen({ id }: { id: string }) {
             size="md"
             icon="message"
             href={whatsappUrl(text)}
-            onClick={() => track("share_clicked")}
+            onClick={() => track("share_intent")}
             aria-label="Envoyer sur WhatsApp avec un texte prêt"
           >
             WhatsApp
@@ -132,10 +132,10 @@ export function ShareCardScreen({ id }: { id: string }) {
 function Header() {
   return (
     <header className="flex items-center gap-1 px-2 pt-3">
-      <Link href="/flammes" aria-label="Retour à mes flammes" className="flex size-11 items-center justify-center rounded-full text-muted hover:text-fg">
+      <Link href="/flammes" aria-label="Retour à mes Kudos" className="flex size-11 items-center justify-center rounded-full text-muted hover:text-fg">
         <Icon name="chevron-left" size={24} />
       </Link>
-      <h1 className="text-[24px] leading-tight text-fg">Partager ma flamme</h1>
+      <h1 className="text-[24px] leading-tight text-fg">Partager mon Kudo</h1>
     </header>
   );
 }

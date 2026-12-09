@@ -54,11 +54,13 @@ function defaultMessage(code: ErrorCode): string {
     case "already_member":
       return "Tu es déjà inscrit(e).";
     case "promo_not_open":
-      return "Ta promo n'est pas encore ouverte.";
+      return "Ta communauté n'est pas encore ouverte.";
     case "pause_active":
       return "La prochaine session n'est pas encore débloquée.";
     case "shuffle_used":
       return "Tu as déjà mélangé cette question.";
+    case "rate_limited":
+      return "Trop de tentatives. Réessaie plus tard.";
     default:
       return "Requête refusée.";
   }

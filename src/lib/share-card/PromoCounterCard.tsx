@@ -4,7 +4,7 @@ import { CARD_HEIGHT, CARD_WIDTH, SAFE_BOTTOM, SAFE_TOP, SANS, SERIF } from "./t
 
 const RAIL = 912;
 
-/** Carte « compteur de promo » 1080×1920 : « 17/20 pour ouvrir », à poster pour faire venir les camarades. */
+/** Carte « compteur de communauté » 1080×1920 : « 17/20 pour ouvrir », à poster pour faire venir des personnes de 18 ans et plus. Sans promesse de déblocage. */
 export function PromoCounterCard({ promoLabel, memberCount, openThreshold, inviteLink, theme }: PromoCounterCardProps) {
   const p = palette(theme);
   const threshold = Math.max(1, openThreshold);
@@ -77,7 +77,7 @@ export function PromoCounterCard({ promoLabel, memberCount, openThreshold, invit
             letterSpacing: -1,
           }}
         >
-          {open ? "La promo est ouverte !" : missing === 1 ? "Plus qu'une personne pour ouvrir !" : `Encore ${missing} personnes pour ouvrir`}
+          {open ? "La communauté est ouverte !" : missing === 1 ? "Plus qu'une personne pour ouvrir !" : `Encore ${missing} personnes pour ouvrir`}
         </div>
 
         <div
@@ -94,11 +94,11 @@ export function PromoCounterCard({ promoLabel, memberCount, openThreshold, invit
             color: p.muted,
           }}
         >
-          {open ? "Les sondages sont lancés" : "Les sondages démarrent dès que la promo est ouverte"}
+          {open ? "Les sondages sont lancés" : "Les sondages démarrent dès que la communauté est ouverte"}
         </div>
       </div>
 
-      <LinkButton p={p} link={inviteLink} caption="Rejoins la promo, c'est anonyme" />
+      <LinkButton p={p} link={inviteLink} caption="Rejoins la communauté, c'est anonyme" />
     </div>
   );
 }

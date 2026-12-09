@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Test de fumée de Flamme : rejoue le parcours d'un nouveau joueur sur un site DÉPLOYÉ
+ * Test de fumée de KUDO : rejoue le parcours d'un nouveau joueur sur un site DÉPLOYÉ
  * (Vercel + Supabase) et dit, étape par étape, ce qui marche (OK) ou non (KO).
  *
  *   SMOKE_BASE_URL=https://<domaine> SMOKE_INVITE_CODE=<code> npm run smoke
@@ -14,15 +14,17 @@
  *   SMOKE_NO_CLICK=1             consulte le lien avec ?preview=1 : pas de clic compté dans l'entonnoir
  *                                (mais le cookie visiteur `fl_vid` n'est alors pas vérifié)
  *   SMOKE_TIMEOUT_MS             délai par requête (défaut 30000 : démarrage à froid inclus)
+ *   SMOKE_EXPECT_PHOTOS=1        le déploiement visé a PHOTOS_ENABLED=true : saute la vérification « photos désactivées (410) »
  *
- * Étapes : session anonyme Supabase, lecture du lien, inscription, profil, séance (4 prénoms),
- * « Mélanger » (une seule fois), un vote, « Passer », flammes, classement, carte de partage PNG,
- * suppression du compte de test (toujours tentée, même si une étape a échoué).
+ * Étapes : en-têtes de sécurité de la page d'accueil, session anonyme Supabase, lecture du lien, inscription (sans genre),
+ * profil (sans genre), séance (4 prénoms), « Mélanger » (une seule fois), un vote, « Passer », Kudos reçus (sans indice),
+ * classement supprimé (404), photos désactivées (410), carte de partage PNG, suppression du compte de test
+ * (toujours tentée, même si une étape a échoué).
  * Code de sortie : 0 si tout est OK, 1 si au moins une étape est KO, 2 si la configuration est incomplète.
  *
  * ATTENTION : le script crée un VRAI compte (« Smoke Test ») dans la promo visée et y émet de vrais votes :
- * un vote donne une flamme à un vrai membre de cette promo. Utilisez une promo de test réservée à l'équipe,
- * jamais la promo d'un vrai groupe. Le compte est supprimé à la fin ; la flamme émise reste chez son destinataire.
+ * un vote donne un Kudo à un vrai membre de cette promo. Utilisez une promo de test réservée à l'équipe,
+ * jamais la promo d'un vrai groupe. Le compte est supprimé à la fin ; le Kudo émis reste chez son destinataire.
  * Chaque exécution compte aussi un clic de plus dans l'entonnoir (sauf SMOKE_NO_CLICK=1).
  */
 import { existsSync } from "node:fs";
@@ -42,7 +44,7 @@ const env = process.env;
 const missing = ["SMOKE_BASE_URL", "SMOKE_INVITE_CODE", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY"].filter((k) => !env[k]);
 if (missing.length > 0) {
   console.error(`Configuration incomplète : il manque ${missing.join(", ")}.`);
-  console.error("Exemple : SMOKE_BASE_URL=https://flamme.example SMOKE_INVITE_CODE=ab12cd npm run smoke");
+  console.error("Exemple : SMOKE_BASE_URL=https://kudo.example SMOKE_INVITE_CODE=ab12cd npm run smoke");
   console.error("Voir l'en-tête de scripts/smoke.mjs et la section « Test de fumée » de docs/BACKEND.md.");
   process.exit(2);
 }
@@ -51,6 +53,7 @@ const BASE = env.SMOKE_BASE_URL.replace(/\/+$/, "");
 const CODE = env.SMOKE_INVITE_CODE.trim();
 const VOTES = Math.max(0, Number.parseInt(env.SMOKE_VOTES ?? "1", 10) || 0);
 const TIMEOUT = Number.parseInt(env.SMOKE_TIMEOUT_MS ?? "30000", 10) || 30000;
+const EXPECT_PHOTOS = env.SMOKE_EXPECT_PHOTOS === "1";
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 // un user agent de navigateur : les robots d'aperçu (curl, node, undici…) ne reçoivent pas de cookie visiteur
 const USER_AGENT = "Mozilla/5.0 (Linux; Android 13; smoke) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36";
@@ -137,13 +140,29 @@ async function step(name, fn, { critical = false, always = false } = {}) {
 }
 
 // ─── Parcours ─────────────────────────────────────────────────────────────────────────
-console.log(`Test de fumée Flamme\n  site      ${BASE}\n  supabase  ${new URL(env.NEXT_PUBLIC_SUPABASE_URL).host}\n  promo     ${CODE}\n  votes     ${VOTES}\n`);
+console.log(`Test de fumée KUDO\n  site      ${BASE}\n  supabase  ${new URL(env.NEXT_PUBLIC_SUPABASE_URL).host}\n  promo     ${CODE}\n  votes     ${VOTES}\n`);
 
 let userId = null;
 let joined = false;
 let deleted = false;
 let promoId = null;
 let state = null;
+
+// Les mêmes règles que next.config.ts (buildSecurityHeaders) : si l'une manque, c'est que le déploiement n'applique pas headers().
+await step("GET / : en-têtes de sécurité présents", async () => {
+  const r = await http("GET", "/", { bytes: true });
+  ok(r.status < 500, `la page d'accueil répond ${r.status}`);
+  const h = (name) => r.headers.get(name) ?? "";
+  const csp = h("content-security-policy");
+  ok(csp !== "", "Content-Security-Policy absente");
+  ok(/frame-ancestors 'none'/.test(csp) && /object-src 'none'/.test(csp) && /base-uri 'self'/.test(csp), "Content-Security-Policy incomplète (frame-ancestors / object-src / base-uri)");
+  ok(h("x-content-type-options").toLowerCase() === "nosniff", "X-Content-Type-Options: nosniff absent");
+  ok(h("x-frame-options").toUpperCase() === "DENY", "X-Frame-Options: DENY absent");
+  ok(h("referrer-policy") !== "", "Referrer-Policy absent");
+  ok(h("permissions-policy") !== "", "Permissions-Policy absent");
+  if (new URL(BASE).protocol === "https:") ok(/max-age=\d+/.test(h("strict-transport-security")), "Strict-Transport-Security absent en HTTPS");
+  return "CSP, nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy";
+});
 
 await step(
   "Supabase : session anonyme",
@@ -186,13 +205,14 @@ await step(
 await step(
   "POST /api/join : inscription",
   async () => {
-    const r = await http("POST", "/api/join", { body: { inviteCode: CODE, displayName: "Smoke Test", gender: "boy", isAdult: true } });
+    const r = await http("POST", "/api/join", { body: { inviteCode: CODE, displayName: "Smoke Test", isAdult: true } });
     // 401 = le serveur ne reconnaît pas la session Supabase : mauvais projet Supabase côté Vercel, ou cookies refusés
     expectStatus(r, 201, r.status === 401 ? "session non reconnue : NEXT_PUBLIC_SUPABASE_* de Vercel = ceux du projet testé ?" : "");
     joined = true;
     const me = r.data?.me;
     ok(me && me.id === userId, "le profil créé ne correspond pas au compte anonyme");
     ok(me.promo?.id === promoId, "inscrit dans une autre promo que celle du lien");
+    ok(!("gender" in me), "le profil ne doit plus exposer de genre");
     return `${me.displayName} · rôle ${me.role}`;
   },
   { critical: true },
@@ -202,10 +222,12 @@ await step("GET /api/me : profil", async () => {
   const r = await http("GET", "/api/me");
   expectStatus(r, 200);
   const me = r.data;
-  ok(me.id === userId && me.displayName === "Smoke Test" && me.gender === "boy", "profil inattendu");
+  ok(me.id === userId && me.displayName === "Smoke Test", "profil inattendu");
+  ok(!("gender" in me) && !("hint" in me), "le profil ne doit plus exposer de genre");
+  ok(me.membershipStatus === undefined || me.membershipStatus === "active", `statut de membre inattendu : ${me.membershipStatus}`);
   ok(me.isAnonymous === true && me.isAdmin === false, "un compte de test ne doit être ni lié à Google ni admin");
-  ok(typeof me.flamesUnread === "number" && typeof me.flamesTotal === "number", "compteurs de flammes absents");
-  return `flammes ${me.flamesTotal}`;
+  ok(typeof me.flamesUnread === "number" && typeof me.flamesTotal === "number", "compteurs de Kudos absents");
+  return `Kudos ${me.flamesTotal}`;
 });
 
 await step("GET /api/session : séance (12 questions, 4 prénoms)", async () => {
@@ -265,28 +287,36 @@ await step("POST /api/session/answer : Passer", async () => {
   return state.status === "active" ? `question ${state.index}/${state.total}` : "pause";
 });
 
-await step("GET /api/flames : flammes reçues", async () => {
+await step("GET /api/flames : Kudos reçus", async () => {
   const r = await http("GET", "/api/flames");
   expectStatus(r, 200);
   ok(Array.isArray(r.data.items) && typeof r.data.unreadCount === "number", "FlamesResponse incomplet");
   for (const f of r.data.items) {
-    ok(typeof f.hint === "string" || f.hintLocked === true, "indice manquant");
-    ok(!("voterId" in f) && !("voter" in f) && !("voteId" in f), "une flamme ne doit jamais désigner son votant");
+    ok(!("hint" in f) && !("hintLocked" in f), "un Kudo ne porte plus d'indice");
+    ok(!("voterId" in f) && !("voter" in f) && !("voteId" in f) && !("vote_id" in f) && !("voter_id" in f), "un Kudo ne doit jamais désigner son votant");
   }
-  return `${r.data.items.length} flamme(s) (la flamme de bienvenue arrive ~20 min après l'inscription)`;
+  return `${r.data.items.length} Kudo(s) (le Kudo de bienvenue arrive ~20 min après l'inscription)`;
 });
 
-await step("GET /api/leaderboard : classement de la semaine", async () => {
+await step("GET /api/leaderboard : classement supprimé (404)", async () => {
   const r = await http("GET", "/api/leaderboard");
-  expectStatus(r, 200);
-  const lb = r.data;
-  ok(Array.isArray(lb.questions), "questions absentes");
-  const start = new Date(lb.weekStart);
-  ok(!Number.isNaN(start.getTime()) && start.getUTCDay() === 1 && start.getUTCHours() === 0, `la semaine ne commence pas un lundi à 00:00 UTC (${lb.weekStart})`);
-  ok(new Date(lb.resetsAt) - start === 7 * 86_400_000, "la remise à zéro n'a pas lieu 7 jours plus tard");
-  ok(lb.questions.every((q) => q.top3.length <= 3), "plus de 3 personnes dans un top 3");
-  return `${lb.questions.length} question(s) classée(s)`;
+  expectStatus(r, 404, "le classement n'existe plus : ce point d'accès doit avoir disparu du déploiement");
+  return "404";
 });
+
+if (!EXPECT_PHOTOS) {
+  await step("Photos désactivées : 410 photos_disabled", async () => {
+    const some = userId ?? "00000000-0000-4000-8000-000000000000";
+    for (const [method, path] of [["GET", `/api/photos/${some}`], ["DELETE", "/api/me/photo"], ["GET", "/api/admin/photos"]]) {
+      const r = await http(method, path);
+      expectStatus(r, 410, `${method} ${path}`);
+      ok(r.data?.error === "photos_disabled", `${method} ${path} : corps inattendu ${JSON.stringify(r.data)}`);
+    }
+    const me = await http("GET", "/api/me");
+    ok(me.status === 200 && me.data.photoUrl === null, "photoUrl doit rester null (aucune photo servie)");
+    return "3 points d'accès en 410, photoUrl = null";
+  });
+}
 
 await step("GET /api/share/promo-counter : carte de partage (PNG)", async () => {
   const r = await http("GET", "/api/share/promo-counter", { bytes: true, timeout: Math.max(TIMEOUT, 45000) });

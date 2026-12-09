@@ -37,31 +37,34 @@ const GROUPS: Array<{ title: string; nums: NumDef[]; bools: BoolDef[] }> = [
   {
     title: "Ouverture et sessions",
     nums: [
-      { key: "openThreshold", label: "Seuil d'ouverture par défaut", hint: "Inscrits requis pour débloquer une promo.", suffix: "inscrits", min: 1 },
+      { key: "openThreshold", label: "Seuil d'ouverture par défaut", hint: "Membres actifs requis pour ouvrir une communauté.", suffix: "membres", min: 1 },
       { key: "questionsPerSession", label: "Questions par session", hint: "Nombre de questions avant la pause.", suffix: "questions", min: 1 },
-      { key: "pauseMinutes", label: "Durée de la pause", hint: "Attente avant la session suivante (sauf invitation).", suffix: "min" },
-      { key: "widenAfterDays", label: "Proposer d'élargir après", hint: "Jours sous le seuil avant de proposer d'élargir la promo.", suffix: "jours" },
+      { key: "pauseMinutes", label: "Durée de la pause", hint: "Attente avant la session suivante. Inviter ne la raccourcit pas.", suffix: "min" },
+      { key: "widenAfterDays", label: "Proposer d'élargir après", hint: "Jours sous le seuil avant de proposer d'élargir la communauté.", suffix: "jours" },
     ],
     bools: [],
   },
   {
     title: "Anonymat et modération",
     nums: [
-      { key: "minHintGroupSize", label: "Taille minimale pour l'indice", hint: "En dessous, l'indice reste vague (« Quelqu'un de ta promo »).", suffix: "inscrits", min: 1 },
-      { key: "reportsBeforeRemoval", label: "Signalements avant retrait", hint: "Retrait automatique des sondages en attendant la décision.", min: 1 },
-      { key: "newAccountVoteDelayHours", label: "Délai avant de voter (nouveau compte)", hint: "Limite les faux comptes jetables.", suffix: "h" },
+      {
+        key: "reportsBeforeRemoval",
+        label: "Signaleurs distincts avant vérification",
+        hint: "Comptes de 48 h ou plus. Le profil est mis en vérification pendant 24 h, sans suppression.",
+        min: 1,
+      },
     ],
-    bools: [{ key: "hintRequiresNotifications", label: "Indice réservé aux joueurs avec notifications", hint: "Option à tester : pousse à activer les notifs." }],
+    bools: [],
   },
   {
-    title: "Livraison des flammes",
+    title: "Livraison des Kudos",
     nums: [
-      { key: "flameDeliveryDelayHoursMin", label: "Délai minimum", hint: "Les flammes arrivent par lots, pas en direct.", suffix: "h" },
-      { key: "flameDeliveryDelayHoursMax", label: "Délai maximum", hint: "Après ce délai, la flamme est livrée.", suffix: "h" },
-      { key: "flameBatchMinutes", label: "Grille de lots", hint: "Les flammes tombent sur des créneaux communs.", suffix: "min", min: 1 },
+      { key: "flameDeliveryDelayHoursMin", label: "Délai minimum", hint: "Les Kudos arrivent par lots, pas en direct.", suffix: "h" },
+      { key: "flameDeliveryDelayHoursMax", label: "Délai maximum", hint: "Après ce délai, le Kudo est livré.", suffix: "h" },
+      { key: "flameBatchMinutes", label: "Grille de lots", hint: "Les Kudos tombent sur des créneaux communs.", suffix: "min", min: 1 },
       { key: "minDrawsPerWeek", label: "Apparitions minimales par semaine", hint: "Équité des tirages par membre actif.", suffix: "tirages" },
     ],
-    bools: [{ key: "welcomeFlameEnabled", label: "Flamme de bienvenue", hint: "Un compliment de l'équipe à l'inscription." }],
+    bools: [{ key: "welcomeFlameEnabled", label: "Kudo de bienvenue", hint: "Un compliment de l'équipe à l'inscription." }],
   },
   {
     title: "Notifications",
@@ -69,7 +72,7 @@ const GROUPS: Array<{ title: string; nums: NumDef[]; bools: BoolDef[] }> = [
       { key: "pushQuietStartHour", label: "Début des heures calmes", hint: "Aucun envoi à partir de cette heure (0-23, heure d'Abidjan).", suffix: "h", min: 0, max: 23 },
       { key: "pushQuietEndHour", label: "Fin des heures calmes", hint: "Les envois reprennent à cette heure (exclue). Début = fin : pas d'heures calmes.", suffix: "h", min: 0, max: 23 },
     ],
-    bools: [{ key: "pushFlameEnabled", label: "Notification de nouvelle flamme", hint: "« Tu as reçu une nouvelle flamme ». 2 notifications par jour au maximum." }],
+    bools: [{ key: "pushFlameEnabled", label: "Notification « Nouveau Kudo »", hint: "Facultative pour les membres. 2 notifications par jour au maximum, texte générique." }],
   },
 ];
 
@@ -255,7 +258,7 @@ export function SettingsAdmin() {
   const settings = useAsync(() => adminGetSettings(), "admin-settings");
   return (
     <AdminOnly>
-      <AdminTitle title="Réglages" subtitle="Les paramètres du jeu. Les changements s'appliquent tout de suite à toutes les promos." />
+      <AdminTitle title="Réglages" subtitle="Les paramètres du jeu. Les changements s'appliquent tout de suite à toutes les communautés et sont inscrits au journal." />
       {settings.error && !settings.data ? (
         <ErrorState message={friendlyError(settings.error)} onRetry={settings.reload} />
       ) : !settings.data ? (

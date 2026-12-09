@@ -8,7 +8,7 @@ export function LegalPage({ title, updated, children }: { title: string; updated
     <main className="mx-auto min-h-dvh w-full max-w-[640px] px-4 pt-5 pb-16">
       <Link href="/" className="inline-flex min-h-11 items-center gap-1 text-[15px] text-muted">
         <Icon name="chevron-left" size={18} />
-        Flamme
+        Kudo
       </Link>
       <h1 className="mt-2 text-[34px] leading-[1.1] text-fg">{title}</h1>
       <p className="mt-2 text-[14px] text-muted">Dernière mise à jour : {updated}</p>

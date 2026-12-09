@@ -3,13 +3,12 @@ import { Backdrop, FlameGlyph, LinkButton, PromoPill, Wordmark, palette, questio
 import { CARD_HEIGHT, CARD_WIDTH, SAFE_BOTTOM, SAFE_TOP, SANS, SERIF } from "./tokens";
 
 /**
- * Carte « flamme » 1080×1920 (statut WhatsApp / TikTok).
- * Anonymat : jamais le nom du votant ; on montre la question, la promo et le nombre de flammes du joueur.
+ * Carte « Kudo » 1080×1920 (statut WhatsApp / TikTok) : modèle graphique, sans photo.
+ * Anonymat : jamais le nom du votant. On montre la question et la communauté, JAMAIS un décompte de Kudos reçus
+ * (pas d'affichage public des votes) : `flameCount` du contrat est volontairement ignoré.
  */
-export function FlameCard({ question, promoLabel, flameCount, inviteLink, theme }: FlameCardProps) {
+export function FlameCard({ question, promoLabel, inviteLink, theme }: FlameCardProps) {
   const p = palette(theme);
-  const count = Math.max(0, Math.round(flameCount));
-  const countLabel = count <= 1 ? `${count} flamme` : `${count} flammes`;
 
   return (
     <div
@@ -48,7 +47,7 @@ export function FlameCard({ question, promoLabel, flameCount, inviteLink, theme 
             textAlign: "center",
           }}
         >
-          Quelqu&apos;un de ma promo m&apos;a choisi(e)
+          Quelqu&apos;un de ma communauté m&apos;a choisi(e)
         </div>
 
         <div
@@ -72,14 +71,9 @@ export function FlameCard({ question, promoLabel, flameCount, inviteLink, theme 
         <div style={{ display: "flex", marginTop: 56 }}>
           <PromoPill p={p} label={promoLabel} size={promoLabel.length > 40 ? 30 : 38} />
         </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 16, marginTop: 36 }}>
-          <FlameGlyph size={52} id="cnt" />
-          <div style={{ display: "flex", fontFamily: SANS, fontWeight: 700, fontSize: 46, color: p.text }}>{countLabel}</div>
-        </div>
       </div>
 
-      <LinkButton p={p} link={inviteLink} caption="Et toi, qui te choisit ? Rejoins la promo" />
+      <LinkButton p={p} link={inviteLink} caption="Et toi, qui te choisit ? Rejoins la communauté" />
     </div>
   );
 }

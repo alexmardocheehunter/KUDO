@@ -4,7 +4,9 @@ import { Suspense, useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { TabBar } from "@/components/ui/TabBar";
 import { ErrorState, Skeleton } from "@/components/ui/Display";
+import { Icon } from "@/components/ui/Icon";
 import type { Me } from "@/lib/contracts/types";
+import { memberStatus } from "@/lib/ui/member";
 import { AppProvider, useApp } from "./AppProvider";
 import { NotifBanner } from "./NotifBanner";
 import { PromptProvider } from "./PromptProvider";
@@ -24,6 +26,31 @@ export function ScreenSkeleton() {
       <Skeleton className="mt-8 h-36 w-full rounded-[18px]" />
       <Skeleton className="mt-3 h-20 w-full rounded-[18px]" />
       <Skeleton className="mt-3 h-20 w-full rounded-[18px]" />
+    </div>
+  );
+}
+
+/**
+ * Rappel neutre sur les écrans autres que le sondage (qui affiche déjà l'état complet) quand le profil est en vérification
+ * ou retiré. Aucun détail du signalement : la vérité reste côté serveur.
+ */
+function MemberStatusBanner({ me }: { me: Me }) {
+  const status = memberStatus(me);
+  if (status.state === "active") return null;
+  return (
+    <div role="status" className="fl-card mx-4 mt-3 flex items-start gap-3 rounded-2xl px-4 py-3">
+      <Icon name="shield" size={20} className="mt-0.5 shrink-0 text-muted" />
+      <p className="min-w-0 text-[15px] leading-snug text-fg">
+        {status.state === "quarantined" ? (
+          <>
+            <strong className="font-bold">Ton profil est en vérification pendant 24 h.</strong> Tes Kudos restent lisibles.
+          </>
+        ) : (
+          <>
+            <strong className="font-bold">Tu n&apos;as plus accès aux sondages.</strong> Tes réglages restent disponibles.
+          </>
+        )}
+      </p>
     </div>
   );
 }
@@ -56,7 +83,12 @@ function Frame({ children }: { children: ReactNode }) {
     <PromptProvider>
       <main className="mx-auto min-h-dvh w-full max-w-[480px] pb-[calc(4rem+env(safe-area-inset-bottom))]">
         {/* Pas de bannière sur les écrans de concentration : le sondage (il l'intègre lui-même) et la carte de partage. */}
-        {pathname !== "/sondage" && !pathname.startsWith("/flammes/") && <NotifBanner />}
+        {pathname !== "/sondage" && !pathname.startsWith("/flammes/") && (
+          <>
+            <MemberStatusBanner me={me} />
+            <NotifBanner />
+          </>
+        )}
         {children}
       </main>
       <TabBar flamesUnread={me.flamesUnread} />

@@ -6,12 +6,11 @@ import { Icon, type IconName } from "./Icon";
 
 const TABS: Array<{ href: string; label: string; icon: IconName }> = [
   { href: "/sondage", label: "Sondage", icon: "flame" },
-  { href: "/flammes", label: "Flammes", icon: "star" },
-  { href: "/classement", label: "Classement", icon: "trophy" },
+  { href: "/flammes", label: "Mes Kudos", icon: "star" },
   { href: "/reglages", label: "Réglages", icon: "sliders" },
 ];
 
-/** Barre d'onglets du bas (4 max) : fond « nav », trait supérieur, icône + libellé 12 px, actif = texte principal en gras. */
+/** Barre d'onglets du bas (3 : Sondage, Mes Kudos, Réglages ; plus d'onglet de classement) : fond « nav », trait supérieur, icône + libellé 12 px, actif = texte principal en gras. */
 export function TabBar({ flamesUnread = 0 }: { flamesUnread?: number }) {
   const pathname = usePathname();
   return (

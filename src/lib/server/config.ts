@@ -15,6 +15,25 @@ export interface ServerConfig {
   /** Hôtes push supplémentaires acceptés (en plus de FCM, Mozilla, Apple, Windows). */
   pushExtraHosts: string[];
   isProduction: boolean;
+  /**
+   * Environnement Vercel (`VERCEL_ENV` : production | preview | development) ; null hors Vercel.
+   * Sert à refuser le code de démonstration en production.
+   */
+  vercelEnv: string | null;
+  /** Photos de profil : désactivées sauf `PHOTOS_ENABLED=1|true` (absent = désactivées, routes en 410). */
+  photosEnabled: boolean;
+}
+
+/** Code d'invitation de la communauté de démonstration (seed local) : refusé en production. */
+export const DEMO_INVITE_CODE = "demo2026";
+
+/** Production Vercel (`VERCEL_ENV=production`). `next start` en local ou un déploiement de prévisualisation ne comptent pas. */
+export function isVercelProduction(c: Pick<ServerConfig, "vercelEnv">): boolean {
+  return c.vercelEnv === "production";
+}
+
+export function isDemoCode(code: string): boolean {
+  return code.trim().toLowerCase() === DEMO_INVITE_CODE;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
@@ -43,5 +62,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       .map((h) => h.trim().toLowerCase())
       .filter(Boolean),
     isProduction: env.NODE_ENV === "production",
+    vercelEnv: env.VERCEL_ENV?.trim().toLowerCase() || null,
+    photosEnabled: /^(1|true)$/i.test(env.PHOTOS_ENABLED?.trim() ?? ""),
   };
 }

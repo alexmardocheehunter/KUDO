@@ -6,13 +6,13 @@ export const metadata: Metadata = { title: "Suppression des données" };
 
 export default function DataDeletionPage() {
   return (
-    <LegalPage title="Suppression des données" updated="8 décembre 2026">
+    <LegalPage title="Suppression des données" updated="9 décembre 2026">
       <P>Tu peux effacer ton compte et toutes tes données à tout moment, sans nous écrire.</P>
 
       <H2>Ce qui est supprimé</H2>
       <UL>
-        <li>Ton profil : prénom, surnom, genre, photo.</li>
-        <li>Tes votes et les flammes que tu as reçues.</li>
+        <li>Ton profil : prénom et informations associées à ton compte.</li>
+        <li>Tes votes et les Kudos que tu as reçus.</li>
         <li>Tes signalements, tes blocages et ton abonnement aux notifications.</li>
         <li>Le lien avec ton compte Google, s&apos;il avait été sécurisé.</li>
       </UL>
@@ -24,7 +24,7 @@ export default function DataDeletionPage() {
       <H2>Une autre façon de faire</H2>
       <P>
         Tu peux aussi supprimer ton compte depuis l&apos;application : onglet Réglages, puis « Supprimer mon compte ». Si tu n&apos;arrives plus à te connecter,
-        écris à l&apos;équipe Flamme en précisant ton prénom et ta promo. <em>[Adresse e-mail de contact à renseigner avant le lancement.]</em>
+        écris à l&apos;équipe Kudo en précisant ton prénom et ta communauté. <em>[Adresse e-mail de contact à renseigner avant le lancement.]</em>
       </P>
     </LegalPage>
   );

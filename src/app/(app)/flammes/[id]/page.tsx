@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { ScreenSkeleton } from "@/components/app/AppShell";
 import { ShareCardScreen } from "@/components/app/ShareCardScreen";
 
-export const metadata: Metadata = { title: "Partager ma flamme" };
+export const metadata: Metadata = { title: "Partager mon Kudo" };
 
 async function ShareContent({ params }: { params: PageProps<"/flammes/[id]">["params"] }) {
   const { id } = await params;

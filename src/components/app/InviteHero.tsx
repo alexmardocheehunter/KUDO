@@ -12,9 +12,9 @@ import { useAsync } from "@/lib/ui/hooks";
 import { plural } from "@/lib/ui/format";
 
 /**
- * Accueil de promo (`/j/[code]`) : nom de la promo, nombre d'inscrits, compteur avant ouverture, bouton « Rejoindre ».
+ * Accueil de communauté (`/j/[code]`) : nom de la communauté, nombre d'inscrits, compteur avant ouverture, bouton « Rejoindre ».
  * Les données du serveur (aperçu de lien) s'affichent tout de suite ; le navigateur relit ensuite la promo,
- * ce qui enregistre le clic sur le lien (`invite_click`) côté back.
+ * ce qui enregistre la visite du lien (attribution calculée côté serveur).
  */
 export function InviteHero({ code, initialPromo }: { code: string; initialPromo: PromoPublic | null }) {
   const fresh = useAsync(() => getPromoByInvite(code), code);
@@ -40,7 +40,7 @@ export function InviteHero({ code, initialPromo }: { code: string; initialPromo:
     return (
       <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col justify-center px-5">
         <ErrorState
-          message={notFound ? "Ce lien n'est plus valable. Demande-en un nouveau à ton délégué." : friendlyError(fresh.error)}
+          message={notFound ? "Ce lien n'est plus valable. Demande-en un nouveau à ton ambassadeur." : friendlyError(fresh.error)}
           onRetry={notFound ? undefined : fresh.reload}
         />
       </main>
@@ -54,7 +54,7 @@ export function InviteHero({ code, initialPromo }: { code: string; initialPromo:
     <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col px-5 pt-8 pb-6">
       <div className="a-rise flex items-center gap-2">
         <FlameMark size={30} />
-        <span className="font-serif text-[24px] font-medium text-fg">Flamme</span>
+        <span className="font-serif text-[24px] font-medium text-fg">Kudo</span>
       </div>
 
       <div className="a-rise a-stagger mt-9" style={{ "--i": 1 } as CSSProperties}>
@@ -68,7 +68,7 @@ export function InviteHero({ code, initialPromo }: { code: string; initialPromo:
         {promo.ambassadorName && (
           <p className="mt-3">
             <Pill tone="accent">
-              <Icon name="flame" size={14} filled /> Fondateur de promo : {promo.ambassadorName}
+              <Icon name="flame" size={14} filled /> Ambassadeur : {promo.ambassadorName}
             </Pill>
           </p>
         )}
@@ -82,7 +82,7 @@ export function InviteHero({ code, initialPromo }: { code: string; initialPromo:
             </span>
             <div>
               <p className="fl-tabular font-serif text-[40px] leading-none font-medium text-fg">{promo.memberCount}</p>
-              <p className="mt-1 text-[16px] text-muted">{plural(promo.memberCount, "camarade déjà inscrit", "camarades déjà inscrits")}. Le sondage est ouvert.</p>
+              <p className="mt-1 text-[16px] text-muted">{plural(promo.memberCount, "membre déjà inscrit", "membres déjà inscrits")}. Le sondage est ouvert.</p>
             </div>
           </div>
         ) : (
@@ -97,10 +97,10 @@ export function InviteHero({ code, initialPromo }: { code: string; initialPromo:
               </span>
             </div>
             <div className="mt-4">
-              <ScoreBar value={promo.memberCount} max={promo.openThreshold} className="h-3" label="Inscrits de la promo" />
+              <ScoreBar value={promo.memberCount} max={promo.openThreshold} className="h-3" label="Inscrits de la communauté" />
             </div>
             <p className="mt-3 text-[17px] leading-snug text-fg">
-              Plus que <strong className="font-bold">{promo.missing}</strong> {plural(promo.missing, "inscrit", "inscrits")} pour ouvrir la promo. Rejoins et invite tes camarades !
+              Plus que <strong className="font-bold">{promo.missing}</strong> {plural(promo.missing, "inscrit", "inscrits")} pour ouvrir la communauté. Rejoins et invite des membres !
             </p>
           </div>
         )}
@@ -126,7 +126,7 @@ export function InviteHero({ code, initialPromo }: { code: string; initialPromo:
           </Button>
         ) : (
           <Button href={`/j/${encodeURIComponent(code)}/profil`} variant="primary" size="lg" fullWidth icon="arrow-right">
-            Rejoindre ma promo
+            Rejoindre ma communauté
           </Button>
         )}
         <p className="mt-4 text-center text-[13px] leading-relaxed text-muted">

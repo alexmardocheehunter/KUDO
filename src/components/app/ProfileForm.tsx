@@ -3,50 +3,55 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type CSSProperties, type FormEvent } from "react";
-import type { Gender, PromoPublic } from "@/lib/contracts/types";
+import type { PromoPublic } from "@/lib/contracts/types";
 import { friendlyError, isApiError, join } from "@/lib/api";
-import { ensureAnonymousSession, AuthFlowError } from "@/lib/api/auth";
+import { ensureAnonymousSession, AuthFlowError, TURNSTILE_SITE_KEY } from "@/lib/api/auth";
 import { Button, IconButton } from "@/components/ui/Button";
-import { Checkbox, ChoiceCards, TextField } from "@/components/ui/Form";
+import { Checkbox, TextField } from "@/components/ui/Form";
+import { TurnstileWidget } from "./Turnstile";
 
 interface Errors {
   name?: string;
-  gender?: string;
   adult?: string;
   form?: string;
 }
 
 /**
- * Profil rapide : prénom, garçon/fille, case 18 ans. Une seule question, aucun mot de passe.
- * « Commencer » crée le compte anonyme en silence puis appelle `POST /api/join` : le joueur vote tout de suite.
+ * Inscription : prénom + case obligatoire « J'ai 18 ans ou plus ». Rien d'autre (ni genre, ni surnom, ni photo, ni mot de passe).
+ * « Commencer » crée le compte anonyme Supabase en silence (après la vérification Turnstile si une clé est configurée),
+ * puis appelle `POST /api/join` : le joueur vote tout de suite.
  */
 export function ProfileForm({ code, promo }: { code: string; promo: PromoPublic | null }) {
   const router = useRouter();
   const [name, setName] = useState("");
-  const [gender, setGender] = useState<Gender | null>(null);
   const [adult, setAdult] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [captchaRun, setCaptchaRun] = useState(0);
 
   // Après un premier essai, les erreurs suivent les champs : elles disparaissent dès que la saisie devient valide.
   const trimmed = name.trim();
   const local: Errors = {};
   if (trimmed.length < 2) local.name = "Entre ton prénom (2 lettres minimum).";
-  if (!gender) local.gender = "Choisis garçon ou fille : ça sert à te proposer les bonnes questions.";
-  if (!adult) local.adult = "Flamme est réservé aux 18 ans et plus : coche la case pour continuer.";
+  if (!adult) local.adult = "Kudo est réservé aux 18 ans et plus : coche la case pour continuer.";
   const errors: Errors = { ...(submitted ? local : {}), ...serverErrors };
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setSubmitted(true);
     setServerErrors({});
-    if (Object.keys(local).length > 0 || !gender) return;
+    if (Object.keys(local).length > 0) return;
+    if (TURNSTILE_SITE_KEY && !captcha) {
+      setServerErrors({ form: "La vérification de sécurité n'est pas terminée. Attends quelques secondes puis réessaie." });
+      return;
+    }
 
     setBusy(true);
     try {
-      await ensureAnonymousSession();
-      await join({ inviteCode: code, displayName: trimmed, gender, isAdult: adult });
+      await ensureAnonymousSession(captcha ?? undefined);
+      await join({ inviteCode: code, displayName: trimmed, isAdult: adult });
       router.replace("/sondage");
     } catch (err) {
       if (isApiError(err) && err.code === "already_member") {
@@ -54,6 +59,7 @@ export function ProfileForm({ code, promo }: { code: string; promo: PromoPublic 
         return;
       }
       const msg = err instanceof AuthFlowError ? err.message : friendlyError(err);
+      if (err instanceof AuthFlowError && err.kind === "captcha") setCaptchaRun((n) => n + 1); // jeton à usage unique : on en demande un neuf
       if (isApiError(err) && err.code === "name_not_allowed") setServerErrors({ name: msg });
       else if (isApiError(err) && err.code === "adult_required") setServerErrors({ adult: msg });
       else setServerErrors({ form: msg });
@@ -68,7 +74,7 @@ export function ProfileForm({ code, promo }: { code: string; promo: PromoPublic 
       </div>
 
       <div className="a-rise mt-3">
-        <h1 className="text-[34px] leading-[1.1] text-fg">Une seule question avant de jouer</h1>
+        <h1 className="text-[34px] leading-[1.1] text-fg">Ton prénom, et c&apos;est parti</h1>
         {promo && (
           <p className="mt-2 text-[16px] text-muted">
             Tu rejoins <span className="font-medium text-fg">{promo.filiere} {promo.niveau}</span> · {promo.etablissement}
@@ -91,17 +97,7 @@ export function ProfileForm({ code, promo }: { code: string; promo: PromoPublic 
             autoCapitalize="words"
             enterKeyHint="done"
             error={errors.name}
-            hint={errors.name ? undefined : "Les autres verront ton prénom et ton initiale. Pas de nom de famille."}
-          />
-          <ChoiceCards<Gender>
-            label="Tu es"
-            value={gender}
-            onChange={setGender}
-            options={[
-              { value: "boy", label: "Un garçon" },
-              { value: "girl", label: "Une fille" },
-            ]}
-            error={errors.gender}
+            hint={errors.name ? undefined : "Les autres membres verront ton prénom et ton initiale. Pas de nom de famille."}
           />
           <div>
             <Checkbox checked={adult} onChange={setAdult} error={!!errors.adult}>
@@ -113,6 +109,7 @@ export function ProfileForm({ code, promo }: { code: string; promo: PromoPublic 
               </p>
             )}
           </div>
+          <TurnstileWidget onToken={setCaptcha} resetKey={captchaRun} />
         </div>
 
         <div className="mt-auto pt-8">
@@ -125,7 +122,7 @@ export function ProfileForm({ code, promo }: { code: string; promo: PromoPublic 
             Commencer
           </Button>
           <p className="mt-4 text-center text-[13px] leading-relaxed text-muted">
-            Aucun mot de passe, aucun numéro. Tu sécuriseras ton compte plus tard, quand tu auras des flammes.{" "}
+            Aucun mot de passe, aucun numéro. Plus tard, tu pourras sécuriser ton compte avec Google : tes Kudos et tes votes sont conservés.{" "}
             <Link href="/confidentialite" className="fl-link">
               Données personnelles
             </Link>

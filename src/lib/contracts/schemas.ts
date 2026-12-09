@@ -1,5 +1,5 @@
 /**
- * Schémas zod du contrat Flamme : miroir EXACT de `types.ts` (même noms, même formes).
+ * Schémas zod du contrat KUDO (v2) : miroir EXACT de `types.ts` (même noms, même formes).
  *
  *  - Sert à vérifier à l'exécution que les vraies réponses du back (tests/backend) et les données
  *    simulées du front (src/lib/api/mock) respectent le contrat : `schema.parse(donnée)`.
@@ -13,6 +13,7 @@
  */
 import { z } from "zod";
 import type {
+  AdminAuditEntry,
   AdminForbiddenName,
   AdminMember,
   AdminPhoto,
@@ -24,23 +25,25 @@ import type {
   AnswerRequest,
   ApiErrorBody,
   Candidate,
+  ClientFunnelEvent,
   ErrorCode,
   Flame,
   FlameCardProps,
   FlamesResponse,
   FunnelEvent,
-  Gender,
+  GrowthBreakdown,
   InviteInfo,
+  KpiGrowth,
+  KpiRetention,
   Kpis,
-  LeaderboardEntry,
-  LeaderboardResponse,
+  LinkKind,
   Me,
   PhotoReviewAction,
   PromoCounterCardProps,
   PromoPublic,
   PromoScope,
+  RetentionRate,
   PushPayload,
-  QuestionAudience,
   QuestionPublic,
   QuestionTheme,
   Relation,
@@ -64,9 +67,7 @@ const id = z.string().min(1);
 const date = z.iso.datetime();
 const count = z.number().int().min(0);
 
-export const genderSchema = z.enum(["boy", "girl"]);
 export const questionThemeSchema = z.enum(["style", "humour", "ambiance", "ambition", "entraide"]);
-export const questionAudienceSchema = z.enum(["all", "boys", "girls"]);
 export const promoScopeSchema = z.enum(["promo", "filiere", "etablissement"]);
 export const roleSchema = z.enum(["player", "ambassador"]);
 export const errorCodeSchema = z.enum([
@@ -111,7 +112,6 @@ export const promoPublicSchema = z.strictObject({
 export const meSchema = z.strictObject({
   id,
   displayName: z.string().min(1),
-  gender: genderSchema,
   photoUrl: z.string().nullable(),
   classNickname: z.string().nullable(),
   isAnonymous: z.boolean(),
@@ -123,7 +123,8 @@ export const meSchema = z.strictObject({
   promo: promoPublicSchema.nullable(),
   flamesUnread: count,
   flamesTotal: count,
-  membershipStatus: z.enum(["active", "removed"]).optional(),
+  membershipStatus: z.enum(["active", "quarantined", "removed"]).optional(),
+  quarantinedUntil: date.optional(),
 });
 
 export const inviteInfoSchema = z.strictObject({
@@ -171,14 +172,13 @@ export const answerRequestSchema = z.discriminatedUnion("action", [
 
 export const relationSchema = z.enum(["know", "unknown"]);
 
-// ───────────── Flammes, classement ─────────────
+// ───────────── Kudos reçus ─────────────
 
 export const flameSchema = z.strictObject({
   id,
   question: questionPublicSchema,
-  hint: z.string().nullable(),
-  hintLocked: z.boolean(),
   receivedAt: date,
+  kind: z.enum(["vote", "welcome"]).optional(),
   shared: z.boolean(),
   seen: z.boolean().optional(),
   cardUrl: z.string().min(1),
@@ -187,22 +187,6 @@ export const flameSchema = z.strictObject({
 export const flamesResponseSchema = z.strictObject({
   items: z.array(flameSchema),
   unreadCount: count,
-});
-
-export const leaderboardEntrySchema = z.strictObject({
-  rank: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-  userId: id,
-  displayName: z.string().min(1),
-  photoUrl: z.string().nullable(),
-  flames: count,
-});
-
-export const leaderboardResponseSchema = z.strictObject({
-  weekStart: date,
-  resetsAt: date,
-  questions: z.array(
-    z.strictObject({ question: questionPublicSchema, top3: z.array(leaderboardEntrySchema).max(3) }),
-  ),
 });
 
 // ───────────── Signalements, suivi, push ─────────────
@@ -220,10 +204,26 @@ export const funnelEventSchema = z.enum([
   "share_completed",
   "account_secured",
   "return_d7",
+  "share_intent",
+  "referral_visit",
+  "signup_attributed",
+  "session_completed",
+  "referral_qualified",
 ]);
+export const clientFunnelEventSchema = z.enum([
+  "install_prompt_shown",
+  "install_accepted",
+  "notif_prompt_shown",
+  "notif_accepted",
+  "share_intent",
+  "share_clicked",
+  "share_completed",
+  "account_secured",
+]);
+export const linkKindSchema = z.enum(["personal", "community"]);
 
 export const pushPayloadSchema = z.strictObject({
-  title: z.string().refine((v): boolean => v === "Flamme", "Le titre doit être « Flamme »."),
+  title: z.string().refine((v): boolean => v === "Kudo", "Le titre doit être « Kudo »."),
   body: z.string().min(1),
   url: z.string().startsWith("/"),
   tag: z.string().min(1),
@@ -251,7 +251,6 @@ export const adminQuestionSchema = z.strictObject({
   id,
   text: z.string().min(1),
   theme: questionThemeSchema,
-  audience: questionAudienceSchema,
   active: z.boolean(),
   createdAt: date,
 });
@@ -275,7 +274,10 @@ export const adminReportSchema = z.strictObject({
   targetUserId: z.string().nullable(),
   targetDisplayName: z.string().nullable(),
   targetPhotoUrl: z.string().nullable(),
+  targetStatus: z.enum(["active", "quarantined", "removed"]).optional(),
   reportCount: count,
+  eligibleReporters: count.optional(),
+  quarantinedUntil: date.nullable().optional(),
   createdAt: date,
 });
 
@@ -283,10 +285,7 @@ export const adminSettingsSchema = z.strictObject({
   openThreshold: z.number().int(),
   questionsPerSession: z.number().int(),
   pauseMinutes: z.number().int(),
-  minHintGroupSize: z.number().int(),
   reportsBeforeRemoval: z.number().int(),
-  newAccountVoteDelayHours: z.number().int(),
-  hintRequiresNotifications: z.boolean(),
   flameDeliveryDelayHoursMin: z.number(),
   flameDeliveryDelayHoursMax: z.number(),
   flameBatchMinutes: z.number().int().optional(),
@@ -298,6 +297,18 @@ export const adminSettingsSchema = z.strictObject({
   pushQuietEndHour: z.number().int().min(0).max(23).optional(),
 });
 
+export const growthBreakdownSchema = z.strictObject({ visits: count, signupsAttributed: count, activated: count });
+export const kpiGrowthSchema = z.strictObject({
+  activationRate: z.number().min(0),
+  activatedReferrals: count,
+  activeUsers: count,
+  shareIntents: count,
+  personal: growthBreakdownSchema,
+  community: growthBreakdownSchema,
+});
+export const retentionRateSchema = z.strictObject({ cohort: count, retained: count, rate: z.number().min(0).max(1) });
+export const kpiRetentionSchema = z.strictObject({ timezone: z.string().min(1), d7Strict: retentionRateSchema, d7to13: retentionRateSchema });
+
 export const kpisSchema = z.strictObject({
   windowDays: z.number().int().min(1),
   promosOpen: z.strictObject({ value: z.number(), target: z.literal(10), stopBelow: z.literal(3) }),
@@ -308,6 +319,20 @@ export const kpisSchema = z.strictObject({
   medianSecondsClickToFirstVote: z.strictObject({ value: z.number(), target: z.literal(60), stopAbove: z.literal(180) }),
   funnel: z.record(funnelEventSchema, z.number().int().min(0)),
   sampleSizes: z.record(z.string(), z.number()).optional(),
+  growth: kpiGrowthSchema.optional(),
+  retention: kpiRetentionSchema.optional(),
+});
+
+export const adminAuditEntrySchema = z.strictObject({
+  id: z.number().int(),
+  actorId: z.string().nullable(),
+  actorEmail: z.string().nullable(),
+  action: z.string().min(1),
+  targetUserId: z.string().nullable(),
+  promoId: z.string().nullable(),
+  reportId: z.string().nullable(),
+  details: z.record(z.string(), z.unknown()),
+  createdAt: date,
 });
 
 export const adminPromoCreateSchema = z.strictObject({
@@ -324,10 +349,10 @@ export const adminMemberSchema = z.strictObject({
   photoUrl: z.string().nullable(),
   role: roleSchema,
   joinedAt: date,
-  status: z.enum(["active", "removed"]).optional(),
+  status: z.enum(["active", "quarantined", "removed"]).optional(),
 });
 
-export const reportResolveActionSchema = z.enum(["dismiss", "remove_member", "restore_member", "remove_photo"]);
+export const reportResolveActionSchema = z.enum(["dismiss", "restore_member", "remove_member"]);
 export const adminForbiddenNameSchema = z.strictObject({ id, word: z.string().min(1) });
 
 export const adminPhotoSchema = z.strictObject({
@@ -345,7 +370,6 @@ export const photoReviewActionSchema = z.enum(["approve", "reject"]);
 export const joinRequestSchema = z.strictObject({
   inviteCode: z.string().min(1),
   displayName: z.string().min(1),
-  gender: genderSchema,
   isAdult: z.boolean(),
   classNickname: z.string().nullish(),
 });
@@ -355,7 +379,7 @@ export const inviteLinkResponseSchema = z.strictObject({ code: z.string().min(1)
 export const relationRequestSchema = z.strictObject({ relation: relationSchema });
 export const reportRequestSchema = z.strictObject({ kind: reportKindSchema, targetUserId: id });
 export const blockRequestSchema = z.strictObject({ targetUserId: id });
-export const eventRequestSchema = z.strictObject({ event: funnelEventSchema });
+export const eventRequestSchema = z.strictObject({ event: clientFunnelEventSchema });
 export const pushSubscriptionRequestSchema = z.strictObject({
   endpoint: z.string().min(1),
   keys: z.strictObject({ p256dh: z.string().min(1), auth: z.string().min(1) }),
@@ -378,7 +402,6 @@ export const RESPONSE_SCHEMAS = {
   "GET /api/session": sessionStateSchema,
   "POST /api/session/answer": sessionStateSchema,
   "GET /api/flames": flamesResponseSchema,
-  "GET /api/leaderboard": leaderboardResponseSchema,
   "GET /api/admin/kpis": kpisSchema,
   "GET /api/admin/questions": z.array(adminQuestionSchema),
   "PATCH /api/admin/questions/{id}": adminQuestionSchema,
@@ -392,6 +415,7 @@ export const RESPONSE_SCHEMAS = {
   "PATCH /api/admin/settings": adminSettingsSchema,
   "GET /api/admin/forbidden-names": z.array(adminForbiddenNameSchema),
   "GET /api/admin/photos": z.array(adminPhotoSchema),
+  "GET /api/admin/audit": z.array(adminAuditEntrySchema),
 } as const;
 
 export type ResponseKey = keyof typeof RESPONSE_SCHEMAS;
@@ -399,9 +423,7 @@ export type ResponseKey = keyof typeof RESPONSE_SCHEMAS;
 // ───────────── Vérification de cohérence avec types.ts (échoue à la compilation en cas de divergence) ─────────────
 
 export type _ContractChecks = [
-  Assert<Equal<z.infer<typeof genderSchema>, Gender>>,
   Assert<Equal<z.infer<typeof questionThemeSchema>, QuestionTheme>>,
-  Assert<Equal<z.infer<typeof questionAudienceSchema>, QuestionAudience>>,
   Assert<Equal<z.infer<typeof promoScopeSchema>, PromoScope>>,
   Assert<Equal<z.infer<typeof roleSchema>, Role>>,
   Assert<Equal<z.infer<typeof errorCodeSchema>, ErrorCode>>,
@@ -416,10 +438,15 @@ export type _ContractChecks = [
   Assert<Equal<z.infer<typeof relationSchema>, Relation>>,
   Assert<Equal<z.infer<typeof flameSchema>, Flame>>,
   Assert<Equal<z.infer<typeof flamesResponseSchema>, FlamesResponse>>,
-  Assert<Equal<z.infer<typeof leaderboardEntrySchema>, LeaderboardEntry>>,
-  Assert<Equal<z.infer<typeof leaderboardResponseSchema>, LeaderboardResponse>>,
   Assert<Equal<z.infer<typeof reportKindSchema>, ReportKind>>,
   Assert<Equal<z.infer<typeof funnelEventSchema>, FunnelEvent>>,
+  Assert<Equal<z.infer<typeof clientFunnelEventSchema>, ClientFunnelEvent>>,
+  Assert<Equal<z.infer<typeof linkKindSchema>, LinkKind>>,
+  Assert<Equal<z.infer<typeof growthBreakdownSchema>, GrowthBreakdown>>,
+  Assert<Equal<z.infer<typeof kpiGrowthSchema>, KpiGrowth>>,
+  Assert<Equal<z.infer<typeof retentionRateSchema>, RetentionRate>>,
+  Assert<Equal<z.infer<typeof kpiRetentionSchema>, KpiRetention>>,
+  Assert<Equal<z.infer<typeof adminAuditEntrySchema>, AdminAuditEntry>>,
   Assert<Equal<z.infer<typeof pushPayloadSchema>, PushPayload>>,
   Assert<Equal<z.infer<typeof flameCardPropsSchema>, FlameCardProps>>,
   Assert<Equal<z.infer<typeof promoCounterCardPropsSchema>, PromoCounterCardProps>>,

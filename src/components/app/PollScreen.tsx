@@ -2,15 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Candidate, ReportKind, SessionState } from "@/lib/contracts/types";
-import { answer, block, friendlyError, getSession, report, setRelation } from "@/lib/api";
+import { answer, block, friendlyError, getSession, isApiError, report, setRelation } from "@/lib/api";
 import { Button, IconButton } from "@/components/ui/Button";
 import { Avatar, ErrorState, Pill, Skeleton } from "@/components/ui/Display";
 import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { useAsync } from "@/lib/ui/hooks";
-import { LockedView, NoCandidatesView, PauseView } from "./PollStates";
+import { memberStatus } from "@/lib/ui/member";
+import { LockedView, MemberStateView, NoCandidatesView, PauseView } from "./PollStates";
 import { NotifBanner } from "./NotifBanner";
+import { useMe } from "./AppShell";
 
 type Active = Extract<SessionState, { status: "active" }>;
 
@@ -26,7 +28,15 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /* ───────── Écran de sondage ───────── */
 
+/** Profil en vérification (24 h) ou retiré : on affiche l'état, sans appeler le sondage (le serveur reste l'autorité). */
 export function PollScreen() {
+  const me = useMe();
+  const status = memberStatus(me);
+  if (status.state !== "active") return <MemberStateView status={status} />;
+  return <PollContent />;
+}
+
+function PollContent() {
   const toast = useToast();
   const session = useAsync(() => getSession(), "session");
   const { mutate, reload } = session;
@@ -41,8 +51,8 @@ export function PollScreen() {
     try {
       const next = await getSession();
       const cur = stateRef.current;
-      if (cur?.status === "pause" && next.status === "active") toast("C'est reparti ! Nouvelle session débloquée", "flame");
-      if (cur?.status === "locked" && next.status === "active") toast("Ta promo est ouverte, à toi de jouer !", "flame");
+      if (cur?.status === "pause" && next.status === "active") toast("C'est reparti ! Une nouvelle session est disponible", "flame");
+      if (cur?.status === "locked" && next.status === "active") toast("Ta communauté est ouverte, à toi de jouer !", "flame");
       mutate(() => next);
     } catch {
       /* réseau coupé : on réessaiera au prochain tour */
@@ -249,16 +259,13 @@ function CandidateCard({
         type="button"
         onClick={onChoose}
         disabled={disabled}
-        aria-label={`Choisir ${candidate.displayName}${candidate.classNickname ? `, surnommé ${candidate.classNickname}` : ""}`}
+        aria-label={`Choisir ${candidate.displayName}`}
         className={`fl-card relative flex min-h-[150px] w-full flex-col items-center justify-center overflow-hidden px-2 pt-4 pb-3 text-center transition-[opacity,border-color,background-color] duration-200 active:scale-[0.98] ${
           state === "selected" ? "a-choose !border-accent bg-accent/10" : ""
         } ${state === "faded" ? "opacity-40" : ""}`}
       >
-        <Avatar name={candidate.displayName} photoUrl={candidate.photoUrl} size={68} />
-        <span className="mt-2.5 max-w-full truncate text-[17px] leading-tight font-bold text-fg">{candidate.displayName}</span>
-        <span className="mt-0.5 h-[18px] max-w-full truncate text-[13px] leading-[18px] text-muted">
-          {candidate.classNickname ? `« ${candidate.classNickname} »` : ""}
-        </span>
+        <Avatar name={candidate.displayName} size={68} />
+        <span className="mt-3 max-w-full truncate text-[18px] leading-tight font-bold text-fg">{candidate.displayName}</span>
         {state === "selected" && (
           <span aria-hidden="true" className="a-fly pointer-events-none absolute top-1/2 left-1/2 -ml-5 -mt-5 text-flame">
             <Icon name="flame" size={40} filled />
@@ -280,12 +287,12 @@ function CandidateCard({
 
 /* ───────── Je connais / Je ne connais pas / Signaler / Bloquer ───────── */
 
+/** Motifs prédéfinis uniquement (aucun texte libre). Les deux premiers comptent pour la mise en vérification ; le serveur décide. */
 const REPORTS: Array<{ kind: ReportKind; label: string }> = [
-  { kind: "not_in_promo", label: "Cette personne n'est pas de ma promo" },
+  { kind: "not_in_promo", label: "Cette personne n'est pas de ma communauté" },
   { kind: "fake_profile", label: "Faux profil" },
-  // La vraie personne peut réclamer son nom (SPEC : usurpation) : signalement traité en priorité côté modération.
+  // La vraie personne peut réclamer son nom (usurpation) : motif enregistré et lu par l'équipe.
   { kind: "claim_name", label: "Ce profil utilise mon nom, ce n'est pas moi" },
-  { kind: "inappropriate_photo", label: "Photo inappropriée" },
 ];
 
 function CandidateSheet({
@@ -306,7 +313,7 @@ function CandidateSheet({
     onClose();
   };
 
-  async function run(fn: () => Promise<void>, okMessage: string, removeAfter = false) {
+  async function run(fn: () => Promise<void>, okMessage: string, removeAfter = false, limitMessage?: string) {
     if (!candidate) return;
     setBusy(true);
     try {
@@ -315,7 +322,7 @@ function CandidateSheet({
       if (removeAfter) onRemoved(candidate.userId);
       close();
     } catch (e) {
-      toast(friendlyError(e));
+      toast(limitMessage && isApiError(e) && e.code === "rate_limited" ? limitMessage : friendlyError(e));
     } finally {
       setBusy(false);
     }
@@ -326,10 +333,9 @@ function CandidateSheet({
       {candidate && (
         <div className="px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <div className="flex items-center gap-3">
-            <Avatar name={candidate.displayName} photoUrl={candidate.photoUrl} size={52} />
+            <Avatar name={candidate.displayName} size={52} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-[20px] font-bold text-fg">{candidate.displayName}</p>
-              {candidate.classNickname && <p className="truncate text-[14px] text-muted">« {candidate.classNickname} »</p>}
             </div>
             <IconButton icon="x" label="Fermer" onClick={close} />
           </div>
@@ -342,7 +348,7 @@ function CandidateSheet({
                 fullWidth
                 icon="check"
                 disabled={busy}
-                onClick={() => run(() => setRelation(candidate.userId, "know"), "Noté ! On te la proposera plus souvent.")}
+                onClick={() => run(() => setRelation(candidate.userId, "know"), "Noté ! On te proposera cette personne plus souvent.")}
               >
                 Je connais
               </Button>
@@ -352,7 +358,7 @@ function CandidateSheet({
                 fullWidth
                 icon="ban"
                 disabled={busy}
-                onClick={() => run(() => setRelation(candidate.userId, "unknown"), "OK, on ne te la proposera plus.", true)}
+                onClick={() => run(() => setRelation(candidate.userId, "unknown"), "OK, on ne te proposera plus cette personne.", true)}
               >
                 Je ne connais pas
               </Button>
@@ -370,7 +376,14 @@ function CandidateSheet({
                   size="md"
                   fullWidth
                   disabled={busy}
-                  onClick={() => run(() => report(r.kind, candidate.userId), "Merci, on s'en occupe.", true)}
+                  onClick={() =>
+                    run(
+                      () => report(r.kind, candidate.userId),
+                      "Merci, ton signalement est enregistré.",
+                      true,
+                      "Tu as atteint la limite de 3 signalements par 24 h. Réessaie plus tard.",
+                    )
+                  }
                 >
                   {r.label}
                 </Button>
@@ -381,7 +394,7 @@ function CandidateSheet({
                 fullWidth
                 icon="ban"
                 disabled={busy}
-                onClick={() => run(() => block(candidate.userId), "Bloquée : tu ne la verras plus.", true)}
+                onClick={() => run(() => block(candidate.userId), "Bloqué(e) : tu ne verras plus cette personne.", true)}
               >
                 Bloquer cette personne
               </Button>

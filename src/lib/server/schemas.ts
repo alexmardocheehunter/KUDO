@@ -11,12 +11,13 @@ export const inviteCodeSchema = z
   .max(32, "Code d'invitation invalide.")
   .regex(/^[A-Za-z0-9]+$/, "Code d'invitation invalide.");
 
-export const genderSchema = z.enum(["boy", "girl"]);
-
+/**
+ * Inscription : prénom + case « 18 ans ou plus ». Le genre n'est plus demandé : un éventuel `gender`
+ * envoyé par un ancien client est ignoré (jamais stocké). `classNickname` reste accepté (compatibilité).
+ */
 export const joinSchema = z.object({
   inviteCode: inviteCodeSchema,
   displayName: displayNameSchema,
-  gender: genderSchema,
   isAdult: z.boolean(),
   classNickname: classNicknameSchema.nullish(),
 });
@@ -44,14 +45,18 @@ export const reportSchema = z.object({
 
 export const blockSchema = z.object({ targetUserId: idSchema });
 
-/** Événements que le CLIENT peut déclarer (invite_click et return_d7 sont réservés au serveur). */
+/**
+ * Événements que le CLIENT peut déclarer. Tout le reste est écrit par le serveur seul : `invite_click`, `referral_visit`,
+ * `signup_attributed`, `session_completed`, `referral_qualified`, `return_d7`, `join`, `first_vote`.
+ * `share_intent` est une INTENTION de partage (clic dans l'app), jamais une preuve de diffusion.
+ * L'ancien nom `share_clicked` est accepté et enregistré comme `share_intent`.
+ */
 export const CLIENT_EVENTS = [
-  "join",
-  "first_vote",
   "install_prompt_shown",
   "install_accepted",
   "notif_prompt_shown",
   "notif_accepted",
+  "share_intent",
   "share_clicked",
   "share_completed",
   "account_secured",
@@ -71,12 +76,10 @@ export const pushDeleteSchema = z.object({ endpoint: z.url().max(2048).optional(
 
 const questionTextSchema = z.string().trim().min(5).max(200);
 const themeSchema = z.enum(["style", "humour", "ambiance", "ambition", "entraide"]);
-const audienceSchema = z.enum(["all", "boys", "girls"]);
 
 export const questionInputSchema = z.object({
   text: questionTextSchema,
   theme: themeSchema,
-  audience: audienceSchema.default("all"),
   active: z.boolean().default(false),
 });
 
@@ -89,7 +92,6 @@ export const questionPatchSchema = z
   .object({
     text: questionTextSchema.optional(),
     theme: themeSchema.optional(),
-    audience: audienceSchema.optional(),
     active: z.boolean().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, "Aucun champ à modifier.");
@@ -115,7 +117,7 @@ export const ambassadorSchema = z.object({ userId: idSchema });
 export const inviteLinkSchema = z.object({ rotate: z.boolean().optional() });
 
 export const reportResolveSchema = z.object({
-  action: z.enum(["dismiss", "remove_member", "restore_member", "remove_photo"]),
+  action: z.enum(["dismiss", "restore_member", "remove_member"]),
 });
 
 export const settingsPatchSchema = z
@@ -123,10 +125,7 @@ export const settingsPatchSchema = z
     openThreshold: z.number().int().min(2).max(10000),
     questionsPerSession: z.number().int().min(1).max(50),
     pauseMinutes: z.number().int().min(0).max(10080),
-    minHintGroupSize: z.number().int().min(1).max(1000),
     reportsBeforeRemoval: z.number().int().min(1).max(50),
-    newAccountVoteDelayHours: z.number().int().min(0).max(720),
-    hintRequiresNotifications: z.boolean(),
     flameDeliveryDelayHoursMin: z.number().min(0).max(72),
     flameDeliveryDelayHoursMax: z.number().min(0).max(72),
     flameBatchMinutes: z.number().int().min(1).max(1440),
@@ -153,6 +152,10 @@ export const forbiddenNamesSchema = z.union([
 ]);
 
 export const kpisQuerySchema = z.coerce.number().int().min(1).max(365);
+export const auditQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  before: z.coerce.number().int().min(1).optional(),
+});
 export const statusQuerySchema = z.enum(["open", "dismissed", "actioned"]);
 export const photoStatusQuerySchema = z.enum(["unchecked", "approved"]);
 export const photoReviewSchema = z.object({ action: z.enum(["approve", "reject"]) });

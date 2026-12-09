@@ -1,15 +1,13 @@
 /**
- * Contrat d'interface Flamme — types partagés front ↔ back.
+ * Contrat d'interface KUDO (v2) — types partagés front ↔ back.
  * Source de vérité : docs/CONTRACT.md (lire d'abord).
- * Règle : modifications ADDITIVES uniquement, consignées dans le Changelog de docs/CONTRACT.md.
+ * Règle : le lot « KUDO » a levé le « ajouts seulement » du v1 ; chaque suppression est consignée dans le Changelog de docs/CONTRACT.md.
  * Les dates sont des chaînes ISO 8601 UTC.
  */
 
 // ───────────── Primitives ─────────────
 
-export type Gender = "boy" | "girl";
 export type QuestionTheme = "style" | "humour" | "ambiance" | "ambition" | "entraide";
-export type QuestionAudience = "all" | "boys" | "girls";
 export type PromoScope = "promo" | "filiere" | "etablissement";
 export type Role = "player" | "ambassador";
 
@@ -60,8 +58,9 @@ export interface PromoPublic {
 export interface Me {
   id: string;
   displayName: string;
-  gender: Gender;
+  /** Toujours `null` tant que les photos sont désactivées (PHOTOS_ENABLED absent). */
   photoUrl: string | null;
+  /** Colonne conservée, plus demandée à l'écran : `null` pour les nouveaux comptes. */
   classNickname: string | null;
   /** Vrai tant que le compte n'est pas lié à Google. */
   isAnonymous: boolean;
@@ -75,8 +74,13 @@ export interface Me {
   flamesUnread: number;
   /** Flammes reçues au total (livrées). */
   flamesTotal: number;
-  /** Ajout back (optionnel) : `removed` = retiré (signalements, en attente de l'ambassadeur) ; absent = actif. */
-  membershipStatus?: "active" | "removed";
+  /**
+   * Absent = actif. `quarantined` = mis de côté 24 h (signalements) : plus tiré dans les sondages, mais lit ses Kudos et son profil.
+   * `removed` = retiré par un administrateur.
+   */
+  membershipStatus?: "active" | "quarantined" | "removed";
+  /** Fin de la quarantaine (ISO), présent seulement si `membershipStatus === "quarantined"`. */
+  quarantinedUntil?: string;
 }
 
 export interface InviteInfo {
@@ -101,6 +105,7 @@ export interface Candidate {
   userId: string;
   /** Prénom + initiale, ex. « Awa K. ». */
   displayName: string;
+  /** Toujours `null` tant que les photos sont désactivées. */
   photoUrl: string | null;
   classNickname: string | null;
 }
@@ -130,45 +135,26 @@ export type AnswerRequest =
 
 export type Relation = "know" | "unknown";
 
-// ───────────── Flammes, classement ─────────────
+// ───────────── Kudos reçus ─────────────
 
+/** Un Kudo reçu. Aucun identifiant ni indice sur la personne qui l'a donné (anonymat réel). */
 export interface Flame {
   id: string;
   question: QuestionPublic;
-  /**
-   * Indice sur le votant, jamais son nom. Ex. « Une fille de L3 Droit ».
-   * Si la promo compte < 10 inscrits du genre concerné : « Quelqu'un de ta promo ».
-   * `null` si `hintLocked` (option « indice réservé aux joueurs avec notifications »).
-   */
-  hint: string | null;
-  hintLocked: boolean;
+  /** Heure de livraison du lot (jamais l'heure du vote). */
   receivedAt: string;
+  /** `welcome` = Kudo de bienvenue de l'équipe (présenté comme tel, pas un vote) ; absent = Kudo d'un camarade. */
+  kind?: "vote" | "welcome";
   shared: boolean;
-  /** Ajout front (optionnel) : flamme déjà vue. Absent = le front suppose que les `unreadCount` plus récentes sont non lues. */
+  /** Kudo déjà vu. Absent = le front suppose que les `unreadCount` plus récents sont non lus. */
   seen?: boolean;
-  /** URL de l'image de partage 1080×1920 (PNG), cookies de session requis. */
+  /** URL de l'image de partage 1080×1920 (PNG, modèle graphique sans photo), cookies de session requis. */
   cardUrl: string;
 }
 
 export interface FlamesResponse {
   items: Flame[];
   unreadCount: number;
-}
-
-export interface LeaderboardEntry {
-  rank: 1 | 2 | 3;
-  userId: string;
-  displayName: string;
-  photoUrl: string | null;
-  flames: number;
-}
-
-export interface LeaderboardResponse {
-  /** Lundi 00:00 de la semaine en cours. */
-  weekStart: string;
-  /** Prochaine remise à zéro (lundi suivant). */
-  resetsAt: string;
-  questions: Array<{ question: QuestionPublic; top3: LeaderboardEntry[] }>;
 }
 
 // ───────────── Signalements, blocages ─────────────
@@ -182,23 +168,43 @@ export type ReportKind =
 // ───────────── Suivi des étapes (entonnoir) ─────────────
 
 export type FunnelEvent =
-  | "invite_click" // enregistré côté serveur à la lecture du lien
+  | "invite_click" // ancien nom (lecture seule) : remplacé par `referral_visit`
   | "join"
   | "first_vote"
   | "install_prompt_shown"
   | "install_accepted"
   | "notif_prompt_shown"
   | "notif_accepted"
-  | "share_clicked"
+  | "share_clicked" // ancien nom (lecture seule) : remplacé par `share_intent`
   | "share_completed"
   | "account_secured"
-  | "return_d7"; // calculé côté serveur
+  | "return_d7" // ancien nom (lecture seule) : voir `Kpis.retention`
+  // ── v2 (attribution et croissance) ──
+  | "share_intent" // clic de partage dans l'app : une intention, JAMAIS une preuve de diffusion
+  | "referral_visit" // visite via un lien (serveur), avec `link_kind`
+  | "signup_attributed" // inscription attribuée à un lien (serveur, dans l'inscription)
+  | "session_completed" // 1re session terminée (serveur)
+  | "referral_qualified"; // nouvel utilisateur activé : inscription attribuée + 1re session terminée (serveur)
+
+/** Événements que le CLIENT peut déclarer par `POST /api/events` (les autres sont écrits par le serveur seul). */
+export type ClientFunnelEvent =
+  | "install_prompt_shown"
+  | "install_accepted"
+  | "notif_prompt_shown"
+  | "notif_accepted"
+  | "share_intent"
+  | "share_clicked" // ancien nom, enregistré comme `share_intent`
+  | "share_completed"
+  | "account_secured";
+
+/** Type de lien d'invitation : `personal` (lien d'un joueur) ou `community` (lien de la communauté : ambassadeur, admin). */
+export type LinkKind = "personal" | "community";
 
 // ───────────── Notifications push ─────────────
 
-/** Charge utile JSON envoyée en Web Push et lue par public/sw.js. Toujours signée « Flamme ». */
+/** Charge utile JSON envoyée en Web Push et lue par public/sw.js. Toujours signée « Kudo », texte générique. */
 export interface PushPayload {
-  title: string; // « Flamme »
+  title: string; // « Kudo »
   body: string;
   /** Chemin relatif à ouvrir au clic, ex. « /flammes ». */
   url: string;
@@ -212,7 +218,7 @@ export interface FlameCardProps {
   question: string;
   promoLabel: string;
   flameCount: number;
-  /** Lien court affiché sur la carte, ex. « flamme.app/j/ab12 ». */
+  /** Lien court affiché sur la carte, ex. « kudo.app/j/ab12 ». */
   inviteLink: string;
   theme: "dark" | "light";
 }
@@ -231,7 +237,6 @@ export interface AdminQuestion {
   id: string;
   text: string;
   theme: QuestionTheme;
-  audience: QuestionAudience;
   active: boolean;
   createdAt: string;
 }
@@ -254,8 +259,15 @@ export interface AdminReport {
   promoId: string;
   targetUserId: string | null;
   targetDisplayName: string | null;
+  /** Toujours `null` tant que les photos sont désactivées. */
   targetPhotoUrl: string | null;
+  /** État actuel de la cible. */
+  targetStatus?: "active" | "quarantined" | "removed";
   reportCount: number; // nombre de signalements cumulés sur la cible
+  /** Signaleurs distincts dont le compte a au moins 48 h (seuls ceux-là comptent pour la quarantaine). Admin seulement. */
+  eligibleReporters?: number;
+  /** Fin de la quarantaine de la cible (ISO), si elle est en quarantaine. */
+  quarantinedUntil?: string | null;
   createdAt: string;
 }
 
@@ -263,26 +275,66 @@ export interface AdminSettings {
   openThreshold: number; // 20
   questionsPerSession: number; // 12
   pauseMinutes: number; // 60
-  minHintGroupSize: number; // 10
-  reportsBeforeRemoval: number; // 3
-  newAccountVoteDelayHours: number; // 48
-  hintRequiresNotifications: boolean; // option à tester
+  /** Signaleurs distincts éligibles qui déclenchent la quarantaine (3). */
+  reportsBeforeRemoval: number;
   flameDeliveryDelayHoursMin: number; // livraison par lots, plusieurs heures après le vote
   flameDeliveryDelayHoursMax: number;
-  // Ajouts du back (optionnels, additifs) : voir Changelog de docs/CONTRACT.md
-  /** Grille de livraison par lots, en minutes (les flammes tombent sur des créneaux communs). */
+  /** Grille de livraison par lots, en minutes (les Kudos tombent sur des créneaux communs). */
   flameBatchMinutes?: number; // 60
   /** Équité : nombre minimal d'apparitions dans les tirages, par semaine et par membre actif. */
   minDrawsPerWeek?: number; // 8
-  /** Jours sous le seuil avant de proposer d'élargir la promo. */
+  /** Jours sous le seuil avant de proposer d'élargir la communauté. */
   widenAfterDays?: number; // 7
-  /** Flamme de bienvenue de l'équipe Flamme à l'inscription. */
+  /** Kudo de bienvenue de l'équipe à l'inscription. */
   welcomeFlameEnabled?: boolean; // true
-  /** Notification « Tu as reçu une nouvelle flamme ». */
+  /** Notification « Nouveau Kudo ». */
   pushFlameEnabled?: boolean; // true
   /** Heures calmes des notifications (heure UTC = Abidjan, entier 0-23) : aucun envoi entre début (inclus) et fin (exclue). Début = fin : pas d'heures calmes. */
   pushQuietStartHour?: number; // 22
   pushQuietEndHour?: number; // 7
+}
+
+/** Ventilation par type de lien (personnel / communauté). */
+export interface GrowthBreakdown {
+  /** Visites via un lien (`referral_visit`, une par visiteur et par lien). */
+  visits: number;
+  /** Inscriptions attribuées (`signup_attributed`). */
+  signupsAttributed: number;
+  /** Nouveaux utilisateurs activés (`referral_qualified`). */
+  activated: number;
+}
+
+/** KPI de croissance : `activatedReferrals / activeUsers` (utilisateurs actifs = ≥ 1 action significative sur la période). */
+export interface KpiGrowth {
+  /** KPI principal : `activatedReferrals / activeUsers` (0 si aucun utilisateur actif). */
+  activationRate: number;
+  /** Nouveaux utilisateurs activés dans la fenêtre (inscription attribuée ET 1re session terminée). */
+  activatedReferrals: number;
+  /** Utilisateurs distincts avec au moins une action significative dans la fenêtre. */
+  activeUsers: number;
+  /** Clics de partage dans l'app (des intentions, jamais une preuve de diffusion). */
+  shareIntents: number;
+  personal: GrowthBreakdown;
+  community: GrowthBreakdown;
+}
+
+/** Rétention (jours civils en Africa/Abidjan ; action significative = vote, session terminée ou Kudo consulté). */
+export interface RetentionRate {
+  /** Inscrits de la fenêtre dont la période mesurée est entièrement écoulée. */
+  cohort: number;
+  /** Parmi eux, ceux qui ont agi pendant la période mesurée. */
+  retained: number;
+  /** `retained / cohort` (0 si la cohorte est vide). */
+  rate: number;
+}
+
+export interface KpiRetention {
+  /** Fuseau des jours civils (toujours « Africa/Abidjan »). */
+  timezone: string;
+  /** D7 strict : au moins une action exactement le 7e jour civil après l'inscription. */
+  d7Strict: RetentionRate;
+  /** D7–D13 : au moins une action entre le 7e et le 13e jour civil inclus. */
+  d7to13: RetentionRate;
 }
 
 export interface Kpis {
@@ -294,8 +346,27 @@ export interface Kpis {
   viralCoefficient: { value: number; target: 0.5; stopBelow: 0.1 };
   medianSecondsClickToFirstVote: { value: number; target: 60; stopAbove: 180 };
   funnel: Record<FunnelEvent, number>;
-  /** Ajout back (optionnel) : tailles d'échantillon (playersInWindow, playersTotal, joinsInWindow, d7Cohort, clickToFirstVote). */
+  /** Tailles d'échantillon (playersInWindow, playersTotal, joinsInWindow, d7Cohort, clickToFirstVote). */
   sampleSizes?: Record<string, number>;
+  /** v2 : KPI principal de croissance et ventilation par type de lien. */
+  growth?: KpiGrowth;
+  /** v2 : rétention D7 strict et D7–D13. */
+  retention?: KpiRetention;
+}
+
+/** Entrée du journal admin (append-only) : `GET /api/admin/audit`. Admin seulement. */
+export interface AdminAuditEntry {
+  /** Curseur de pagination (décroissant) : passer le dernier `id` reçu dans `?before=`. */
+  id: number;
+  actorId: string | null;
+  actorEmail: string | null;
+  action: string;
+  targetUserId: string | null;
+  promoId: string | null;
+  reportId: string | null;
+  /** Détails non sensibles de l'action (jamais d'identité de votant). */
+  details: Record<string, unknown>;
+  createdAt: string;
 }
 
 // ───────────── Ajouts du front (additifs, cf. Changelog de docs/CONTRACT.md) ─────────────
@@ -317,12 +388,12 @@ export interface AdminMember {
   photoUrl: string | null;
   role: Role;
   joinedAt: string;
-  /** Ajout back (optionnel) : `removed` = retiré (automatiquement ou par un modérateur). */
-  status?: "active" | "removed";
+  /** `quarantined` = en quarantaine (signalements), `removed` = retiré par un administrateur. */
+  status?: "active" | "quarantined" | "removed";
 }
 
-/** Ajout back : actions de `POST /api/admin/reports/{id}/resolve` (`remove_photo` masque la photo). */
-export type ReportResolveAction = "dismiss" | "remove_member" | "restore_member" | "remove_photo";
+/** Actions de `POST /api/admin/reports/{id}/resolve` (admin seulement) : classer, lever la quarantaine, retirer le membre. */
+export type ReportResolveAction = "dismiss" | "restore_member" | "remove_member";
 
 /**
  * Ajout back : photo de profil à vérifier — `GET /api/admin/photos?status=unchecked` (défaut ; `approved` pour revoir).

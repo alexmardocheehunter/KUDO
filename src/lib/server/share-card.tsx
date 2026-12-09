@@ -14,7 +14,7 @@ const CARD_HEADERS = {
   "Content-Type": "image/png",
   "Cache-Control": "private, max-age=300",
   "X-Content-Type-Options": "nosniff",
-  "Content-Disposition": 'inline; filename="flamme.png"',
+  "Content-Disposition": 'inline; filename="kudo.png"',
 };
 
 async function toPng(element: React.ReactElement, fonts: Awaited<ReturnType<typeof loadShareCardFonts>> | undefined) {

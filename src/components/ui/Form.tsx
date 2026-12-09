@@ -3,7 +3,7 @@
 import { useId, type InputHTMLAttributes, type ReactNode } from "react";
 import { Icon } from "./Icon";
 
-/* ───────── Sélecteur segmenté (6 h / 24 h / 7 j) ───────── */
+/* ───────── Sélecteur segmenté (7 j / 28 j / 90 j) ───────── */
 
 export function Segmented<T extends string | number>({
   options,
@@ -153,51 +153,5 @@ export function TextField({
         </p>
       ) : null}
     </div>
-  );
-}
-
-/* ───────── Choix garçon / fille (grands boutons) ───────── */
-
-export function ChoiceCards<T extends string>({
-  options,
-  value,
-  onChange,
-  label,
-  error,
-}: {
-  options: Array<{ value: T; label: string }>;
-  value: T | null;
-  onChange: (v: T) => void;
-  label: string;
-  error?: string;
-}) {
-  return (
-    <fieldset>
-      <legend className="fl-label mb-2">{label}</legend>
-      <div role="radiogroup" aria-label={label} className="grid grid-cols-2 gap-3">
-        {options.map((o) => {
-          const active = o.value === value;
-          return (
-            <button
-              key={o.value}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              onClick={() => onChange(o.value)}
-              className={`h-12 rounded-full border text-[17px] font-medium transition-[background-color,transform] duration-150 active:scale-[0.98] ${
-                active ? "fl-accent-edge border-transparent bg-accent text-on-accent" : "border-line text-fg hover:bg-surface"
-              }`}
-            >
-              {o.label}
-            </button>
-          );
-        })}
-      </div>
-      {error && (
-        <p role="alert" className="mt-2 px-2 text-[14px] text-danger">
-          {error}
-        </p>
-      )}
-    </fieldset>
   );
 }

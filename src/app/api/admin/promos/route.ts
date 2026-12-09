@@ -12,8 +12,8 @@ export const GET = route(async (req, _ctx, deps) => {
 });
 
 export const POST = route(async (req, _ctx, deps) => {
-  await requireAdmin(req, deps);
+  const admin = await requireAdmin(req, deps);
   const body = await readJson(req, promoCreateSchema);
-  const row = await deps.db.rpc<AdminPromoRow>("fl_admin_promo_create", { p_data: body });
+  const row = await deps.db.rpc<AdminPromoRow>("fl_admin_promo_create", { p_data: body, p_actor: admin.id });
   return json(toAdminPromoRow(row), 201);
 });

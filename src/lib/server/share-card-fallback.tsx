@@ -31,7 +31,7 @@ function Frame({ theme, children }: { theme: "dark" | "light"; children: React.R
         color: c.text,
       }}
     >
-      <div style={{ display: "flex", fontSize: 64, fontWeight: 700, color: c.flame, letterSpacing: 2 }}>Flamme</div>
+      <div style={{ display: "flex", fontSize: 64, fontWeight: 700, color: c.flame, letterSpacing: 2 }}>Kudo</div>
       {children}
     </div>
   );
@@ -63,14 +63,14 @@ export function FallbackFlameCard({ question, promoLabel, flameCount, inviteLink
   return (
     <Frame theme={theme}>
       <div style={{ display: "flex", marginTop: 160, fontSize: 34, color: c.muted, textAlign: "center" }}>
-        Quelqu&apos;un de ma promo m&apos;a choisi(e)
+        Quelqu&apos;un de ma communauté m&apos;a envoyé un Kudo
       </div>
       <div style={{ display: "flex", marginTop: 40, fontSize: 72, fontWeight: 700, textAlign: "center", justifyContent: "center" }}>
         {question}
       </div>
       <div style={{ display: "flex", marginTop: 60, fontSize: 40, color: c.muted }}>{promoLabel}</div>
       <div style={{ display: "flex", marginTop: 40, fontSize: 56, fontWeight: 700, color: c.flame }}>
-        {n <= 1 ? `${n} flamme` : `${n} flammes`}
+        {n <= 1 ? `${n} Kudo` : `${n} Kudos`}
       </div>
       <LinkPill theme={theme} link={inviteLink} />
     </Frame>
@@ -87,7 +87,7 @@ export function FallbackPromoCounterCard({ promoLabel, memberCount, openThreshol
         {`${memberCount}/${openThreshold}`}
       </div>
       <div style={{ display: "flex", marginTop: 20, fontSize: 52, fontWeight: 700, textAlign: "center", justifyContent: "center" }}>
-        {missing === 0 ? "La promo est ouverte !" : `Plus que ${missing} pour ouvrir la promo`}
+        {missing === 0 ? "La communauté est ouverte !" : `Plus que ${missing} pour ouvrir la communauté`}
       </div>
       <LinkPill theme={theme} link={inviteLink} />
     </Frame>

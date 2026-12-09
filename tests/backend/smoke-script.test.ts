@@ -12,7 +12,10 @@ import * as meRoute from "@/app/api/me/route";
 import * as sessionRoute from "@/app/api/session/route";
 import * as answerRoute from "@/app/api/session/answer/route";
 import * as flamesRoute from "@/app/api/flames/route";
-import * as leaderboardRoute from "@/app/api/leaderboard/route";
+import * as mePhotoRoute from "@/app/api/me/photo/route";
+import * as photosRoute from "@/app/api/photos/[userId]/route";
+import * as adminPhotosRoute from "@/app/api/admin/photos/route";
+import { buildSecurityHeaders } from "../../next.config";
 import * as cardRoute from "@/app/api/share/promo-counter/route";
 import { createApp, type TestApp } from "./helpers/app";
 import { addQuestions, makeCrowd } from "./helpers/seed";
@@ -37,7 +40,9 @@ const ROUTES: Array<{ re: RegExp; names: string[]; mod: RouteModule }> = [
   { re: /^\/api\/session$/, names: [], mod: sessionRoute as RouteModule },
   { re: /^\/api\/session\/answer$/, names: [], mod: answerRoute as RouteModule },
   { re: /^\/api\/flames$/, names: [], mod: flamesRoute as RouteModule },
-  { re: /^\/api\/leaderboard$/, names: [], mod: leaderboardRoute as RouteModule },
+  { re: /^\/api\/me\/photo$/, names: [], mod: mePhotoRoute as RouteModule },
+  { re: /^\/api\/photos\/([^/]+)$/, names: ["userId"], mod: photosRoute as unknown as RouteModule },
+  { re: /^\/api\/admin\/photos$/, names: [], mod: adminPhotosRoute as RouteModule },
   { re: /^\/api\/share\/promo-counter$/, names: [], mod: cardRoute as unknown as RouteModule },
 ];
 
@@ -94,6 +99,13 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       refresh_token: `refresh-${user.id}`,
       user: { id: user.id, aud: "authenticated", role: "authenticated", is_anonymous: true, app_metadata: { provider: "anonymous", providers: ["anonymous"] }, user_metadata: {}, identities: [], created_at: new Date().toISOString() },
     });
+  }
+
+  // Page d'accueil factice : porte les en-têtes de sécurité de next.config.ts (comme `headers()` le ferait en production)
+  if (req.method === "GET" && url.pathname === "/") {
+    const secure = Object.fromEntries(buildSecurityHeaders({ NODE_ENV: "production", NEXT_PUBLIC_SUPABASE_URL: base } as unknown as NodeJS.ProcessEnv).map((h) => [h.key, h.value]));
+    res.writeHead(200, { "content-type": "text/html", ...secure });
+    return res.end("<!doctype html><title>KUDO</title>");
   }
 
   const matched = ROUTES.map((r) => ({ r, m: r.re.exec(url.pathname) })).find((x) => x.m);
@@ -164,16 +176,16 @@ describe("scripts/smoke.mjs (double local : faux Supabase Auth + vrais Route Han
     const { promo } = await makeCrowd(app.t, 3, 3);
     const before = Number((await app.t.q<{ n: string }>("select count(*)::text n from auth.users"))[0].n);
     const { code, out } = await runSmoke(baseEnv(promo.code));
-    expect(out).toContain("Test de fumée Flamme");
+    expect(out).toContain("Test de fumée KUDO");
     expect(code, out).toBe(0);
     const ok = lines(out).filter((l) => l.startsWith("OK  "));
-    expect(ok.length, out).toBe(12);
+    expect(ok.length, out).toBe(14);
     expect(out).not.toMatch(/^KO /m);
-    expect(out).toContain("12 OK, 0 KO, 0 non exécuté(s)");
-    for (const fragment of ["session anonyme", "by-invite", "POST /api/join", "GET /api/me", "GET /api/session", "Mélanger", "vote 1/1", "Passer", "GET /api/flames", "GET /api/leaderboard", "promo-counter", "DELETE /api/me"]) {
+    expect(out).toContain("14 OK, 0 KO, 0 non exécuté(s)");
+    for (const fragment of ["en-têtes de sécurité", "session anonyme", "by-invite", "POST /api/join", "GET /api/me", "GET /api/session", "Mélanger", "vote 1/1", "Passer", "GET /api/flames", "GET /api/leaderboard", "Photos désactivées", "promo-counter", "DELETE /api/me"]) {
       expect(stepLine(out, fragment), fragment).toMatch(/^OK /);
     }
-    // effets en base : plus aucun compte ni profil de test, mais le vote émis a bien donné une flamme à un vrai membre
+    // effets en base : plus aucun compte ni profil de test, mais le vote émis a bien donné un Kudo à un vrai membre
     expect(Number((await app.t.q<{ n: string }>("select count(*)::text n from auth.users"))[0].n)).toBe(before);
     expect(await app.t.q("select 1 from profiles where display_name = 'Smoke Test'")).toHaveLength(0);
     const votes = await app.t.q<{ voter_id: string | null }>("select voter_id from votes where promo_id = $1", [promo.id]);
@@ -182,11 +194,11 @@ describe("scripts/smoke.mjs (double local : faux Supabase Auth + vrais Route Han
     expect(await app.t.q("select 1 from flames f join votes v on v.id = f.vote_id where v.promo_id = $1", [promo.id])).toHaveLength(1);
   });
 
-  it("SMOKE_VOTES=0 : aucun vote n'est émis (aucune flamme laissée chez un vrai membre)", async () => {
+  it("SMOKE_VOTES=0 : aucun vote n'est émis (aucun Kudo laissé chez un vrai membre)", async () => {
     const { promo } = await makeCrowd(app.t, 3, 3);
     const { code, out } = await runSmoke({ ...baseEnv(promo.code), SMOKE_VOTES: "0" });
     expect(code, out).toBe(0);
-    expect(out).toContain("11 OK, 0 KO");
+    expect(out).toContain("13 OK, 0 KO");
     expect(out).not.toContain("vote 1/");
     expect(await app.t.q("select 1 from votes where promo_id = $1", [promo.id])).toHaveLength(0);
   });
@@ -199,7 +211,7 @@ describe("scripts/smoke.mjs (double local : faux Supabase Auth + vrais Route Han
     expect(out).toContain("code inconnu ou lien révoqué");
     expect(stepLine(out, "POST /api/join")).toMatch(/^-- /);
     expect(stepLine(out, "DELETE /api/me")).toMatch(/^OK /);
-    expect(out).toContain("2 OK, 1 KO, 9 non exécuté(s)");
+    expect(out).toContain("3 OK, 1 KO, 10 non exécuté(s)");
     expect(Number((await app.t.q<{ n: string }>("select count(*)::text n from auth.users"))[0].n)).toBe(before);
   });
 
@@ -212,7 +224,8 @@ describe("scripts/smoke.mjs (double local : faux Supabase Auth + vrais Route Han
     expect(out).toMatch(/promo non ouverte \(4\/20\)/);
     expect(stepLine(out, "DELETE /api/me")).toMatch(/^OK /);
     expect(await app.t.q("select 1 from profiles where display_name = 'Smoke Test'")).toHaveLength(0);
-    // les étapes indépendantes (classement, carte) sont tout de même vérifiées
+    // les étapes indépendantes (classement supprimé, photos désactivées, carte) sont tout de même vérifiées
+    expect(stepLine(out, "Photos désactivées")).toMatch(/^OK /);
     expect(stepLine(out, "GET /api/leaderboard")).toMatch(/^OK /);
     expect(stepLine(out, "promo-counter")).toMatch(/^OK /);
   });
@@ -223,7 +236,7 @@ describe("scripts/smoke.mjs (double local : faux Supabase Auth + vrais Route Han
     expect(code, out).toBe(1);
     expect(stepLine(out, "session anonyme")).toMatch(/^KO /);
     expect(out).not.toContain("DELETE /api/me");
-    expect(out).toMatch(/0 OK, 1 KO, \d+ non exécuté/);
+    expect(out).toMatch(/1 OK, 1 KO, \d+ non exécuté/);
   });
 
   it("configuration incomplète : message clair et code 2, sans aucun appel réseau", async () => {

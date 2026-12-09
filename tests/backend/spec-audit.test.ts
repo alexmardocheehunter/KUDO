@@ -96,8 +96,12 @@ describe("SPEC § Sécurité et données personnelles : ce qui ne doit pas exist
       "select table_name, column_name from information_schema.columns where table_schema = 'public'",
     );
     const personal = /phone|tel$|telephone|mobile|msisdn|whatsapp|e?mail|address|adresse|birth|naissance|latitude|longitude|geo/i;
-    // `staff.email` : l'e-mail Google des admins (ADMIN_EMAILS), pas une donnée de joueur
-    expect(cols.filter((c) => c.table_name !== "staff" && personal.test(c.column_name))).toEqual([]);
+    // `staff.email` : l'e-mail Google des admins (ADMIN_EMAILS), pas une donnée de joueur.
+    // ADAPTATION (journal admin) : `admin_audit_log.actor_email` est l'e-mail de l'ADMIN auteur d'une action
+    // (jamais celui d'un joueur) ; c'est la seule autre colonne d'e-mail autorisée.
+    expect(
+      cols.filter((c) => c.table_name !== "staff" && !(c.table_name === "admin_audit_log" && c.column_name === "actor_email") && personal.test(c.column_name)),
+    ).toEqual([]);
     expect(cols.filter((c) => c.table_name === "profiles").map((c) => c.column_name).sort()).toEqual(
       [
         "id", "display_name", "class_nickname", "gender", "adult_confirmed_at", "photo_path", "photo_status", "photo_updated_at",

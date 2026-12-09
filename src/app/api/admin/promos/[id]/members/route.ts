@@ -12,5 +12,5 @@ export const GET = route<{ params: Promise<{ id: string }> }>(async (req, { para
     p_is_admin: mod.isAdmin,
     p_promo: parseParam(idSchema, id, "id"),
   });
-  return json(rows.map(toAdminMember));
+  return json(rows.map((m) => toAdminMember(m, deps.config.photosEnabled)));
 });

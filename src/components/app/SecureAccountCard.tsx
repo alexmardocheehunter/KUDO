@@ -12,7 +12,8 @@ import { track } from "@/lib/ui/track";
 import { useApp } from "./AppProvider";
 
 /**
- * « Ne perds pas tes flammes » : sécurise le compte anonyme avec Google (`linkIdentity`).
+ * « Sécuriser mon compte » : relie le compte anonyme existant à Google (`linkIdentity`). C'est le MÊME compte : aucune
+ * fusion : tes Kudos et tes votes sont conservés.
  * Dans le navigateur intégré (TikTok, Instagram) Google est refusé : on masque le bouton et on propose
  * « Ouvrir dans Chrome / Safari ».
  */
@@ -33,7 +34,7 @@ export function SecureAccountCard({ primary = false, next = "/reglages" }: { pri
         </span>
         <div>
           <p className="text-[16px] font-bold text-fg">Compte sécurisé</p>
-          <p className="text-[14px] text-muted">Tes flammes te suivent sur n&apos;importe quel téléphone.</p>
+          <p className="text-[14px] text-muted">Tes Kudos te suivent sur n&apos;importe quel téléphone.</p>
         </div>
       </div>
     );
@@ -49,7 +50,7 @@ export function SecureAccountCard({ primary = false, next = "/reglages" }: { pri
       if (r === "done") {
         track("account_secured");
         await refreshMe();
-        toast("Compte sécurisé. Tes flammes sont à l'abri", "flame");
+        toast("Compte sécurisé. Tes Kudos et tes votes sont conservés.", "flame");
       }
     } catch (e) {
       setError(e instanceof AuthFlowError ? e.message : "La connexion n'a pas marché. Réessaie.");
@@ -74,10 +75,10 @@ export function SecureAccountCard({ primary = false, next = "/reglages" }: { pri
         </span>
         <div className="min-w-0">
           <h2 id="secure-title" className="text-[22px] leading-tight text-fg">
-            Ne perds pas tes flammes
+            Sécuriser mon compte
           </h2>
           <p className="mt-1 text-[15px] leading-snug text-muted">
-            Ton compte est anonyme : si tu changes de téléphone ou vides ton navigateur, tes flammes disparaissent. Un tap avec Google et c&apos;est réglé.
+            Ton compte est anonyme : si tu changes de téléphone ou vides ton navigateur, tu risques de le perdre. Relie-le à Google en un tap : tes Kudos et tes votes sont conservés, rien ne change.
           </p>
         </div>
       </div>
@@ -100,7 +101,7 @@ export function SecureAccountCard({ primary = false, next = "/reglages" }: { pri
             loading={busy}
             onClick={onGoogle}
           >
-            Continuer avec Google
+            Sécuriser avec Google
           </Button>
         )}
         {error && (

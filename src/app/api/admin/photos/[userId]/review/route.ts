@@ -1,4 +1,4 @@
-import { noContent, parseParam, readJson, route } from "@/lib/server/http";
+import { noContent, parseParam, photosDisabledResponse, readJson, route } from "@/lib/server/http";
 import { idSchema, photoReviewSchema } from "@/lib/server/schemas";
 import { requireModerator } from "@/lib/server/service";
 
@@ -7,6 +7,7 @@ import { requireModerator } from "@/lib/server/service";
  * (supprimée du stockage) et la personne peut en envoyer une autre. Ambassadeur : sa promo seulement.
  */
 export const POST = route<{ params: Promise<{ userId: string }> }>(async (req, { params }, deps) => {
+  if (!deps.config.photosEnabled) return photosDisabledResponse();
   const mod = await requireModerator(req, deps);
   const { userId } = await params;
   const body = await readJson(req, photoReviewSchema);

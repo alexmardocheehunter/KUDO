@@ -17,7 +17,7 @@ function extractCode(input: string): string {
 
 /**
  * Page d'entrée sans lien : la session fait la reconnexion (joueur déjà inscrit → sondage).
- * Sinon on explique le jeu et on demande le lien de la promo.
+ * Sinon on explique le jeu et on demande le lien de ta communauté.
  */
 export function HomeLanding() {
   const router = useRouter();
@@ -45,19 +45,19 @@ export function HomeLanding() {
     <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col px-5 pt-10 pb-8">
       <div className="a-rise flex items-center gap-2">
         <FlameMark size={34} />
-        <span className="font-serif text-[26px] font-medium text-fg">Flamme</span>
+        <span className="font-serif text-[26px] font-medium text-fg">Kudo</span>
       </div>
 
       <div className="a-rise a-stagger mt-10" style={{ "--i": 1 } as CSSProperties}>
-        <h1 className="text-[38px] leading-[1.08] text-balance text-fg">Les compliments de ta promo, en anonyme.</h1>
+        <h1 className="text-[38px] leading-[1.08] text-balance text-fg">Les compliments de ta communauté, en anonyme.</h1>
         <p className="mt-4 text-[18px] leading-relaxed text-muted">
-          Tu votes pour des prénoms, tu reçois des flammes, tu les partages en statut. Que du positif, entre étudiants de 18 ans et plus.
+          Tu votes pour des prénoms, tu reçois des Kudos, tu les partages en statut. Que du positif, entre personnes de 18 ans et plus.
         </p>
       </div>
 
       <ul className="mt-8 space-y-3">
         {[
-          ["users", "Ta promo, rien que ta promo"],
+          ["users", "Ta communauté, rien que ta communauté"],
           ["shield", "Vote 100 % anonyme"],
           ["flame", "Aucun texte libre : que du positif"],
         ].map(([icon, label], i) => (
@@ -73,17 +73,17 @@ export function HomeLanding() {
       <Card className="mt-10">
         <form onSubmit={onSubmit} className="space-y-3" aria-busy={checking}>
           <TextField
-            label="Le lien de ta promo"
+            label="Le lien de ta communauté"
             placeholder="Colle le lien ou le code"
             value={code}
             onChange={(e) => setCode(e.target.value)}
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            hint="Demande-le à ton délégué ou à un camarade."
+            hint="Demande-le à ton ambassadeur ou à un membre."
           />
           <Button type="submit" variant="primary" size="lg" fullWidth disabled={!extractCode(code)}>
-            Rejoindre ma promo
+            Rejoindre ma communauté
           </Button>
         </form>
       </Card>
@@ -91,23 +91,24 @@ export function HomeLanding() {
       {API_MOCKS && (
         <Card className="mt-4">
           <p className="fl-label">Mode démo</p>
-          <p className="mt-1 text-[14px] text-muted">Données simulées, aucun serveur. Deux promos d&apos;essai :</p>
+          <p className="mt-1 text-[14px] text-muted">Données simulées, aucun serveur. Deux communautés d&apos;essai :</p>
           <div className="mt-3 flex flex-col gap-2">
             <Link className="fl-link text-[16px]" href="/j/fhb-droit-l3">
-              Université FHB · Droit · L3 : 17/20 (promo fermée)
+              Université FHB · Droit · L3 : 17/20 (communauté fermée)
             </Link>
             <Link className="fl-link text-[16px]" href="/j/esatic-rt-l3">
-              ESATIC · Réseaux &amp; Télécoms · L3 : promo ouverte
+              ESATIC · Réseaux &amp; Télécoms · L3 : communauté ouverte
             </Link>
           </div>
         </Card>
       )}
 
       <footer className="mt-auto pt-10 text-[13px] leading-relaxed text-muted">
-        <nav aria-label="Informations légales" className="flex flex-wrap gap-x-4 gap-y-1">
-          <Link href="/conditions" className="fl-link">Conditions</Link>
-          <Link href="/confidentialite" className="fl-link">Confidentialité</Link>
-          <Link href="/suppression-donnees" className="fl-link">Suppression des données</Link>
+        <nav aria-label="Informations légales" className="flex flex-wrap gap-x-4">
+          {/* Cibles tactiles de 44 px de haut (le soulignement jaune reste sur le texte). */}
+          <Link href="/conditions" className="fl-link inline-flex min-h-11 items-center">Conditions</Link>
+          <Link href="/confidentialite" className="fl-link inline-flex min-h-11 items-center">Confidentialité</Link>
+          <Link href="/suppression-donnees" className="fl-link inline-flex min-h-11 items-center">Suppression des données</Link>
         </nav>
       </footer>
     </main>

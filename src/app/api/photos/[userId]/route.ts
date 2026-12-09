@@ -1,5 +1,5 @@
 import { Errors } from "@/lib/server/errors";
-import { parseParam, requireUser, resolveStaff, route } from "@/lib/server/http";
+import { parseParam, photosDisabledResponse, requireUser, resolveStaff, route } from "@/lib/server/http";
 import { idSchema } from "@/lib/server/schemas";
 
 /**
@@ -8,6 +8,7 @@ import { idSchema } from "@/lib/server/schemas";
  * longtemps, un changement de photo change l'URL.
  */
 export const GET = route<{ params: Promise<{ userId: string }> }>(async (req, { params }, deps) => {
+  if (!deps.config.photosEnabled) return photosDisabledResponse();
   const { userId } = await params;
   const target = parseParam(idSchema, userId, "userId");
   const viewer = await requireUser(req, deps);

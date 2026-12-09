@@ -2,10 +2,9 @@ import type { Me } from "@/lib/contracts/types";
 
 /**
  * État d'appartenance du joueur (contrat v2 : `Me.membershipStatus` + `Me.quarantinedUntil`).
- * Lu de façon tolérante : un serveur qui n'envoie pas encore ces champs = membre actif.
- * La vérité reste côté serveur (le front n'applique aucune règle de quarantaine, il l'affiche).
+ * Champ absent = membre actif. La vérité reste côté serveur : le front n'applique aucune règle de quarantaine, il l'affiche.
  */
-export type MembershipState = "active" | "quarantined" | "removed";
+export type MembershipState = NonNullable<Me["membershipStatus"]>;
 
 export interface MemberStatus {
   state: MembershipState;
@@ -14,7 +13,6 @@ export interface MemberStatus {
 }
 
 export function memberStatus(me: Me): MemberStatus {
-  const m = me as Me & { membershipStatus?: string; quarantinedUntil?: string | null };
-  const state: MembershipState = m.membershipStatus === "quarantined" || m.membershipStatus === "removed" ? m.membershipStatus : "active";
-  return { state, until: state === "quarantined" ? (m.quarantinedUntil ?? null) : null };
+  const state: MembershipState = me.membershipStatus ?? "active";
+  return { state, until: state === "quarantined" ? (me.quarantinedUntil ?? null) : null };
 }

@@ -50,7 +50,7 @@ function IosStepOne() {
       <rect x="1" y="1" width="318" height="118" rx="20" fill="var(--surface)" stroke="var(--border)" />
       <rect x="24" y="16" width="272" height="30" rx="15" fill="var(--track)" />
       <text x="160" y="36" textAnchor="middle" fontSize="13" fill="var(--text-muted)" fontFamily="Inter, sans-serif">
-        flamme.app
+        Kudo
       </text>
       <line x1="1" y1="62" x2="319" y2="62" stroke="var(--border)" />
       <g stroke="var(--text-muted)" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round">
@@ -114,7 +114,7 @@ export function InstallSheet({ open, onClose, onLater, onDone }: { open: boolean
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  if (!platform) return <Sheet open={false} onClose={onClose} label="Installer Flamme">{null}</Sheet>;
+  if (!platform) return <Sheet open={false} onClose={onClose} label="Installer Kudo">{null}</Sheet>;
 
   const inApp = platform.inApp.isInApp;
   const browser = platform.os === "ios" ? "Safari" : "Chrome";
@@ -129,7 +129,7 @@ export function InstallSheet({ open, onClose, onLater, onDone }: { open: boolean
       track("install_accepted");
       await patchMe({ appInstalled: true }).catch(() => {});
       await refreshMe();
-      toast("Flamme est sur ton écran d'accueil", "flame");
+      toast("Kudo est sur ton écran d'accueil", "flame");
       onDone();
     } else if (outcome === "dismissed") {
       onLater();
@@ -145,19 +145,19 @@ export function InstallSheet({ open, onClose, onLater, onDone }: { open: boolean
     }
   }
 
-  let title = "Ajoute Flamme à ton écran d'accueil";
-  let intro = "Un tap et tu retrouves ta promo, tes flammes et tes notifs. Comme une vraie appli, sans passer par un store.";
+  let title = "Ajoute Kudo à ton écran d'accueil";
+  let intro = "Un tap et tu retrouves ta communauté et tes Kudos. Comme une vraie appli, sans passer par un store.";
   let body: ReactNode = (
     <ul className="space-y-3">
-      <Benefit>Tu ouvres Flamme en un tap, sans retaper de lien</Benefit>
-      <Benefit>Tu reçois les notifs quand quelqu&apos;un te choisit</Benefit>
+      <Benefit>Tu ouvres Kudo en un tap, sans retaper de lien</Benefit>
+      <Benefit>Tu peux, si tu veux, être prévenu(e) d&apos;un nouveau Kudo</Benefit>
       <Benefit>Léger : quasiment pas de data</Benefit>
     </ul>
   );
   let actions: ReactNode;
 
   if (inApp) {
-    title = `Ouvre Flamme dans ${browser}`;
+    title = `Ouvre Kudo dans ${browser}`;
     intro = `${platform.inApp.name ?? "Ce navigateur"} ne permet ni d'installer l'appli, ni de te connecter avec Google. Ouvre ce lien dans ${browser} pour continuer.`;
     body =
       platform.inApp.os === "ios" ? (
@@ -166,11 +166,11 @@ export function InstallSheet({ open, onClose, onLater, onDone }: { open: boolean
             <p className="text-[15px] text-muted">Ou sur l&apos;icône de partage, selon l&apos;appli.</p>
           </Step>
           <Step n={2} title="Choisis « Ouvrir dans Safari »">
-            <p className="text-[15px] text-muted">Tu pourras ensuite ajouter Flamme à ton écran d&apos;accueil.</p>
+            <p className="text-[15px] text-muted">Tu pourras ensuite ajouter Kudo à ton écran d&apos;accueil.</p>
           </Step>
         </ol>
       ) : (
-        <p className="text-[16px] text-muted">Tu gardes toutes tes flammes : ta session te suit.</p>
+        <p className="text-[16px] text-muted">Ton navigateur habituel permet aussi d&apos;ajouter Kudo à l&apos;écran d&apos;accueil.</p>
       );
     actions =
       platform.inApp.os === "ios" ? (
@@ -183,7 +183,7 @@ export function InstallSheet({ open, onClose, onLater, onDone }: { open: boolean
         </Button>
       );
   } else if (platform.os === "ios") {
-    intro = "Sur iPhone, c'est deux gestes dans Safari. C'est aussi ce qui permet de recevoir les notifs.";
+    intro = "Sur iPhone, c'est deux gestes dans Safari. C'est aussi ce qui permet de recevoir les notifications, si tu choisis de les activer.";
     body = (
       <ol className="space-y-4">
         <Step n={1} title="Appuie sur Partager">
@@ -225,7 +225,7 @@ export function InstallSheet({ open, onClose, onLater, onDone }: { open: boolean
   }
 
   return (
-    <Sheet open={open} onClose={onClose} label="Installer Flamme sur ton écran d'accueil">
+    <Sheet open={open} onClose={onClose} label="Installer Kudo sur ton écran d'accueil">
       <SheetBody
         actions={
           <>
@@ -260,14 +260,14 @@ export function NotifSheet({ open, onClose, onLater, onDone }: { open: boolean; 
     if (r === "enabled") {
       track("notif_accepted");
       await refreshMe();
-      toast("Notifs activées. On te prévient pour tes flammes", "flame");
+      toast("Notifications activées. Tu peux les couper à tout moment dans Réglages.", "flame");
       onDone();
     } else if (r === "denied") {
       setProblem(
         "Tu as refusé la demande du navigateur. Pour changer d'avis, ouvre les réglages de ton téléphone ou du site, rubrique Notifications.",
       );
     } else if (r === "unsupported") {
-      setProblem("Ce navigateur ne gère pas les notifs. Sur iPhone, ajoute d'abord Flamme à ton écran d'accueil.");
+      setProblem("Ce navigateur ne gère pas les notifications. Sur iPhone, ajoute d'abord Kudo à ton écran d'accueil.");
     } else {
       setProblem("L'activation n'a pas marché. Réessaie dans un instant.");
     }
@@ -277,15 +277,15 @@ export function NotifSheet({ open, onClose, onLater, onDone }: { open: boolean; 
   const denied = useNotifPermission() === "denied";
 
   return (
-    <Sheet open={open} onClose={onClose} label="Activer les notifications">
+    <Sheet open={open} onClose={onClose} label="Notifications Nouveau Kudo">
       <SheetBody
         actions={
           <>
             <Button variant="primary" size="lg" fullWidth icon="bell" loading={busy} onClick={onEnable} disabled={denied}>
-              Activer les notifs
+              Activer les notifications
             </Button>
             <Button variant="ghost" size="md" fullWidth onClick={onLater}>
-              Plus tard
+              Pas maintenant
             </Button>
           </>
         }
@@ -296,25 +296,32 @@ export function NotifSheet({ open, onClose, onLater, onDone }: { open: boolean; 
             <Icon name="bell" size={44} className="a-flicker" />
           </span>
         </div>
-        <h2 className="text-center text-[28px] leading-[1.15] text-fg">Active les notifs pour savoir quand quelqu&apos;un te choisit</h2>
-        <p className="mt-3 mb-6 text-center text-[17px] leading-relaxed text-muted">
-          2 notifs maximum par jour, toujours signées Flamme. Tu peux les couper quand tu veux dans les réglages.
+        <h2 className="text-center text-[28px] leading-[1.15] text-fg">Être prévenu(e) d&apos;un nouveau Kudo ?</h2>
+        <p className="mt-3 mb-5 text-center text-[17px] leading-relaxed text-muted">
+          C&apos;est ton choix : rien n&apos;est activé tant que tu ne confirmes pas. Voici ce que tu recevras.
         </p>
+
+        <ul className="mx-auto mb-5 max-w-sm space-y-3">
+          <Benefit>2 notifications par jour au maximum</Benefit>
+          <Benefit>Jamais entre 22 h et 7 h (heure d&apos;Abidjan)</Benefit>
+          <Benefit>Toujours le même message, sans rien de privé</Benefit>
+          <Benefit>Tu peux tout couper dans Réglages</Benefit>
+        </ul>
 
         <div className="fl-card mx-auto flex max-w-sm items-center gap-3 p-3" aria-hidden="true">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-line" style={{ background: "#14120e" }}>
             <FlameMark size={24} />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[14px] font-bold text-fg">Flamme</p>
-            <p className="truncate text-[14px] text-muted">Tu as reçu une nouvelle flamme</p>
+            <p className="text-[14px] font-bold text-fg">Kudo</p>
+            <p className="truncate text-[14px] text-muted">Tu as un nouveau Kudo.</p>
           </div>
           <span className="shrink-0 text-[12px] text-muted">maintenant</span>
         </div>
 
         {(problem || denied) && (
           <p role="alert" className="mx-auto mt-5 max-w-sm rounded-2xl border border-line p-3 text-[15px] leading-snug text-muted">
-            {problem ?? "Les notifs sont bloquées pour ce site. Ouvre les réglages de ton navigateur pour les autoriser."}
+            {problem ?? "Les notifications sont bloquées pour ce site. Ouvre les réglages de ton navigateur pour les autoriser."}
           </p>
         )}
       </SheetBody>

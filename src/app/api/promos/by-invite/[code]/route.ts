@@ -3,6 +3,7 @@ import type { PromoPublic } from "@/lib/contracts/types";
 import { errorBody } from "@/lib/server/errors";
 import { json, parseParam, rateLimit, route } from "@/lib/server/http";
 import { inviteCodeSchema } from "@/lib/server/schemas";
+import { assertInviteCodeAllowed } from "@/lib/server/service";
 import { isPreviewBot, newVisitorId, readVisitorId, visitorSetCookie } from "@/lib/server/visitor";
 
 /**
@@ -14,6 +15,7 @@ export const GET = route<{ params: Promise<{ code: string }> }>(async (req, { pa
   const parsed = inviteCodeSchema.safeParse(code);
   if (!parsed.success) return NextResponse.json(errorBody("not_found", "Lien d'invitation inconnu."), { status: 404 });
 
+  assertInviteCodeAllowed(deps, parsed.data);
   await rateLimit(deps, req, { name: "invite-lookup", limit: 300, windowSeconds: 600 }, { ip: true });
 
   const preview = new URL(req.url).searchParams.get("preview") === "1";
@@ -22,10 +24,13 @@ export const GET = route<{ params: Promise<{ code: string }> }>(async (req, { pa
   const issueCookie = counts && !visitor;
   if (issueCookie) visitor = newVisitorId();
 
-  const promo = await deps.db.rpc<PromoPublic>("fl_promo_by_invite", {
+  // La base écrit elle-même `referral_visit` (dédoublonné par visiteur + lien, avec le type de lien personnel | communauté)
+  // sauf pour un aperçu (?preview=1), un robot ou l'absence de visiteur. `linkKind` ne sort pas : réponse = `PromoPublic`.
+  const promo = await deps.db.rpc<PromoPublic & { linkKind?: string }>("fl_promo_by_invite", {
     p_code: parseParam(inviteCodeSchema, code, "code"),
     p_visitor: counts ? visitor : null,
     p_is_bot: !counts,
   });
+  delete promo.linkKind;
   return json(promo, 200, issueCookie && visitor ? { "Set-Cookie": visitorSetCookie(visitor, deps.config) } : {});
 });

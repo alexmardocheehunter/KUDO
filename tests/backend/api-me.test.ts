@@ -11,7 +11,7 @@ import { addQuestions, makeCrowd } from "./helpers/seed";
 
 let app: TestApp;
 beforeAll(async () => {
-  app = await createApp();
+  app = await createApp({ PHOTOS_ENABLED: "true" }); // ADAPTÉ (v2) : les photos sont désactivées par défaut ; ces tests couvrent le code conservé derrière le drapeau
   await addQuestions(app.t, 15, { prefix: "api-me" });
 });
 afterAll(async () => {

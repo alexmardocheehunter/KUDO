@@ -11,7 +11,7 @@ type Status = "loading" | "ready" | "guest" | "error";
 interface AppContextValue {
   me: Me | null;
   status: Status;
-  /** Relit `GET /api/me` (badge de flammes, notifications, promo). */
+  /** Relit `GET /api/me` (badge de Kudos, notifications, communauté). */
   refreshMe: () => Promise<Me | null>;
   /** Remplace `me` après une action (PATCH, join…). */
   setMe: (m: Me) => void;
@@ -48,7 +48,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (me: Me) => {
       const prev = lastUnread.current;
       lastUnread.current = me.flamesUnread;
-      if (prev !== null && me.flamesUnread > prev) toast("Une nouvelle flamme vient d'arriver !", "flame");
+      if (prev !== null && me.flamesUnread > prev) toast("Un nouveau Kudo vient d'arriver", "flame");
       setState({ me, status: "ready" });
     },
     [toast],

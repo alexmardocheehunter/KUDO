@@ -19,8 +19,8 @@ afterAll(async () => {
 const body = (over: Record<string, unknown> = {}) => ({
   inviteCode: promo.code,
   displayName: "Awa K.",
-  gender: "girl",
-  isAdult: true,
+  isAdult: true, // ADAPTÉ (v2) : plus de champ `gender`
+
   ...over,
 });
 const cookieOf = (headers: Headers) => (headers.get("set-cookie") ?? "").split(";")[0];
@@ -55,9 +55,9 @@ describe("POST /api/join", () => {
     expect(ok.status).toBe(201);
   });
 
-  it("valide le corps (genre, prénom) : 422 validation", async () => {
+  it("valide le corps (prénom, lien, majorité) : 422 validation", async () => {
     const user = await app.newAuthUser();
-    for (const bad of [{ gender: "x" }, { displayName: "A" }, { displayName: "<script>" }, { inviteCode: "!!" }, { isAdult: "oui" }]) {
+    for (const bad of [{ displayName: "A" }, { displayName: "<script>" }, { inviteCode: "!!" }, { isAdult: "oui" }]) {
       const r = await call<{ error: { code: string } }>(join, "POST", "/api/join", { user, body: body(bad) });
       expect(r.status, JSON.stringify(bad)).toBe(422);
       expect(r.body.error.code).toBe("validation");
@@ -73,7 +73,6 @@ describe("POST /api/join", () => {
     expect(r.body.me).toMatchObject({
       id: user.id,
       displayName: "Adjoua Koné",
-      gender: "girl",
       classNickname: "La Boss",
       isAnonymous: true,
       isAdmin: false,
@@ -83,6 +82,9 @@ describe("POST /api/join", () => {
       notificationsEnabled: false,
       flamesUnread: 0,
     });
+    // v2 : aucun genre ni indice dans le profil ; statut de membre absent = actif
+    expect(r.body.me).not.toHaveProperty("gender");
+    expect(r.body.me.membershipStatus ?? "active").toBe("active");
     expect(r.body.me.promo).toMatchObject({ id: promo.id, memberCount: expect.any(Number), isOpen: false, openThreshold: 20 });
     expect(r.body.me.promo?.label).toContain("Droit");
     expect(r.headers.get("set-cookie")).toMatch(/^fl_vid=[0-9a-f-]{36}; Path=\/; Max-Age=\d+; HttpOnly; SameSite=Lax/);
@@ -90,6 +92,15 @@ describe("POST /api/join", () => {
     const me = await call<Me>(getMe, "GET", "/api/me", { user });
     expect(me.status).toBe(200);
     expect(me.body.id).toBe(user.id);
+  });
+
+  it("un ancien client qui envoie encore `gender` n'est pas refusé, mais la valeur est ignorée (ni stockée, ni renvoyée)", async () => {
+    const user = await app.newAuthUser();
+    const r = await call<{ me: Me }>(join, "POST", "/api/join", { user, body: { ...body(), gender: "girl" } });
+    expect(r.status).toBe(201);
+    expect(r.body.me).not.toHaveProperty("gender");
+    const [row] = await app.t.q<{ gender: string | null }>("select gender from profiles where id = $1", [user.id]);
+    expect(row.gender).toBeNull();
   });
 
   it("409 already_member si le compte est déjà inscrit", async () => {

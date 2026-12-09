@@ -1,4 +1,4 @@
-import { json, parseParam, route } from "@/lib/server/http";
+import { json, parseParam, photosDisabledResponse, route } from "@/lib/server/http";
 import { toAdminPhoto, type SqlAdminPhotoRow } from "@/lib/server/mappers";
 import { photoStatusQuerySchema } from "@/lib/server/schemas";
 import { requireModerator } from "@/lib/server/service";
@@ -8,6 +8,7 @@ import { requireModerator } from "@/lib/server/service";
  * ambassadeur : sa promo (filtré en base). `?status=unchecked` (défaut) ou `approved`.
  */
 export const GET = route(async (req, _ctx, deps) => {
+  if (!deps.config.photosEnabled) return photosDisabledResponse();
   const mod = await requireModerator(req, deps);
   const status = parseParam(photoStatusQuerySchema, new URL(req.url).searchParams.get("status") ?? "unchecked", "status");
   const rows = await deps.db.rpc<SqlAdminPhotoRow[]>("fl_admin_photos", {

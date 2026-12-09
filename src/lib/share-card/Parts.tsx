@@ -30,12 +30,12 @@ export function FlameGlyph({ size, id = "g" }: { size: number; id?: string }) {
   );
 }
 
-/** Marque « Flamme » : flamme + nom en serif. */
+/** Marque « Kudo » : flamme (marque graphique conservée) + nom en serif. */
 export function Wordmark({ p, scale = 1 }: { p: CardPalette; scale?: number }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 16 * scale }}>
       <FlameGlyph size={64 * scale} id="wm" />
-      <div style={{ display: "flex", fontFamily: SERIF, fontWeight: 500, fontSize: 56 * scale, color: p.text, letterSpacing: -0.5 }}>Flamme</div>
+      <div style={{ display: "flex", fontFamily: SERIF, fontWeight: 500, fontSize: 56 * scale, color: p.text, letterSpacing: -0.5 }}>Kudo</div>
     </div>
   );
 }
@@ -60,7 +60,7 @@ export function Backdrop({ p }: { p: CardPalette }) {
   );
 }
 
-/** Pastille de promo (contour fin). */
+/** Pastille de communauté (contour fin). */
 export function PromoPill({ p, label, size = 38 }: { p: CardPalette; label: string; size?: number }) {
   return (
     <div
