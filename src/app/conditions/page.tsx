@@ -52,7 +52,7 @@ export default function TermsPage() {
       <P>
         Un compte anonyme est créé à ton arrivée, avec ton prénom. Tu peux le sécuriser avec Google depuis les Réglages : c&apos;est le même compte, tes Kudos
         et tes votes sont conservés. Un contrôle anti-robots (Cloudflare Turnstile) peut s&apos;afficher à l&apos;inscription. Tu peux à tout moment
-        supprimer ton compte depuis les Réglages : tes données sont alors effacées.
+        supprimer ton compte depuis les Réglages : tes données sont alors effacées, sauf les votes déjà émis, qui sont conservés sans aucun lien avec toi.
       </P>
 
       <H2>6. Partage et notifications</H2>

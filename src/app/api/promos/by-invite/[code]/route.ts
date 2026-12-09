@@ -16,7 +16,7 @@ export const GET = route<{ params: Promise<{ code: string }> }>(async (req, { pa
   if (!parsed.success) return NextResponse.json(errorBody("not_found", "Lien d'invitation inconnu."), { status: 404 });
 
   assertInviteCodeAllowed(deps, parsed.data);
-  await rateLimit(deps, req, { name: "invite-lookup", limit: 300, windowSeconds: 600 }, { ip: true });
+  await rateLimit(deps, req, { name: "invite-lookup", limit: 3000, windowSeconds: 600 }, { ip: true });
 
   const preview = new URL(req.url).searchParams.get("preview") === "1";
   const counts = !preview && !isPreviewBot(req);

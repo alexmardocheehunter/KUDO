@@ -291,3 +291,18 @@ Contrôlé et **non retenu** comme défaut : sur `POST …/invite-link`, un amba
 - **`npm run smoke`** sur un déploiement ; le **mode réel** du front (seul le mode simulé a été exercé dans un navigateur).
 - **Historique git** : non scanné pour des secrets.
 
+
+## Orchestrateur : suites de la QA (2026-12-09)
+
+Défauts de la section QA traités après sa livraison (PR #1) ; `npm test` : 35 fichiers, 394 tests backend + 2 tests contrat passés, eslint et tsc propres.
+
+| ID | Décision | Changement |
+|---|---|---|
+| Q-3 | **Corrigé** | Plancher de livraison des Kudos : migration `20261211090000_delivery_floor.sql` (délai min ≥ 1 h, grille de lots ≥ 15 min, réglages existants relevés), API admin alignée (`src/lib/server/schemas.ts`), test `sql-delivery-floor.test.ts`. |
+| Q-4 | **Corrigé** | `invite-lookup` par IP : 300 → 3000 / 10 min (simple filet ; le test `it.fails` est devenu une protection permanente). |
+| Q-5 | **Corrigé** | `join-ip` : 200 → 3000 / h (filet) ; les limites utiles restent par compte (8 / h), Turnstile et limite d'inscriptions anonymes Supabase. Test converti. |
+| Q-7 | **Corrigé** | `RATE_LIMIT_SALT` : plus de sel public ; en production, sel absent ou « placeholder » ⇒ les limiteurs par IP refusent de fonctionner (échec fermé, erreur explicite). |
+| Q-2 | **Textes corrigés, à valider juridiquement** | Les pages confidentialité / conditions / suppression disent maintenant ce que fait la base : les votes déjà émis sont **anonymisés, pas supprimés** (voter_id mis à NULL), car ils fondent les Kudos des autres. Décision de fond (conserver ou effacer) à confirmer par la validation juridique. |
+| Q-6 | Ouvert (à observer) | Aperçus de lien rendus côté serveur : surveiller les 429 de `by-invite` après déploiement. |
+| Q-8 | Ouvert (cosmétique) | Débordement transitoire (~300 ms) à l'entrée de `/sondage`. |
+| Q-9 | Ouvert (info) | `fl_flame_card_data` renvoie encore `flameCount` (jamais affiché ; carte de secours corrigée). |

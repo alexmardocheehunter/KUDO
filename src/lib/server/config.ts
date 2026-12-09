@@ -11,7 +11,8 @@ export interface ServerConfig {
   /** Un seul compte par navigateur (cookie fl_vid). Désactiver uniquement pour des tests manuels. */
   singleAccountPerBrowser: boolean;
   /** Sel pour hacher les adresses IP des limites de débit (aucune IP en clair en base). */
-  rateLimitSalt: string;
+  /** null en production sans `RATE_LIMIT_SALT` valide : les limiteurs par IP refusent alors de fonctionner (jamais de sel public). */
+  rateLimitSalt: string | null;
   /** Hôtes push supplémentaires acceptés (en plus de FCM, Mozilla, Apple, Windows). */
   pushExtraHosts: string[];
   isProduction: boolean;
@@ -56,7 +57,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
         ? { publicKey, privateKey, subject }
         : null,
     singleAccountPerBrowser: env.SINGLE_ACCOUNT_PER_BROWSER !== "0",
-    rateLimitSalt: env.RATE_LIMIT_SALT?.trim() || "flamme",
+    rateLimitSalt:
+      env.RATE_LIMIT_SALT?.trim() && !placeholder(env.RATE_LIMIT_SALT) ? env.RATE_LIMIT_SALT.trim() : env.NODE_ENV === "production" ? null : "kudo-dev-salt",
     pushExtraHosts: (env.PUSH_EXTRA_HOSTS ?? "")
       .split(",")
       .map((h) => h.trim().toLowerCase())

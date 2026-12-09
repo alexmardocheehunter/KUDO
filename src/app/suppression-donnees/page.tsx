@@ -12,10 +12,14 @@ export default function DataDeletionPage() {
       <H2>Ce qui est supprimé</H2>
       <UL>
         <li>Ton profil : prénom et informations associées à ton compte.</li>
-        <li>Tes votes et les Kudos que tu as reçus.</li>
+        <li>Les Kudos que tu as reçus.</li>
         <li>Tes signalements, tes blocages et ton abonnement aux notifications.</li>
         <li>Le lien avec ton compte Google, s&apos;il avait été sécurisé.</li>
       </UL>
+      <P>
+        Les votes que tu as déjà émis ne sont pas supprimés : ils sont détachés de ton compte (anonymisés), parce qu&apos;ils ont servi à créer les Kudos d&apos;autres membres.
+        Plus rien ne les relie à toi. <em>[À valider juridiquement avant le lancement.]</em>
+      </P>
       <P>La suppression est définitive : il n&apos;y a aucun moyen de récupérer ton compte ensuite.</P>
 
       <H2>Supprimer mon compte</H2>

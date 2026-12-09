@@ -179,6 +179,10 @@ export async function rateLimit(
   const keys: string[] = [];
   if (subject.userId) keys.push(`${rule.name}:u:${subject.userId}`);
   if (subject.ip) {
+    if (!deps.config.rateLimitSalt) {
+      // production sans sel secret : on refuse plutôt que de hacher les IP avec une valeur publique
+      throw new Error("RATE_LIMIT_SALT requis en production (valeur secrète, jamais celle de .env.example).");
+    }
     const h = (await sha256Hex(`${deps.config.rateLimitSalt}|${clientIp(req)}`)).slice(0, 24);
     keys.push(`${rule.name}:ip:${h}`);
   }

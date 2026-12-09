@@ -14,7 +14,7 @@ export const POST = route(async (req, _ctx, deps) => {
   const user = await requireUser(req, deps);
   // Limites larges : plusieurs étudiants partagent souvent la même adresse IP (Wi-Fi du campus, réseau mobile).
   await rateLimit(deps, req, { name: "join", limit: 8, windowSeconds: 3600 }, { userId: user.id });
-  await rateLimit(deps, req, { name: "join-ip", limit: 200, windowSeconds: 3600 }, { ip: true });
+  await rateLimit(deps, req, { name: "join-ip", limit: 3000, windowSeconds: 3600 }, { ip: true });
 
   const body = await readJson(req, joinSchema);
   if (!body.isAdult) throw new ApiError("adult_required", "Tu dois avoir 18 ans ou plus pour rejoindre Kudo.");

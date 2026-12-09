@@ -68,7 +68,7 @@ export default function PrivacyPage() {
 
       <H2>5. Durée de conservation</H2>
       <P>
-        Tes données sont conservées tant que ton compte existe. Quand tu supprimes ton compte, ton profil, tes votes et tes Kudos sont effacés. Les
+        Tes données sont conservées tant que ton compte existe. Quand tu supprimes ton compte, ton profil, les Kudos que tu as reçus, tes signalements et tes blocages sont effacés. Les votes que tu as déjà émis ne sont pas supprimés : ils sont détachés de ton compte (anonymisés), car ils ont servi à créer les Kudos d&apos;autres membres. Les
         journaux techniques sont supprimés automatiquement au bout d&apos;une durée courte. <em>[Durées exactes à valider.]</em>
       </P>
 

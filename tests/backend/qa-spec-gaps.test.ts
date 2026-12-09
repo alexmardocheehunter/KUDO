@@ -224,9 +224,8 @@ describe("f. limites de fréquence : une communauté derrière une même IP (Wi-
     }
   });
 
-  // DÉFAUT OUVERT Q-4 (voir docs/KUDO-HANDOFF.md, section QA). `it.fails` : le test passe tant que le défaut existe et DEVIENT ROUGE
-  // dès qu'il est corrigé — il faut alors retirer `.fails` pour en faire une protection permanente.
-  it.fails("DÉFAUT Q-4 : 320 visiteurs différents derrière la même IP ouvrent le lien d'invitation en 10 minutes, aucun ne devrait être bloqué (limite par IP SEULE, 300 / 10 min)", async () => {
+  // Q-4 CORRIGÉ : le plafond par IP n'est plus qu'un filet (3000 / 10 min) ; protection permanente contre le blocage d'un campus.
+  it("Q-4 : 320 visiteurs différents derrière la même IP ouvrent le lien d'invitation en 10 minutes, aucun n'est bloqué", async () => {
     let blocked = 0;
     for (let i = 0; i < 320; i++) {
       const r = await call(byInvite, "GET", `/api/promos/by-invite/${promoCode}`, {
@@ -237,7 +236,8 @@ describe("f. limites de fréquence : une communauté derrière une même IP (Wi-
     expect(blocked).toBe(0);
   }, 120_000);
 
-  it.fails("DÉFAUT Q-5 : le 201e nouvel inscrit de la même IP dans l'heure ne devrait pas être refusé (plafond `join-ip` 200 / h pour toute la communauté)", async () => {
+  // Q-5 CORRIGÉ : plafond `join-ip` relevé à 3000 / h (filet) ; les limites utiles sont par compte et par visiteur.
+  it("Q-5 : le 201e nouvel inscrit de la même IP dans l'heure n'est pas refusé", async () => {
     for (let i = 0; i < 200; i++) {
       // le plafond par IP est compté avant la validation du corps : un corps vide suffit à consommer le quota
       await call(joinRoute, "POST", "/api/join", { user: { id: randomUUID() }, headers: { "x-forwarded-for": "41.202.99.9" }, body: {} });
