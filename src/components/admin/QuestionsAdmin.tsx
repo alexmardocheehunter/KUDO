@@ -195,7 +195,7 @@ export function QuestionsAdmin() {
             value={batch}
             onChange={(e) => setBatch(e.target.value)}
             placeholder={"Qui a le plus beau sourire ? | style\nQui rend la communauté plus drôle ? | humour"}
-            className="w-full rounded-[12px] border border-line bg-transparent px-3 py-2.5 text-[15px] leading-snug text-fg outline-none placeholder:text-muted focus-visible:border-[var(--focus)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
+            className="w-full rounded-[12px] border border-line bg-transparent px-3 py-2.5 text-[15px] leading-snug text-fg outline-none placeholder:text-muted focus-visible:border-[var(--focus)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
           />
           {batch.trim() && (
             <div className="mt-2 text-[13px]" aria-live="polite">

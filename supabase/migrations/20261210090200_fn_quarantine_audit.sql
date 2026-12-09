@@ -146,6 +146,8 @@ declare
   v_recent int;
   v_n int := 0;
   v_status text;
+  v_new boolean := false;
+  v_rows int;
 begin
   perform fl_quarantine_expire(p_user, p_now);
   perform fl_quarantine_expire(p_target, p_now);
@@ -178,6 +180,8 @@ begin
     insert into reports (reporter_id, target_user_id, promo_id, kind, eligible, created_at)
     values (p_user, p_target, tm.promo_id, p_kind, v_eligible, p_now)
     on conflict do nothing;
+    get diagnostics v_rows = row_count;
+    v_new := v_rows > 0;
   end if;
 
   if p_kind in ('not_in_promo', 'fake_profile') then
@@ -186,7 +190,9 @@ begin
     where r.target_user_id = p_target and r.status = 'open' and r.eligible
       and r.kind in ('not_in_promo', 'fake_profile');
     select * into tm from memberships where user_id = p_target;
-    if v_n >= s.reports_before_removal and tm.status = 'active' and tm.role <> 'ambassador' then
+    -- le seuil n'est évalué que par un NOUVEAU signalement : rejouer un signalement déjà fait ne relance
+    -- jamais une quarantaine échue (sinon un seul des signaleurs pourrait la renouveler indéfiniment)
+    if v_new and v_n >= s.reports_before_removal and tm.status = 'active' and tm.role <> 'ambassador' then
       update memberships
       set status = 'quarantined', quarantined_until = p_now + c_quarantine
       where user_id = p_target;

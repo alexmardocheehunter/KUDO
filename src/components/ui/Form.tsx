@@ -138,7 +138,7 @@ export function TextField({
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={`h-12 w-full rounded-full border bg-transparent px-5 text-[17px] text-fg outline-none transition-colors placeholder:text-muted focus-visible:border-[var(--focus)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] ${
+        className={`h-12 w-full rounded-full border bg-transparent px-5 text-[17px] text-fg outline-none transition-colors placeholder:text-muted focus-visible:border-[var(--focus)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] ${
           error ? "border-danger" : "border-line"
         }`}
         {...rest}
