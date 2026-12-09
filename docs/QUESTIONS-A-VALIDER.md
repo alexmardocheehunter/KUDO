@@ -5,34 +5,35 @@ Fichier généré : ne pas le modifier à la main. La source est `supabase/seed/
 
 Les 100 questions sont chargées **inactives** : aucune n'est posée aux joueurs tant que tu ne l'as pas activée.
 Pour chaque question, coche « OK » ou barre-la, puis active les bonnes dans l'espace admin (écran « Questions »).
+Processus d'ajout de nouvelles questions : voir `docs/QUESTIONS-PROCESS.md`.
 
 Règles suivies : 100 % positives, aucune question amoureuse ni sur le physique, français avec une touche de nouchi
-(enjaillé, sapé, grin, boss, maquis, garba, coupé-décalé). Public : **Tous**, **Garçons** ou **Filles**.
+(enjaillé, sapé, grin, boss, maquis, garba, coupé-décalé). Public : **Tous** (plus aucune question réservée à un genre).
 
 ## Style (20)
 
 | N° | Question | Public | OK ? |
 | --- | --- | --- | --- |
 | 1 | Qui est toujours bien sapé, quelle que soit l'occasion ? | Tous | ☐ |
-| 2 | Quel garçon est le mieux sapé de l'amphi ? | Garçons | ☐ |
-| 3 | Quelle fille est la mieux habillée de l'amphi ? | Filles | ☐ |
+| 2 | Qui est le mieux sapé de l'amphi ? | Tous | ☐ |
+| 3 | Qui a le plus de goût dans sa façon de s'habiller ? | Tous | ☐ |
 | 4 | Qui a toujours la tenue qu'il faut pour le bon moment ? | Tous | ☐ |
 | 5 | Qui a le style le plus original, celui que personne d'autre n'oserait ? | Tous | ☐ |
 | 6 | Qui a les meilleures baskets de la promo ? | Tous | ☐ |
-| 7 | Quelle fille a le meilleur goût pour les accessoires (sacs, lunettes, bijoux) ? | Filles | ☐ |
-| 8 | Quel garçon porte le mieux la chemise ? | Garçons | ☐ |
+| 7 | Qui a le meilleur goût pour les accessoires (sacs, lunettes, bijoux, montres) ? | Tous | ☐ |
+| 8 | Qui porte le mieux la chemise ? | Tous | ☐ |
 | 9 | Qui arrive toujours impeccable, même un lundi à 7 h ? | Tous | ☐ |
 | 10 | Qui pourrait lancer sa propre marque de vêtements ? | Tous | ☐ |
 | 11 | Qui est le plus élégant pour un exposé devant toute la classe ? | Tous | ☐ |
 | 12 | Qui sait assortir les couleurs comme un vrai styliste ? | Tous | ☐ |
 | 13 | Qui a de la classe sans même essayer ? | Tous | ☐ |
-| 14 | Quelle fille a le style le plus tendance du moment ? | Filles | ☐ |
-| 15 | Quel garçon a toujours les sneakers les plus propres ? | Garçons | ☐ |
+| 14 | Qui a le style le plus tendance du moment ? | Tous | ☐ |
+| 15 | Qui a toujours les sneakers les plus propres ? | Tous | ☐ |
 | 16 | Qui a le meilleur look pour les soirées de la fac ? | Tous | ☐ |
 | 17 | Qui gagnerait le défilé de mode de la promo ? | Tous | ☐ |
 | 18 | Qui transforme une tenue simple en look de boss ? | Tous | ☐ |
-| 19 | Quelle fille te donne des idées de tenues ? | Filles | ☐ |
-| 20 | Quel garçon te donne des idées de tenues ? | Garçons | ☐ |
+| 19 | Qui te donne des idées de tenues ? | Tous | ☐ |
+| 20 | Qui t'inspire pour oser de nouveaux looks ? | Tous | ☐ |
 
 ## Humour (20)
 
@@ -50,8 +51,8 @@ Règles suivies : 100 % positives, aucune question amoureuse ni sur le physique,
 | 30 | Qui pourrait animer sa propre émission de comédie ? | Tous | ☐ |
 | 31 | Qui est le plus drôle dans le groupe WhatsApp de la promo ? | Tous | ☐ |
 | 32 | Qui a l'humour le plus fin, celui qu'on comprend trois secondes après ? | Tous | ☐ |
-| 33 | Quel garçon est le plus comique de la promo ? | Garçons | ☐ |
-| 34 | Quelle fille est la plus comique de la promo ? | Filles | ☐ |
+| 33 | Qui est le plus comique de la promo ? | Tous | ☐ |
+| 34 | Qui a le plus de répartie dans la promo ? | Tous | ☐ |
 | 35 | Qui raconte une histoire avec le plus de mimiques ? | Tous | ☐ |
 | 36 | Qui nous a le plus fait rire pendant les révisions ? | Tous | ☐ |
 | 37 | Qui tu appelles en premier quand tu as besoin de rigoler ? | Tous | ☐ |
@@ -75,8 +76,8 @@ Règles suivies : 100 % positives, aucune question amoureuse ni sur le physique,
 | 50 | Qui fait que personne ne reste seul dans son coin ? | Tous | ☐ |
 | 51 | Qui rend les cours plus vivants juste en étant là ? | Tous | ☐ |
 | 52 | Qui est toujours partant pour une sortie de dernière minute ? | Tous | ☐ |
-| 53 | Quel garçon met le plus l'ambiance en soirée ? | Garçons | ☐ |
-| 54 | Quelle fille met le plus l'ambiance en soirée ? | Filles | ☐ |
+| 53 | Qui met le plus l'ambiance en soirée ? | Tous | ☐ |
+| 54 | Qui lance la danse dès que la musique démarre ? | Tous | ☐ |
 | 55 | Qui saurait animer l'anniversaire de toute la promo ? | Tous | ☐ |
 | 56 | Qui est le meilleur compagnon de voyage de classe ? | Tous | ☐ |
 | 57 | Qui connaît tous les nouveaux pas de danse ? | Tous | ☐ |
@@ -102,8 +103,8 @@ Règles suivies : 100 % positives, aucune question amoureuse ni sur le physique,
 | 72 | Qui fera la fierté de toute la promo ? | Tous | ☐ |
 | 73 | Qui sera le premier chef d'entreprise de la promo ? | Tous | ☐ |
 | 74 | Qui se lève tôt pour atteindre ses rêves ? | Tous | ☐ |
-| 75 | Quel garçon ira le plus loin ? | Garçons | ☐ |
-| 76 | Quelle fille ira le plus loin ? | Filles | ☐ |
+| 75 | Qui ira le plus loin ? | Tous | ☐ |
+| 76 | Qui va briller le plus après la fac ? | Tous | ☐ |
 | 77 | Qui reste calme et déterminé avant les examens ? | Tous | ☐ |
 | 78 | Qui a un projet que tu aimerais soutenir ? | Tous | ☐ |
 | 79 | Qui sera le meilleur manager de la promo ? | Tous | ☐ |
@@ -128,8 +129,8 @@ Règles suivies : 100 % positives, aucune question amoureuse ni sur le physique,
 | 93 | Qui organise des séances de révision pour tout le monde ? | Tous | ☐ |
 | 94 | Qui remonte le moral quand ça ne va pas ? | Tous | ☐ |
 | 95 | Qui est le plus digne de confiance pour garder un secret ? | Tous | ☐ |
-| 96 | Quel garçon est le plus serviable ? | Garçons | ☐ |
-| 97 | Quelle fille est la plus serviable ? | Filles | ☐ |
+| 96 | Qui est le plus serviable ? | Tous | ☐ |
+| 97 | Qui offre toujours son aide avec le sourire ? | Tous | ☐ |
 | 98 | Qui trouve toujours une solution quand tout le monde est bloqué ? | Tous | ☐ |
 | 99 | Qui partage son garba sans rechigner ? | Tous | ☐ |
 | 100 | Qui est un vrai grand frère ou une vraie grande sœur pour la promo ? | Tous | ☐ |

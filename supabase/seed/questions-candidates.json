@@ -6,13 +6,13 @@
  },
  {
   "theme": "style",
-  "audience": "boys",
-  "text": "Quel garçon est le mieux sapé de l'amphi ?"
+  "audience": "all",
+  "text": "Qui est le mieux sapé de l'amphi ?"
  },
  {
   "theme": "style",
-  "audience": "girls",
-  "text": "Quelle fille est la mieux habillée de l'amphi ?"
+  "audience": "all",
+  "text": "Qui a le plus de goût dans sa façon de s'habiller ?"
  },
  {
   "theme": "style",
@@ -31,13 +31,13 @@
  },
  {
   "theme": "style",
-  "audience": "girls",
-  "text": "Quelle fille a le meilleur goût pour les accessoires (sacs, lunettes, bijoux) ?"
+  "audience": "all",
+  "text": "Qui a le meilleur goût pour les accessoires (sacs, lunettes, bijoux, montres) ?"
  },
  {
   "theme": "style",
-  "audience": "boys",
-  "text": "Quel garçon porte le mieux la chemise ?"
+  "audience": "all",
+  "text": "Qui porte le mieux la chemise ?"
  },
  {
   "theme": "style",
@@ -66,13 +66,13 @@
  },
  {
   "theme": "style",
-  "audience": "girls",
-  "text": "Quelle fille a le style le plus tendance du moment ?"
+  "audience": "all",
+  "text": "Qui a le style le plus tendance du moment ?"
  },
  {
   "theme": "style",
-  "audience": "boys",
-  "text": "Quel garçon a toujours les sneakers les plus propres ?"
+  "audience": "all",
+  "text": "Qui a toujours les sneakers les plus propres ?"
  },
  {
   "theme": "style",
@@ -91,13 +91,13 @@
  },
  {
   "theme": "style",
-  "audience": "girls",
-  "text": "Quelle fille te donne des idées de tenues ?"
+  "audience": "all",
+  "text": "Qui te donne des idées de tenues ?"
  },
  {
   "theme": "style",
-  "audience": "boys",
-  "text": "Quel garçon te donne des idées de tenues ?"
+  "audience": "all",
+  "text": "Qui t'inspire pour oser de nouveaux looks ?"
  },
  {
   "theme": "humour",
@@ -161,13 +161,13 @@
  },
  {
   "theme": "humour",
-  "audience": "boys",
-  "text": "Quel garçon est le plus comique de la promo ?"
+  "audience": "all",
+  "text": "Qui est le plus comique de la promo ?"
  },
  {
   "theme": "humour",
-  "audience": "girls",
-  "text": "Quelle fille est la plus comique de la promo ?"
+  "audience": "all",
+  "text": "Qui a le plus de répartie dans la promo ?"
  },
  {
   "theme": "humour",
@@ -261,13 +261,13 @@
  },
  {
   "theme": "ambiance",
-  "audience": "boys",
-  "text": "Quel garçon met le plus l'ambiance en soirée ?"
+  "audience": "all",
+  "text": "Qui met le plus l'ambiance en soirée ?"
  },
  {
   "theme": "ambiance",
-  "audience": "girls",
-  "text": "Quelle fille met le plus l'ambiance en soirée ?"
+  "audience": "all",
+  "text": "Qui lance la danse dès que la musique démarre ?"
  },
  {
   "theme": "ambiance",
@@ -371,13 +371,13 @@
  },
  {
   "theme": "ambition",
-  "audience": "boys",
-  "text": "Quel garçon ira le plus loin ?"
+  "audience": "all",
+  "text": "Qui ira le plus loin ?"
  },
  {
   "theme": "ambition",
-  "audience": "girls",
-  "text": "Quelle fille ira le plus loin ?"
+  "audience": "all",
+  "text": "Qui va briller le plus après la fac ?"
  },
  {
   "theme": "ambition",
@@ -476,13 +476,13 @@
  },
  {
   "theme": "entraide",
-  "audience": "boys",
-  "text": "Quel garçon est le plus serviable ?"
+  "audience": "all",
+  "text": "Qui est le plus serviable ?"
  },
  {
   "theme": "entraide",
-  "audience": "girls",
-  "text": "Quelle fille est la plus serviable ?"
+  "audience": "all",
+  "text": "Qui offre toujours son aide avec le sourire ?"
  },
  {
   "theme": "entraide",

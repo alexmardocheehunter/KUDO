@@ -23,7 +23,7 @@ export function buildSql(questions) {
   const rows = questions.map((q) => `  (${sqlString(q.text)}, ${sqlString(q.theme)}, ${sqlString(q.audience)}, false)`);
   return [
     "-- =====================================================================",
-    "-- Flamme — 100 questions CANDIDATES (inactives).",
+    "-- Kudo — 100 questions CANDIDATES (inactives).",
     "-- FICHIER GÉNÉRÉ par supabase/seed/build-questions.mjs à partir de questions-candidates.json : ne pas éditer.",
     "-- Elles ne sont jamais servies tant qu'Alex ne les a pas validées et activées",
     "-- (espace admin > Questions, ou : update public.questions set active = true where id = '...').",
@@ -46,9 +46,10 @@ export function buildMarkdown(questions) {
     "",
     "Les 100 questions sont chargées **inactives** : aucune n'est posée aux joueurs tant que tu ne l'as pas activée.",
     "Pour chaque question, coche « OK » ou barre-la, puis active les bonnes dans l'espace admin (écran « Questions »).",
+    "Processus d'ajout de nouvelles questions : voir `docs/QUESTIONS-PROCESS.md`.",
     "",
     "Règles suivies : 100 % positives, aucune question amoureuse ni sur le physique, français avec une touche de nouchi",
-    "(enjaillé, sapé, grin, boss, maquis, garba, coupé-décalé). Public : **Tous**, **Garçons** ou **Filles**.",
+    "(enjaillé, sapé, grin, boss, maquis, garba, coupé-décalé). Public : **Tous** (plus aucune question réservée à un genre).",
     "",
   ];
   let n = 0;

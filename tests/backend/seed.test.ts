@@ -12,7 +12,7 @@ const questions = loadQuestions(path.join(ROOT, "supabase/seed")) as Array<{ the
 const BANNED = /\b(amour|amoureu\w*|couple|copain|copine|chéri\w*|crush|draguer?|séduc\w*|embrass\w*|sexy|sexe|corps|minc\w*|gros(se)?|maigr\w*|muscl\w*|poids|fesses?|poitrine|seins?|beau|belle|beauté|laid\w*|moche|canon|mignon\w*)\b/i;
 
 describe("100 questions candidates", () => {
-  it("100 questions, 20 par thème, textes uniques, public valide", () => {
+  it("100 questions, 20 par thème, textes uniques, toutes en audience « tous »", () => {
     expect(questions).toHaveLength(100);
     for (const theme of THEMES) expect(questions.filter((q) => q.theme === theme)).toHaveLength(20);
     expect(new Set(questions.map((q) => q.text.toLowerCase())).size).toBe(100);
@@ -24,8 +24,8 @@ describe("100 questions candidates", () => {
       expect(q.text.length).toBeGreaterThanOrEqual(10);
       expect(q.text.length).toBeLessThanOrEqual(120);
     }
-    expect(questions.filter((q) => q.audience === "boys").length).toBeGreaterThan(3);
-    expect(questions.filter((q) => q.audience === "girls").length).toBeGreaterThan(3);
+    // Plus de question réservée à un genre (KUDO-PLAN §2) : les 100 sont ouvertes à tous.
+    expect(questions.filter((q) => q.audience !== "all")).toEqual([]);
   });
 
   it("aucune question amoureuse ni sur le physique, aucune formulation négative", () => {
