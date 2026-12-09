@@ -191,3 +191,103 @@ Autres fichiers : `supabase/config.toml`, `supabase/seed/dev.sql` (garde + genre
 4. Le front compte sur `Me.membershipStatus` : si BACK ajoute un état, `memberStatus` (`src/lib/ui/member.ts`) le traitera comme actif.
 5. Captures du lot hors dépôt : à copier dans `docs/screenshots/` si l'équipe veut les versionner (hors de mon périmètre).
 
+## QA (Quality & Security Testing)
+
+> Section tenue par l'agent QA. État réel uniquement : ce qui est dit « passé » a été lancé, avec le résultat indiqué. Aucun commit, aucun `npm run build`, aucun `npm run smoke`. Aucun fichier d'un autre périmètre n'a été modifié (`git status` : seuls `tests/backend/qa-*.test.ts` et `tests/e2e/` sont nouveaux).
+
+### Résumé
+Aucune fuite d'identité du votant trouvée. Les 16 points de la matrice sont prouvés par des tests dont j'ai relu les assertions ; un test était creux (point 9, défaut Q-1) et a été renforcé. **Défauts ouverts : Q-2 à Q-5 (gravité moyenne), Q-6 à Q-9 (faible / information).** Les plus importants : les textes légaux promettent l'effacement des votes alors que la base les conserve anonymisés (Q-2) ; rien n'empêche un admin de régler un délai de livraison qui relie un Kudo à l'instant du vote (Q-3) ; deux limites de fréquence par IP peuvent bloquer toute une communauté derrière une même IP (Q-4, Q-5).
+
+### 1. Matrice de la spec (plan §6) : test qui prouve, et verdict
+| # | Exigence | Tests (fichier › nom) | Verdict |
+|---|---|---|---|
+| 1 | trois faux comptes récents ne retirent personne | `sql-quarantine` › « matrice 1 » (3 comptes de 1 h × 6 victimes : 9 signalements enregistrés, 0 éligible, 6 victimes `active`, aucun `quarantine_started` au journal) ; `api-moderation` › « matrice 1 et 2 » | ✅ |
+| 2 | signalements < 48 h ignorés | `sql-quarantine` › « matrice 2 » (47 h = 0 compté ; 48 h − 1 s refusé, 48 h pile accepté ; ancienneté lue dans `auth.users`, jamais le profil) ; `api-moderation` › « matrice 1 et 2 » (réponse identique) | ✅ |
+| 3 | une cible = un signalement par compte | `sql-quarantine` › « matrice 3 » (une ligne quel que soit le motif ; unicité imposée en base par insertion directe) | ✅ |
+| 4 | plafond 3 / 24 h | `sql-quarantine` › « matrice 4 » (4e = `rate_limited`, relecture non comptée, fenêtre glissante) ; `api-moderation` › « matrice 4 » (429) | ✅ |
+| 5 | 3 éligibles = quarantaine 24 h sans suppression | `sql-quarantine` › « matrice 5 » (données conservées, Kudos lisibles, session fermée, levée auto à 24 h ; 2 éligibles + 1 non = rien) ; `api-moderation` › « ADAPTÉ (v2, matrice 5) » | ✅ |
+| 6 | l'admin examine / lève, journalisé | `sql-quarantine` › « matrice 6 » (classer, retirer, rétablir ; acteur + e-mail au journal ; joueur et ambassadeur = `forbidden`) ; `api-moderation` › « matrice 6 » ; `qa-spec-gaps` › c | ✅ |
+| 7 | `SECURITY DEFINER` future non exécutable | `sql-privileges` › fonction créée plus tard par `postgres`, par `supabase_admin` (public et `app_private`), et « détectée par le test de CI (il échouerait) » | ✅ sous PGlite (voir §8 pour l'hébergé) |
+| 8 | `anon` / `authenticated` sans accès aux fonctions sensibles | `sql-privileges` › « toutes les fonctions… fermées à anon, authenticated et PUBLIC », « anon ne peut appeler concrètement aucune fonction » ; `sql-account-rls` › « authenticated : aucune fonction fl_* appelable » ; `qa-anonymity` › A | ✅ |
+| 9 | parrainage multiplié sans contournement de la pause | `sql-attribution` › « matrice 9 » ; `api-session` › « ADAPTÉ (v2, matrice 9) » ; **`qa-spec-gaps` › « matrice 9 (renforcée) »** | ✅ après renforcement (**Q-1**) |
+| 10 | Google rattaché sans perte de données | `api-auth-callback` › « matrice 10 : base de données… même identifiant avant/après » et « completeOAuthCallback… même compte garanti » (`session_mismatch`, `identity_already_exists`) | ⚠️ le rattachement est **simulé** par un jeton portant `googleEmail` ; le vrai `linkIdentity` n'est pas vérifiable ici (§8) |
+| 11 | aucun vote visible côté utilisateur | `api-anonymity-scan` (scan de plus de 60 réponses + vérification par valeur) ; `sql-anonymity` ; **`qa-anonymity`** (31 tests) | ✅ |
+| 12 | pas de notification en heures calmes | `sql-push` › « matrice 12 » (21:59 envoie, 22:00 se tait, 06:59 se tait, 07:00 reprend ; fuseau de session sans effet) ; `api-push` › « matrice 12 » | ✅ (push réel : §8) |
+| 13 | plafond quotidien | `sql-push` › « matrice 13 » (3e refusé toutes catégories ; boucle toutes les 15 min pendant 48 h ≤ 2 par jour civil) ; `api-push` › « matrice 13 » | ✅ |
+| 14 | attribution correcte des deux liens | `sql-attribution` › « matrice 14 » ; `api-attribution` › « matrice 14 » | ✅ |
+| 15 | communauté active à 20 éligibles | `sql-quarantine` › « matrice 15 » (19 = fermée, quarantaine exclue, 20e ouvre, collante) ; `sql-session` › « promo sous le seuil : locked + compteur, puis ouverture à 20 » | ✅ |
+| 16 | sessions sans invitation | `sql-attribution` › « matrice 16 » (joueur sans filleul : 4 sessions ou plus, `unlocked_by_invite` = 0) ; `sql-session` › « F3 : … ne débloquent JAMAIS la pause » | ✅ |
+
+### 2. Anonymat : ce que j'ai essayé, et le résultat (`tests/backend/qa-anonymity.test.ts`, 31 tests)
+| Canal attaqué | Tentative | Résultat |
+|---|---|---|
+| Lecture directe (clé anon + JWT, comme PostgREST) | catalogue complet des colonnes lisibles par `authenticated` ; `select *`, `count(*)`, jointure sur chaque table, en `authenticated` **et** `anon`, avec des lignes réelles | 15 tables sans aucune colonne lisible (`votes`, `reports`, `invites`, `events`, `settings`, `admin_audit_log`, `push_log`, `push_subscriptions`, `staff`, `session_items`, `draw_counts`, `rate_limits`, `forbidden_names`, `activity_days`, `invite_unlocks`) : tous refusés. Aucune autre table n'est entièrement fermée sans figurer sur la liste. |
+| `flames` → `votes` | `vote_id`, `created_at`, `notified_at` colonne par colonne, jointure, sous-requête corrélée | tous refusés ; seul le lot (`deliver_at`) est lisible. Un vote émis n'est pas relisible même par son auteur. |
+| Isolement des lignes | 2 communautés, votes réels : étranger et camarade lisent profils, Kudos, sessions, relations, blocages | étranger : 0 ligne ; camarade : 0 ligne de `poll_sessions` (horaires de vote), `flames`, `relations`, `blocks` des autres, y compris un blocage qui le vise. Contrôles positifs inclus. |
+| Fonctions SQL `fl_*` (≈ 85) | recherche de `voter_id`, `vote_id`, `votes` dans le code de toutes les fonctions | 3 seulement : `fl_session_answer` (écrit le vote et le Kudo), `fl_admin_kpis` (agrégats), `fl_admin_question_delete`. Aucune fonction joueur de lecture (`fl_get_flames`, `fl_get_me`, `fl_flame_card_data`, `fl_push_plan`) ne touche aux votes ; `fl_get_flames` = liste blanche. |
+| Code TypeScript | `.from("…")`, `voter`, `vote_id` dans `src/` | aucun accès direct aux tables (tout passe par `db.rpc`) ; aucune référence au votant hors textes d'interface |
+| Horodatage | 400 appels de `fl_flame_deliver_at` | toujours sur la grille, ≥ vote + min, ≤ vote + max, jamais l'instant du vote ; 5 créneaux par défaut (2–6 h, grille 60 min), test de plancher ≥ 3. **Mais voir Q-3.** |
+| Identifiants | `flames.id` vs `votes.id`, ordre | différents, uuid v4 (non ordonné), `deliver_at` ≠ `votes.created_at` |
+| Côté votant, par valeur | `fl_get_me`, `fl_session_state`, `fl_get_flames`, `fl_get_invite` et la réponse à un vote | aucun identifiant de vote ni de Kudo donné ; aucune clé `recipient` / `deliver` |
+| Cartes de partage | **rendu réel** de `FlameCard` et du `FallbackFlameCard`, `flameCount` = 7342, thèmes clair et sombre | pas de « 7342 », pas de « N Kudos », aucun mot « votant » ; question et communauté bien rendues. Aucun test ne protégeait cela avant (seulement un commentaire). Capture `05-carte-partage.png`. |
+| Notifications | relu `sql-push` (« le plan ne porte que { userId, kind, tag, count } ») et `api-anonymity-scan` | solides, non refaits |
+| **Les tests sont-ils creux ?** | 4 mutations appliquées **uniquement dans la base PGlite en mémoire** : `grant select (vote_id)`, politique `poll_sessions using (true)`, réglages `min = max = 0` + grille 1 min, regex de carte | chacune détectée. La mutation des **fichiers** du dépôt (`src/`, migrations) a été refusée par le système de permissions et **n'a pas été exécutée** ; `git status` vérifié, rien modifié. |
+
+Réserve inhérente : le destinataire d'un Kudo apprend une fenêtre de plusieurs heures pendant laquelle le vote a eu lieu. C'est le but du design par lots ; voir Q-3 pour le cas où un admin la réduit.
+
+### 3. Résidus
+- **« Flamme » visible : 0** (`src/`, `public/`, champs affichés du manifeste, et écrans rendus). Restent des identifiants techniques voulus : noms de cache `flamme-shell-*` / `flamme-static-*` du service worker (et nettoyage des anciens), sel par défaut `"flamme"` (voir Q-7), URL `/flammes`.
+- **« promo »** : aucun mot visible dans les écrans joueur (« communauté » partout) ; reste dans des identifiants et valeurs (`scope: "promo"`).
+- **Genre, indice, classement, crédit, photo** : aucun reste dans l'interface joueur. L'admin garde des libellés d'historique voulus (« Ancien motif : photo », « Ancienne action : photo… », « ancien calcul » du D7).
+- **Code mort** : aucun composant ni module orphelin (2 faux positifs, imports dynamiques). Routes sans appelant côté front : `/api/me/photo`, `/api/photos/[userId]`, `/api/admin/photos*` (410 par défaut derrière `PHOTOS_ENABLED`, documenté).
+- **`NEXT_PUBLIC_*`** : 6 variables, toutes publiques par nature (`API_MOCKS`, `SITE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `TURNSTILE_SITE_KEY`, `VAPID_PUBLIC_KEY`). Test de garde ajouté : toute nouvelle variable doit être relue.
+- **Secrets** : `git grep` sur motifs de clés (clé privée, JWT, Stripe, AWS, Google, GitHub, Slack, affectations de `SUPABASE_SERVICE_ROLE_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET`, `RATE_LIMIT_SALT`) : aucun secret réel, seulement les valeurs factices de `.env.example`, seul fichier `.env*` suivi. Test de garde ajouté. **Limite : arbre courant seulement, l'historique git n'a pas été scanné.**
+
+### 4. Sécurité complémentaire
+- **(a) En-têtes** : `unit-security-headers` (6 tests) relu : HSTS 2 ans, `DENY`, `nosniff`, referrer, permissions, CSP sans `unsafe-eval` ni `*` / `http:` en production. Valeurs de `next.config.ts` seulement, pas les en-têtes réellement servis (§8). `script-src 'unsafe-inline'` : compromis documenté par BACK.
+- **(b) Code de démonstration en production** : `api-demo-guard` (4 tests) relu : `demo2026` → 404 quand `VERCEL_ENV=production`, intact ailleurs.
+- **(c) `/api/admin/**`** : `qa-spec-gaps` › c, **parcours exhaustif par glob des 15 fichiers `route.ts` (21 endpoints)**, donc une route admin ajoutée sans garde est détectée. Visiteur 401, joueur 403, compte anonyme portant l'e-mail admin 403, ambassadeur 403 sur tout sauf ses 4 endpoints `requireModerator` (liste, membres, élargissement, lien de **sa** communauté) ; étanchéité entre communautés vérifiée ; la rotation du lien lui est refusée ; routes photo 410. Contrôle positif : l'admin passe.
+- **(d) Quarantaine ≠ suppression** : `sql-quarantine` › matrice 5 et 6 relus (données, Kudos et profil conservés ; retrait réversible).
+- **(e) Journal append-only** : `sql-quarantine` › « UPDATE, DELETE et TRUNCATE sont refusés, même pour un superutilisateur » et « anon et authenticated : aucun droit ; service_role : lecture seule » relus.
+- **(f) Limites de fréquence derrière une même IP** : limites par compte indépendantes ✅ ; 30 inscrits derrière une IP sans 429 ✅ ; **mais deux limites par IP bloquent une communauté (Q-4, Q-5), reproduites avec chiffres.**
+
+### 5. Captures (`tests/e2e/screenshots/`, script `tests/e2e/screens.cjs`)
+5 fichiers PNG (les 4 demandées + la carte de partage) : `01-accueil`, `02-inscription`, `03-seance`, `04-kudos`, `05-carte-partage`. 390 × 844, échelle 1, thème clair, **mode simulé** (`NEXT_PUBLIC_API_MOCKS=1 next dev -p 3193`), serveur arrêté ensuite (plus rien n'écoute, aucun processus `next`). Le badge « Next.js Dev Tools » (mode dev seulement) est masqué dans les captures. Contrôle automatique sur 11 écrans et pages : **0 « flamme » visible, 0 décompte de Kudos reçus, 0 défilement horizontal à l'arrêt** (transitoire : Q-8). Console : seule l'erreur « instant navigation » de Next 16 en dev, déjà documentée par FRONT.
+Incident : ma première capture de la carte montrait un aperçu vide (image encore en chargement) ; je l'ai refaite après avoir attendu l'image, et je ne tire aucune conclusion de la première.
+Observation produit (pas un défaut) : l'écran « Mes Kudos » affiche « 3 compliments reçus » à son propriétaire. Cohérent avec « aucun affichage **public** », à confirmer si la règle vise aussi le compteur privé.
+
+### 6. Défauts
+| ID | Gravité | Description | Fichier(s) | Statut |
+|---|---|---|---|---|
+| Q-1 | Basse (test) | Le test de la matrice 9 insérait la « ancienne ligne de crédit » avec une requête qui échouait en silence : `joined_user_id` (NOT NULL) jamais renseigné et `.catch(() => undefined)`. Cette partie du test ne s'exécutait jamais. | `tests/backend/sql-attribution.test.ts:245-258` | **Corrigé** par `qa-spec-gaps` › matrice 9 (6 vraies lignes, vérifiées présentes puis non consommées, pause exacte de 60 min). Test d'origine non modifié (hors périmètre). |
+| Q-2 | **Moyenne** (légal / transparence) | Les textes disent « tes votes sont effacés / supprimés » alors que `fl_delete_account` met `votes.voter_id` à `NULL` et **conserve** les votes émis (avec `candidate_id`, `promo_id`, `created_at`). C'est voulu : `flames.vote_id … on delete cascade`, donc supprimer les votes effacerait les Kudos des destinataires. C'est le **texte** qui est inexact. | `src/app/suppression-donnees/page.tsx:15`, `src/app/confidentialite/page.tsx:71`, `src/components/legal/DeleteAccountPanel.tsx:76`, `src/components/app/SettingsScreen.tsx:277` | **Ouvert** (texte juridique « à valider », non modifié). Proposition : « tes votes envoyés restent, sans aucun lien avec toi ». |
+| Q-3 | **Moyenne** (anonymat / configuration) | Aucun plancher sur le délai de livraison : SQL `check (max >= min)` seulement, API `min(0).max(72)`. Un admin peut régler min = max = 0 et grille 1 min : le Kudo arrive dans la minute du vote, ce qui permet de le relier à une personne vue en ligne. **Prouvé** : la base accepte ce réglage. Valeurs par défaut correctes. | `supabase/migrations/20261208090000_schema.sql:28-40`, `src/lib/server/schemas.ts:129-145` | **Ouvert** (DB + BACK). Proposition : exiger au moins 3 créneaux (ex. `max − min ≥ 2 h` et grille ≤ 60 min) dans `fl_admin_settings_update` et le schéma Zod. Le test `qa-anonymity` › C épingle déjà les défauts. |
+| Q-4 | **Moyenne** (disponibilité) | `GET /api/promos/by-invite/[code]` limite **par IP seule** (300 / 10 min), contraire au plan §2. **Mesuré** : le 301e visiteur d'une même IP reçoit 429 (`Retry-After: 190`), 20 sur 320 bloqués. Wi-Fi de campus et CGNAT d'opérateur mobile. | `src/app/api/promos/by-invite/[code]/route.ts:19` | **Ouvert** (BACK). Test `it.fails` dans `qa-spec-gaps` › f : devient rouge à la correction, retirer alors `.fails`. |
+| Q-5 | **Moyenne** (disponibilité) | `POST /api/join` plafonne à 200 inscriptions / heure par IP pour toute la communauté. **Mesuré** : le 201e nouvel inscrit légitime reçoit 429 ; le même depuis une autre IP passe (201). Le jour du lancement d'une promo sur un campus, c'est atteignable. | `src/app/api/join/route.ts:17` | **Ouvert** (BACK). Même mécanisme `it.fails`. Piste : limiter par visiteur / compte, relever fortement ou retirer le plafond IP et compter sur Turnstile. |
+| Q-6 | Basse (non vérifié) | `fetchPromoPreview` (rendu serveur, mis en cache par code) appelle la route Q-4 depuis le serveur : si toutes ces requêtes partagent l'IP de sortie, le budget de 300 / 10 min pourrait être consommé par des codes personnels distincts. Dégradation attendue : aperçus de lien génériques, pas de panne (la page retombe sur `null`). **Non vérifié sans déploiement.** | `src/lib/api/server.ts` | **Ouvert** |
+| Q-7 | Basse | `RATE_LIMIT_SALT` absent retombe silencieusement sur le sel public `"flamme"`, y compris en production (`CRON_SECRET` et VAPID sont gardés, pas lui). | `src/lib/server/config.ts:59` | **Ouvert** (BACK) : refuser le démarrage en production sans sel |
+| Q-8 | Info (cosmétique) | Débordement horizontal **transitoire** (~300 ms, `scrollWidth` 418 pour 390) à l'entrée de `/sondage` pendant l'animation `a-slide`. Nul au repos. | animation d'entrée du sondage (FRONT) | **Ouvert** |
+| Q-9 | Info | `fl_flame_card_data` renvoie encore `flameCount` (et `FlameCardProps.flameCount`) : jamais affiché (testé), mais donnée inutile transportée. Déjà signalé par FRONT et DB. | `supabase/migrations/20261208090500_fn_flames.sql`, `src/lib/contracts/types.ts:220` | **Ouvert** |
+
+Contrôlé et **non retenu** comme défaut : sur `POST …/invite-link`, un ambassadeur reçoit 404 (communauté inconnue) ou 403 (autre communauté) : l'existence d'un identifiant est donc devinable, sans portée pratique (uuid v4).
+
+### 7. Fichiers ajoutés et commandes lancées, résultats RÉELS (2026-12-09)
+- **Nouveaux fichiers** : `tests/backend/qa-anonymity.test.ts` (31 tests), `tests/backend/qa-spec-gaps.test.ts` (17 tests, dont 2 `it.fails` qui documentent Q-4 et Q-5), `tests/e2e/screens.cjs`, `tests/e2e/screenshots/*.png`. Placés dans `tests/backend/` (et non `tests/security/`) pour être exécutés par `npm test` sans toucher à `package.json`.
+- `npm ci` : 440 paquets. `npx next typegen` puis `npx tsc --noEmit` : **0 erreur**. Sans `typegen`, `tsc` donne 8 erreurs `PageProps` / `LayoutProps` : artefact d'un clone sans `.next/`, pas un défaut du code (à retenir pour la CI).
+- `npx eslint` (projet entier) : **0 problème** ; `qa-*.test.ts` : 0 ; `tests/e2e/screens.cjs` : `require` volontaire (Playwright n'est résolu que par `require`), règle désactivée avec justification.
+- `npm test` : **backend 34 fichiers, 390 tests passés ; contrat 1 fichier, 2 tests passés** (avant mes ajouts : 32 fichiers, 342 tests). Après une dernière retouche (import inutile retiré), `qa-anonymity` + `qa-spec-gaps` relancés : 2 fichiers, **48 tests passés**.
+- Mesures de Q-4 / Q-5 : fichier temporaire, supprimé après usage.
+- `node tests/e2e/screens.cjs` contre `NEXT_PUBLIC_API_MOCKS=1 next dev -p 3193` : **OK** (voir §5). Serveur arrêté, vérifié par `curl` (code 000) et liste des processus.
+- **Non lancés** : `npm run build` (consigne), `npm run smoke`.
+- Faux départs, consignés : (1) un script de mutation qui modifiait temporairement `src/` et les migrations a été **refusé** par le système de permissions, non exécuté, remplacé par des mutations en mémoire ; (2) mon test des cartes comparait du texte échappé (`&#x27;`) : erreur de mon test, corrigée, le rendu était juste ; (3) ma liste blanche d'ambassadeur était trop stricte (l'ambassadeur peut lire et créer le lien de sa communauté) : corrigée d'après le code (`requireModerator`).
+
+### 8. Ce qui n'est PAS vérifiable ici
+- **Supabase réel** : Auth, RLS sous vrai Postgres + PostgREST, privilèges par défaut de `supabase_admin` (le test local ne le prouve qu'avec le stub de rôles), `config.toml` réellement appliqué, bucket `avatars`. Tout a été exécuté sous PGlite.
+- **Cloudflare Turnstile** : widget réel, validation du captcha par Supabase Auth, jeton à usage unique.
+- **Google OAuth** : `linkIdentity`, `exchangeCodeForSession`, `identity_already_exists` réel. Le « même compte, aucune perte » (matrice 10) est vérifié sur la logique serveur et la base, avec un rattachement simulé.
+- **Web Push** : FCM / APNs, abonnement réel, heures calmes sur appareil ; PWA iOS installée, Android Chrome (checklist manuelle de `docs/BACKEND.md`).
+- **Vercel** : en-têtes réellement servis (CSP, HSTS), IP vue dans `x-forwarded-for` (Q-4, Q-5, Q-6), `VERCEL_ENV=production` réel, tâche planifiée, cache `use cache`.
+- **Appareils** : Android d'entrée de gamme, navigateurs intégrés (WhatsApp, TikTok), partage natif.
+- **`npm run smoke`** sur un déploiement ; le **mode réel** du front (seul le mode simulé a été exercé dans un navigateur).
+- **Historique git** : non scanné pour des secrets.
+
