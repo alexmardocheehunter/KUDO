@@ -160,3 +160,49 @@ describe("Déploiement Vercel (plan Hobby)", () => {
     for (const [file, seconds] of durations) expect(seconds, file).toBeLessThanOrEqual(60);
   });
 });
+
+describe("configuration Supabase locale (supabase/config.toml) : anti-abus et secrets", () => {
+  const CONFIG = readFileSync(path.join(ROOT, "supabase/config.toml"), "utf8");
+  /** Lignes `clé = valeur` d'une section `[nom]` (commentaires exclus). */
+  function sectionOf(name: string): Record<string, string> {
+    const lines = CONFIG.split("\n");
+    const start = lines.findIndex((l) => l.trim() === `[${name}]`);
+    expect(start, `section [${name}] absente de config.toml`).toBeGreaterThanOrEqual(0);
+    const out: Record<string, string> = {};
+    for (const raw of lines.slice(start + 1)) {
+      const line = raw.trim();
+      if (line.startsWith("[")) break;
+      const m = line.match(/^([A-Za-z0-9_]+)\s*=\s*(.+)$/);
+      if (m) out[m[1]] = m[2].trim();
+    }
+    return out;
+  }
+
+  it("captcha Turnstile déclaré, secret lu depuis une variable d'environnement (jamais en clair)", () => {
+    const c = sectionOf("auth.captcha");
+    expect(c.provider).toBe('"turnstile"');
+    expect(c.secret).toBe('"env(SUPABASE_AUTH_CAPTCHA_SECRET)"');
+  });
+
+  it("aucun secret en dur : toute clé « secret / password / token / key » du fichier pointe vers env(...)", () => {
+    const offenders = CONFIG.split("\n")
+      .filter((l) => !l.trim().startsWith("#"))
+      .map((l) => l.match(/^\s*([A-Za-z0-9_]*(?:secret|password|token|key|client_id)[A-Za-z0-9_]*)\s*=\s*"([^"]*)"/i))
+      .filter((m): m is RegExpMatchArray => m !== null && !m[2].startsWith("env(") && m[2] !== "")
+      .map((m) => `${m[1]} = "${m[2]}"`);
+    expect(offenders).toEqual([]);
+  });
+
+  it("limite de connexions anonymes par IP relevée pour les NAT de campus, et documentée", () => {
+    const r = sectionOf("auth.rate_limit");
+    expect(Number(r.anonymous_users)).toBeGreaterThanOrEqual(100);
+    expect(CONFIG).toMatch(/NAT de campus/);
+    expect(CONFIG).toMatch(/captcha/i);
+  });
+
+  it("connexion anonyme active, bucket des photos privé, e-mail + mot de passe désactivé", () => {
+    expect(sectionOf("auth").enable_anonymous_sign_ins).toBe("true");
+    expect(sectionOf("storage.buckets.avatars").public).toBe("false");
+    expect(sectionOf("auth.email").enable_signup).toBe("false");
+  });
+});
