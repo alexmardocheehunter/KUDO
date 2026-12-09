@@ -68,6 +68,20 @@ describe("signalements : retrait automatique à 3 signalements distincts", () =>
     expect(open.find((r) => r.kind === "claim_name" && r.reportCount === 4)).toBeTruthy();
   });
 
+  it("SPEC « usurpation » : « Faux profil » et « Réclamer mon nom » passent en tête de la file, même avec moins de signalements", async () => {
+    const { users } = await makeCrowd(t, 6, 6);
+    const [a, b, c, d] = users;
+    // a : 2 signalements « pas de ma promo » ; b : 1 « faux profil » ; c : 1 « réclamer son nom » ; d : 2 « photo inappropriée »
+    for (const u of users.slice(4, 6)) await report(u.id, "not_in_promo", a.id);
+    await report(users[6].id, "fake_profile", b.id);
+    await report(users[7].id, "claim_name", c.id);
+    for (const u of users.slice(8, 10)) await report(u.id, "inappropriate_photo", d.id);
+    const queue = await t.rpc<Array<{ kind: string; targetUserId: string; reportCount: number }>>("fl_admin_reports", { p_actor: ADMIN, p_is_admin: true });
+    const mine = queue.filter((r) => [a.id, b.id, c.id, d.id].includes(r.targetUserId));
+    expect(mine.map((r) => r.kind)).toEqual(["fake_profile", "claim_name", "not_in_promo", "inappropriate_photo"]);
+    expect(mine.map((r) => r.reportCount)).toEqual([1, 1, 2, 2]);
+  });
+
   it("3 signalements « photo inappropriée » masquent la photo, sans retirer la personne", async () => {
     const { users } = await makeCrowd(t, 5, 5);
     const target = users[0];

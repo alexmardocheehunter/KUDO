@@ -2,6 +2,12 @@ import { parseParam, rateLimit, requireUser, route } from "@/lib/server/http";
 import { idSchema } from "@/lib/server/schemas";
 import { parseTheme, renderFlameCard, type FlameCardData } from "@/lib/server/share-card";
 
+/**
+ * Durée maximale de la fonction Vercel : le rendu PNG 1080×1920 (polices comprises) prend quelques secondes,
+ * démarrage à froid inclus. 30 s tiennent dans le plafond du plan Hobby, quelle que soit sa configuration.
+ */
+export const maxDuration = 30;
+
 /** Carte de partage 1080×1920 d'une flamme. Propriétaire uniquement ; jamais le nom du votant. */
 export const GET = route<{ params: Promise<{ id: string }> }>(async (req, { params }, deps) => {
   const user = await requireUser(req, deps);

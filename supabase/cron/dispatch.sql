@@ -7,7 +7,8 @@
 --   * Toutes les 15 minutes, la base appelle  GET /api/cron/dispatch  avec « Authorization: Bearer <CRON_SECRET> ».
 --   * Le dispatcher envoie les notifications autorisées (2 par jour au maximum par joueur,
 --     jamais la nuit) et fait l'entretien. La visibilité des flammes N'EN DÉPEND PAS.
---   * vercel.json prévoit en plus un appel quotidien (filet de sécurité, plan Hobby).
+--   * vercel.json prévoit en plus un appel quotidien (filet de sécurité) : le plan gratuit Vercel Hobby
+--     n'autorise pas de cron plus fréquent qu'un passage par jour, d'où ce job pg_cron toutes les 15 minutes.
 --
 -- Prérequis : extensions pg_cron et pg_net activées (Dashboard > Database > Extensions).
 -- Remplacez les DEUX valeurs entre chevrons (jamais de secret dans ce dépôt).

@@ -14,13 +14,16 @@ import { plural, prettyLink } from "@/lib/ui/format";
 import { hardNavigate } from "@/lib/ui/nav";
 import { usePlatform } from "@/lib/ui/platform";
 import { disablePush, useNotifPermission } from "@/lib/ui/pwa";
+import dynamic from "next/dynamic";
 import { useTheme, type ThemeMode } from "@/lib/ui/theme";
 import { useApp } from "./AppProvider";
 import { useMe } from "./AppShell";
-import { PhotoCropper } from "./PhotoCropper";
 import { usePrompts } from "./PromptProvider";
 import { SecureAccountCard } from "./SecureAccountCard";
 import { useInviteShare } from "./useInviteShare";
+
+// Éditeur de recadrage : chargé quand une photo est choisie.
+const PhotoCropper = dynamic(() => import("./PhotoCropper").then((m) => m.PhotoCropper));
 
 function Row({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
   return (
@@ -266,11 +269,12 @@ export function SettingsScreen() {
             onChange={setMode}
             className="w-full"
             options={[
-              { value: "system", label: "Auto" },
               { value: "light", label: "Clair" },
               { value: "dark", label: "Sombre" },
+              { value: "system", label: "Auto" },
             ]}
           />
+          <p className="mt-2 text-[13px] leading-snug text-muted">Auto suit le réglage de ton téléphone (clair ou sombre).</p>
         </Section>
 
         <Section title="Signaler ou bloquer">
@@ -335,6 +339,7 @@ export function SettingsScreen() {
         <p className="mt-8 text-center text-[13px] text-muted">Flamme · pilote campus · 18 ans et plus</p>
       </div>
 
+      {cropFile && (
       <PhotoCropper
         file={cropFile}
         onClose={() => setCropFile(null)}
@@ -348,6 +353,7 @@ export function SettingsScreen() {
           toast("Photo enregistrée. Ta promo va te reconnaître", "flame");
         }}
       />
+      )}
 
       <Sheet open={confirmDelete} onClose={() => setConfirmDelete(false)} variant="bottom" label="Confirmer la suppression du compte">
         <SheetBody

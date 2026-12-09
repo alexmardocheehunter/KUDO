@@ -2,16 +2,8 @@
 
 import { useState } from "react";
 import type { AdminMember, AdminPromoRow, PromoScope } from "@/lib/contracts/types";
-import {
-  adminCreatePromo,
-  adminInviteLink,
-  adminListPromos,
-  adminPromoMembers,
-  adminRemoveAmbassador,
-  adminSetAmbassador,
-  adminUpdatePromo,
-  friendlyError,
-} from "@/lib/api";
+import { friendlyError } from "@/lib/api";
+import { adminCreatePromo, adminInviteLink, adminListPromos, adminPromoMembers, adminRemoveAmbassador, adminSetAmbassador, adminUpdatePromo } from "@/lib/api/admin";
 import { Button } from "@/components/ui/Button";
 import { Avatar, Card, EmptyState, ErrorState, Pill, ScoreBar, SectionLabel, Skeleton } from "@/components/ui/Display";
 import { Segmented } from "@/components/ui/Form";
@@ -193,9 +185,13 @@ function CreatePromo({ onCreated }: { onCreated: (p: AdminPromoRow) => void }) {
   );
 }
 
+/** SPEC : après 7 jours sous le seuil, on propose d'ouvrir la promo au niveau filière ou établissement. */
+const WIDEN_AFTER_DAYS = 7;
+
 export function PromosAdmin() {
   const promos = useAsync(() => adminListPromos(), "admin-promos");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [now] = useState(() => Date.now());
 
   const replace = (p: AdminPromoRow) => promos.mutate((cur) => cur?.map((x) => (x.id === p.id ? p : x)));
 
@@ -231,8 +227,14 @@ export function PromosAdmin() {
                         <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
                           <Pill tone={p.isOpen ? "success" : "default"}>{p.isOpen ? "Ouverte" : "Fermée"}</Pill>
                           <Pill>{SCOPES.find((s) => s.value === p.scope)?.label ?? p.scope}</Pill>
+
                           <span>{p.ambassadorName ? `Fondateur : ${p.ambassadorName}` : "Pas de fondateur"}</span>
                         </p>
+                        {!p.isOpen && p.scope === "promo" && now - new Date(p.createdAt).getTime() > WIDEN_AFTER_DAYS * 86_400_000 && (
+                          <p className="mt-1.5 text-[13px] leading-snug text-fg">
+                            Sous le seuil depuis plus de {WIDEN_AFTER_DAYS} jours : propose d&apos;ouvrir à la filière ou à l&apos;établissement (« Gérer »).
+                          </p>
+                        )}
                       </div>
                       <div className="w-40 shrink-0">
                         <p className="fl-tabular text-[15px] font-bold text-fg">

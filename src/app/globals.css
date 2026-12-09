@@ -2,36 +2,13 @@
 
 /*
  * Flamme — système de design.
- * Tokens : docs/BRANDING.md (sombre = capture de référence, clair = fond beige, même jaune).
- * Thème : attribut data-theme sur <html> posé par le script inline du layout racine (avant le premier rendu).
- * Sans JavaScript, le repli suit prefers-color-scheme.
+ * Tokens : docs/BRANDING.md. Thème PAR DÉFAUT = clair (fond beige, même jaune) ; le sombre est une option.
+ * Les valeurs de :root sont les valeurs CLAIRES : sans JavaScript (ou sans réglage mémorisé), l'écran est clair.
+ * Le sombre ne s'applique que par data-theme="dark" sur <html> (posé par le script inline du layout racine avant le
+ * premier rendu ; « Auto » y met la valeur résolue du système).
  */
 
-:root,
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0e0d0b;
-  --surface: #151410;
-  --surface-nav: #11100c;
-  --border: #2d2a25;
-  --border-strong: #7d796b;
-  --accent-edge: transparent;
-  --track: #25221b;
-  --text: #fafaf2;
-  --text-muted: #a9a697;
-  --accent: #f6cb4e;
-  --on-accent: #0e0d0b;
-  --flame: #ed6636;
-  --focus: #f6cb4e;
-  --danger: #ff8d7b;
-  --success: #7bd88f;
-  --overlay: rgb(0 0 0 / 0.62);
-  --shadow-card: none;
-  --skeleton: #1d1b16;
-  --skeleton-hi: #2a2720;
-}
-
-:root[data-theme="light"] {
+:root {
   color-scheme: light;
   --bg: #f4ede0;
   --surface: #fbf7ee;
@@ -54,27 +31,27 @@
   --skeleton-hi: #f3ecdd;
 }
 
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme]) {
-    color-scheme: light;
-    --bg: #f4ede0;
-    --surface: #fbf7ee;
-    --surface-nav: #f8f2e6;
-    --border: #e2d9c6;
-    --border-strong: #857f6d;
-    --accent-edge: rgb(26 24 20 / 0.62);
-    --track: #e8dfcb;
-    --text: #1a1814;
-    --text-muted: #6b665a;
-    --on-accent: #1a1814;
-    --focus: #1a1814;
-    --danger: #b42318;
-    --success: #1c6b34;
-    --overlay: rgb(26 24 20 / 0.5);
-    --shadow-card: 0 1px 2px rgb(26 24 20 / 0.05), 0 6px 18px rgb(26 24 20 / 0.06);
-    --skeleton: #ebe2cf;
-    --skeleton-hi: #f3ecdd;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e0d0b;
+  --surface: #151410;
+  --surface-nav: #11100c;
+  --border: #2d2a25;
+  --border-strong: #7d796b;
+  --accent-edge: transparent;
+  --track: #25221b;
+  --text: #fafaf2;
+  --text-muted: #a9a697;
+  --accent: #f6cb4e;
+  --on-accent: #0e0d0b;
+  --flame: #ed6636;
+  --focus: #f6cb4e;
+  --danger: #ff8d7b;
+  --success: #7bd88f;
+  --overlay: rgb(0 0 0 / 0.62);
+  --shadow-card: none;
+  --skeleton: #1d1b16;
+  --skeleton-hi: #2a2720;
 }
 
 @theme inline {

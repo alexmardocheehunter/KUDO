@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import type { AdminReport, ReportKind, ReportResolveAction } from "@/lib/contracts/types";
-import { adminReports, adminResolveReport, friendlyError } from "@/lib/api";
+import { friendlyError } from "@/lib/api";
+import { adminReports, adminResolveReport } from "@/lib/api/admin";
 import { Button } from "@/components/ui/Button";
 import { Avatar, Card, EmptyState, ErrorState, Pill, Skeleton } from "@/components/ui/Display";
 import { useToast } from "@/components/ui/Toast";

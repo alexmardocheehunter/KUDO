@@ -181,6 +181,51 @@ describe("notifications : seulement des messages réels, au bon moment", () => {
   });
 });
 
+describe("notifications : les messages de la liste de la SPEC", () => {
+  it("« Ta promo a N nouveaux inscrits » : seulement à partir de 3 vrais nouveaux inscrits, et jamais les mêmes deux fois", async () => {
+    const { users } = await makeCrowd(t, 3, 3);
+    const [u, n1, n2, n3, ...old] = users;
+    const ago = (days: number) => new Date(NOON.getTime() - days * 86_400_000).toISOString();
+    await subscribed([u]);
+    await t.q("update profiles set created_at=$2 where id=$1", [u.id, ago(5)]);
+    await t.q("update memberships set joined_at=$2 where user_id=$1", [u.id, ago(5)]);
+    for (const o of old) await t.q("update memberships set joined_at=$2 where user_id=$1", [o.id, ago(10)]); // arrivés avant lui : pas « nouveaux »
+    await t.q("update memberships set joined_at=$2 where user_id in ($1,$3)", [n1.id, at(11), n2.id]);
+    expect((await plan(NOON.toISOString())).find((p) => p.userId === u.id)).toBeUndefined(); // 2 seulement
+
+    await t.q("update memberships set joined_at=$2 where user_id=$1", [n3.id, at(11, 30)]);
+    const p = (await plan(NOON.toISOString())).find((x) => x.userId === u.id)!;
+    expect(p).toMatchObject({ kind: "promo_new_members", count: 3 }); // le nombre annoncé est le vrai nombre
+    expect(await reserve(u.id, p.kind, p.tag, NOON.toISOString())).toBe(true);
+    // rien de nouveau depuis l'envoi : pas de répétition
+    expect((await plan(at(16))).find((x) => x.userId === u.id)).toBeUndefined();
+    expect((await plan(at(16, 1))).find((x) => x.userId === u.id)).toBeUndefined();
+  });
+
+  it("« Flamme de bienvenue de l'équipe Flamme » : un message « welcome », une seule fois", async () => {
+    const { users } = await makeCrowd(t, 3, 3);
+    const u = users[0];
+    await subscribed([u]);
+    await giveFlame(u.id, at(10), "welcome");
+    const p = (await plan(NOON.toISOString())).find((x) => x.userId === u.id)!;
+    expect(p).toMatchObject({ kind: "welcome", tag: "welcome", count: 1 });
+    expect(await reserve(u.id, p.kind, p.tag, NOON.toISOString())).toBe(true);
+    const [{ n }] = await t.q<{ n: string }>("select count(*)::text n from flames where recipient_id=$1 and kind='welcome' and notified_at is null", [u.id]);
+    expect(Number(n)).toBe(0);
+    expect((await plan(at(16))).find((x) => x.userId === u.id)).toBeUndefined();
+  });
+
+  it("un seul message à la fois par joueur : la flamme reçue passe avant la bienvenue", async () => {
+    const { users } = await makeCrowd(t, 3, 3);
+    const u = users[0];
+    await subscribed([u]);
+    await giveFlame(u.id, at(10), "welcome");
+    await giveFlame(u.id, at(10, 30));
+    const mine = (await plan(NOON.toISOString())).filter((x) => x.userId === u.id);
+    expect(mine.map((x) => x.kind)).toEqual(["flame_delivered"]);
+  });
+});
+
 describe("abonnements", () => {
   it("5 appareils maximum, remplacement par endpoint, nettoyage des abonnements morts", async () => {
     const { users } = await makeCrowd(t, 4, 4);

@@ -1,21 +1,26 @@
 # Flamme — notes du back-end
 
 Zone du back : `supabase/**`, `src/app/api/**`, `src/lib/server/**`, `src/lib/supabase/{server,admin}.ts`, `src/proxy.ts`, `vercel.json`,
-`.env.example`, `tests/backend/**`, `docs/BACKEND.md`, `docs/QUESTIONS-A-VALIDER.md`. Le contrat avec le front est `docs/CONTRACT.md` + `src/lib/contracts/types.ts`.
+`.env.example`, `scripts/**`, `tests/backend/**`, `docs/BACKEND.md`, `docs/QUESTIONS-A-VALIDER.md`. Le contrat avec le front est `docs/CONTRACT.md` +
+`src/lib/contracts/types.ts` ; `src/lib/contracts/schemas.ts` en est le miroir zod (validation des réponses réelles des handlers par `tests/backend/contract-conformance.test.ts`, égalité avec les types vérifiée à la compilation).
 
 ## À lire en premier : ce qui bloque le lancement public
 
-1. **BLOQUANT avant le lancement : modération automatique des photos.** Aujourd'hui aucun contrôle de contenu n'est branché
+1. **BLOQUANT avant le lancement PUBLIC : modération automatique des photos.** Aucun contrôle automatique de contenu n'est branché
    (`NoopModerator`, `src/lib/server/moderation.ts`) : toute photo valide techniquement (JPEG/PNG/WebP, carrée, 64 à 1024 px, ≤ 300 Ko) est acceptée avec le statut
-   `unchecked`. Le pilote peut tourner avec des photos signalées par les camarades et traitées par l'ambassadeur ou l'admin
-   (`remove_photo`), mais **pas en public** : il faut brancher un fournisseur de détection (nudité, violence, visages d'enfants...) en
-   implémentant l'interface `ImageModerator` et en remplaçant `new NoopModerator()` dans `createDefaultDeps` (`src/lib/server/deps.ts`). Verdicts : `approved`, `rejected` (la photo est refusée avant stockage),
-   `unchecked`. Rien d'autre à changer : routes, base et tests sont déjà prêts. Tant que ce n'est pas fait, désactiver l'envoi de photo
-   côté front ou n'ouvrir le pilote qu'à des promos de confiance.
+   `unchecked`. **Le choix du fournisseur de détection (nudité, violence, visages d'enfants...) appartient à Alex** : aucun service tiers d'analyse
+   d'image n'est branché ni recommandé ici. Pour le brancher : implémenter l'interface `ImageModerator` et remplacer `new NoopModerator()` dans
+   `createDefaultDeps` (`src/lib/server/deps.ts`) ; verdicts `approved`, `rejected` (refusée avant stockage), `unchecked`. Routes, base et tests sont prêts.
+   **En attendant, revue manuelle** : l'admin (toutes les promos) et l'ambassadeur (sa promo) voient les photos non vérifiées dans
+   `GET /api/admin/photos?status=unchecked` et les approuvent ou les refusent (`POST /api/admin/photos/{userId}/review`, un refus supprime la photo),
+   en plus des signalements des camarades (`remove_photo`). C'est tenable pour quelques promos de confiance, **pas pour une ouverture publique** :
+   sinon désactiver l'envoi de photo côté front.
 2. **Déclaration ARTCI et hébergement** (Côte d'Ivoire) : données personnelles (prénom, genre déclaré, photo, votes anonymes, abonnements push)
    de personnes dont des étudiants de 18 ans et plus. À **faire valider par un juriste** : déclaration/autorisation auprès de l'ARTCI, lieu d'hébergement
    (région du projet Supabase, région Vercel), mentions légales, politique de confidentialité (`/confidentialite`), durée de conservation, transferts hors du pays.
-   Ce dépôt ne contient aucun avis juridique.
+   Ce dépôt ne contient aucun avis juridique. **Région recommandée** : Supabase **Paris (eu-west-3)** et fonctions Vercel `cdg1` (Paris, déjà réglé dans
+   `vercel.json`) : la même ville pour que chaque appel de base reste très court. La région d'un projet Supabase se choisit **à la création** et ne se
+   change plus ensuite : à décider (avec le juriste) avant de créer le projet.
 3. **Questions** : les 100 questions candidates sont insérées **inactives**. Rien n'est servi tant qu'Alex n'en a pas activé au moins 12 (`docs/QUESTIONS-A-VALIDER.md`).
 
 ## Architecture en un coup d'œil
@@ -38,22 +43,24 @@ Navigateur ──cookies de session Supabase (anonyme, puis Google lié)──�
 * Dépendances injectables (`Deps` : `db`, `auth`, `storage`, `push`, `moderator`, `config`) : les tests remplacent Supabase par PGlite et des faux.
 * `src/proxy.ts` (Next 16 : ex-middleware) rafraîchit la session Supabase (`getClaims()`) seulement si un cookie `sb-` existe ; il n'intercepte pas les fichiers statiques.
 
-## Schéma (migrations `supabase/migrations/20261208090000…099900`)
+## Schéma (migrations `supabase/migrations/`, 14 fichiers, à appliquer dans l'ordre)
 
 | Fichier | Contenu |
 | --- | --- |
-| `…090000_schema` | Tables, contraintes, index. `settings` (une ligne), `questions`, `promos`, `profiles`, `invites`, `memberships`, `invite_unlocks`, `relations`, `blocks`, `poll_sessions`, `session_items`, `votes`, `flames`, `draw_counts`, `reports`, `events`, `activity_days`, `push_subscriptions`, `push_log`, `rate_limits`, `forbidden_names`, `staff` |
-| `…090100_rls` | RLS partout, refus par défaut ; `anon` n'a aucun accès ; `authenticated` lit son profil, sa promo (colonnes non sensibles), ses flammes livrées **sans** `vote_id`, ses séances ; aucune écriture |
-| `…090200_fn_core` | Utilitaires : erreurs, semaine (lundi 00:00 UTC), codes courts, périmètre de promo, ouverture, limites de débit, événements, `fl_touch` (activité + `return_d7`) |
-| `…090300_fn_players` | Aperçu de promo, inscription, `Me`, modification, lien personnel, photo |
-| `…090400_fn_polls` | Tirage de 4 prénoms, séances de 12, pause, déblocage par invitation, réponses |
-| `…090500_fn_flames` | Flammes (livraison par lots, indice), classement hebdomadaire, données des cartes |
-| `…090600_fn_moderation` | Signalements, retrait automatique à 3, blocages, résolution |
-| `…090700_fn_admin` | Questions, promos, ambassadeur, liens, réglages, mots interdits, KPI |
-| `…090800_fn_push` | Abonnements, plan d'envoi, réservation atomique (plafond 2/jour), entretien |
-| `…090900_storage` | Bucket privé `avatars` (300 Ko, jpeg/png/webp) + politique restrictive |
-| `…090950_seed_forbidden_names` | Mots interdits de départ pour les prénoms |
-| `…099900_hardening` | `fl_*` appelables par `service_role` uniquement. **À relancer après toute migration qui ajoute une fonction `fl_*`.** |
+| `20261208090000_schema` | Tables, contraintes, index. `settings` (une ligne), `questions`, `promos`, `profiles`, `invites`, `memberships`, `invite_unlocks`, `relations`, `blocks`, `poll_sessions`, `session_items`, `votes`, `flames`, `draw_counts`, `reports`, `events`, `activity_days`, `push_subscriptions`, `push_log`, `rate_limits`, `forbidden_names`, `staff` |
+| `20261208090100_rls` | RLS partout, refus par défaut ; `anon` n'a aucun accès ; `authenticated` lit son profil, sa promo (colonnes non sensibles), ses flammes livrées **sans** `vote_id`, ses séances ; aucune écriture |
+| `20261208090200_fn_core` | Utilitaires : erreurs, semaine (lundi 00:00 UTC), codes courts, périmètre de promo, ouverture, limites de débit, événements, `fl_touch` (activité + `return_d7`) |
+| `20261208090300_fn_players` | Aperçu de promo, inscription, `Me`, modification, lien personnel, photo |
+| `20261208090400_fn_polls` | Tirage de 4 prénoms, séances de 12, pause, déblocage par invitation, réponses |
+| `20261208090500_fn_flames` | Flammes (livraison par lots, indice), classement hebdomadaire, données des cartes |
+| `20261208090600_fn_moderation` | Signalements, retrait automatique à 3, blocages, résolution |
+| `20261208090700_fn_admin` | Questions, promos, ambassadeur, liens, réglages, mots interdits, KPI |
+| `20261208090800_fn_push` | Abonnements, plan d'envoi, réservation atomique (plafond 2/jour), entretien |
+| `20261208090900_storage` | Bucket privé `avatars` (300 Ko, jpeg/png/webp) + politique restrictive |
+| `20261208090950_seed_forbidden_names` | Mots interdits de départ pour les prénoms |
+| `20261208099900_hardening` | `fl_*` appelables par `service_role` uniquement. **À relancer après toute migration qui ajoute une fonction `fl_*`** (les deux suivantes le font en fin de fichier). |
+| `20261209090000_admin_photos_quiet_hours` | File de revue des photos (`fl_admin_photos`, `fl_admin_photo_review`), heures calmes et `pushFlameEnabled` dans les réglages |
+| `20261209100000_promo_scope_ambassador` | `fl_promo_set_scope` : l'ambassadeur élargit / resserre le périmètre de SA promo |
 
 Suppression de compte : `fl_delete_account` + cascade sur toutes les tables du joueur. Les **votes** gardent `voter_id = NULL` (le compliment reste chez son destinataire, sans aucun lien vers la personne partie) ; photos supprimées du stockage d'abord ; compte d'authentification supprimé ensuite ; cookie `fl_vid` effacé.
 
@@ -66,7 +73,7 @@ Suppression de compte : `fl_delete_account` + cascade sur toutes les tables du j
 | Séance de 12, pause d'1 h | `fl_session_state` / `fl_session_answer` ; `questions_per_session`, `pause_minutes` réglables |
 | Mélanger : une fois par question ; passer : illimité | `session_items.shuffled` → `409 shuffle_used` ; `skip` sans limite |
 | Déblocage par invitation | Un inscrit venu par le lien personnel du joueur débloque aussitôt la séance suivante (`invite_unlocks`) |
-| Seuil d'ouverture 20 | `fl_refresh_open` (par promo, `open_threshold` propre ou réglage global) ; une promo ouverte le reste ; sous le seuil : `Session.status = "locked"`. Après 7 jours sous le seuil : `PromoPublic.suggestWiden` (élargir à la filière / l'établissement, `promos.scope`, décision admin) |
+| Seuil d'ouverture 20 | `fl_refresh_open` (par promo, `open_threshold` propre ou réglage global) ; une promo ouverte le reste ; sous le seuil : `Session.status = "locked"`. Après 7 jours sous le seuil : `PromoPublic.suggestWiden` (élargir à la filière / l'établissement, `promos.scope`) ; décision de l'admin ou de l'**ambassadeur de la promo** (`PATCH /api/admin/promos/{id}` avec `scope`, voir `fl_promo_set_scope` : il ne peut élargir que si `suggestWiden` est vrai, resserrer à tout moment) |
 | Périmètre de tirage symétrique | Deux promos se voient seulement si **les deux** ont accepté l'élargissement |
 | Flammes par lots | `fl_flame_deliver_at` : délai entre `flame_delivery_delay_hours_min/max` (2–6 h), arrondi sur une grille (`flame_batch_minutes`, 60). Visibilité = `deliver_at <= now()` calculée **à la lecture** : aucun cron nécessaire |
 | Indice sur le votant | Calculé à la lecture : « Une fille de L3 Droit » seulement si ≥ 10 membres du même genre dans la promo ; sinon « Quelqu'un de ta promo ». Option `hint_requires_notifications` (`hintLocked`) |
@@ -76,13 +83,14 @@ Suppression de compte : `fl_delete_account` + cascade sur toutes les tables du j
 | Filtre de prénoms | `src/lib/server/names.ts` : accents, casse, séparateurs, chiffres (leet), lettres répétées. Mots de 6 lettres et plus refusés aussi à l'intérieur d'un mot ; les plus courts seulement s'ils sont seuls. Liste en base, complétée par l'admin |
 | Entonnoir et KPI | `events` (+ `fl_admin_kpis`) : les 6 indicateurs, l'entonnoir, les tailles d'échantillon. `invite_click` posé par le serveur à la lecture du lien (pas pour `?preview=1` ni pour les robots d'aperçu) ; `return_d7` calculé par le serveur à la première activité à partir du 7e jour |
 | Admin | `ADMIN_EMAILS` **et** identité Google liée, vérifiée en mode strict (`auth.getUser()`), jamais sur le seul e-mail d'un jeton |
-| Ambassadeur | Rôle de membre : voit sa promo (membres, signalements, lien) et traite ses signalements ; ne peut pas faire pivoter le lien ni nommer un autre ambassadeur |
+| Ambassadeur | Rôle de membre (un seul actif par promo) : voit sa promo (membres, signalements, photos à vérifier, lien), traite ses signalements, approuve ou refuse les photos de sa promo, élargit ou resserre son périmètre ; ne peut pas faire pivoter le lien, nommer un autre ambassadeur ni changer le seuil d'ouverture |
 
 ## Photos
 
 * Validation sur les **octets** (jamais le type déclaré) : JPEG/PNG/WebP, 300 Ko maximum, 64–1024 px, quasi carrée ; WebP animé refusé ; EXIF/GPS/XMP/IPTC/commentaires **retirés** des JPEG.
 * Bucket **privé** `avatars`, accès réservé au serveur. Les joueurs reçoivent `/api/photos/{userId}?v={version}` (cookies de session, `Cache-Control: private`, `nosniff`, CSP restrictive), servie seulement aux membres du périmètre de la personne et à l'admin.
 * `photo_status` : `none`, `unchecked`, `approved`, `rejected`, `removed` (masquée par un modérateur : plus servie). Voir « bloquant » ci-dessus.
+* **Revue manuelle** (en attendant un modérateur automatique) : `GET /api/admin/photos?status=unchecked|approved` (admin : toutes les promos ; ambassadeur : la sienne) puis `POST /api/admin/photos/{userId}/review` `{ "action": "approve" | "reject" }` → `204` (`approve` : statut `approved` ; `reject` : statut `rejected` et fichier supprimé du stockage). Une nouvelle photo repasse en `unchecked`.
 * Seules les métadonnées des JPEG sont retirées par le serveur ; les PNG et WebP sont stockés tels quels. Le front recadre et ré-encode la photo avant l'envoi (canvas, `src/lib/ui/image.ts`), ce qui supprime déjà les métadonnées ; le serveur ne s'y fie pas pour les JPEG.
 
 ## Notifications push
@@ -90,19 +98,19 @@ Suppression de compte : `fl_delete_account` + cascade sur toutes les tables du j
 * Abonnements : `PUT/DELETE /api/me/push-subscription` (5 appareils maximum par joueur). Seuls les services push des navigateurs sont acceptés (FCM, Mozilla, Apple, Windows ; ajouter d'autres hôtes avec `PUSH_EXTRA_HOSTS`) : le serveur ne poste jamais vers une adresse choisie par un client (anti-SSRF).
 * Messages autorisés uniquement (`src/lib/server/push-messages.ts`), toujours signés « Flamme », texte construit côté serveur à partir du type :
   `welcome`, `session_ready` (« Nouvelle session disponible »), `promo_new_members` (« Ta promo a N nouveaux inscrits »), `weekly_leaderboard` (« Le classement de la semaine est sorti »), `flame_delivered` (« Tu as reçu une nouvelle flamme »).
-* **2 par jour maximum** par joueur (réservation atomique `fl_push_reserve`, même avec plusieurs instances), 3 h d'écart minimum, jamais entre 22 h et 7 h (UTC), jamais deux fois le même événement (`tag`), jamais un message périmé (> 24 h).
+* **2 par jour maximum** par joueur (réservation atomique `fl_push_reserve`, même si plusieurs instances de la fonction tournent en même temps), 3 h d'écart minimum, pas de message pendant les **heures calmes** (22 h – 7 h UTC par défaut ; réglables par `pushQuietStartHour` / `pushQuietEndHour` dans `/api/admin/settings` ; début = fin les désactive), jamais deux fois le même événement (`tag`), jamais un message périmé (> 24 h).
 * Sans clés VAPID : le dispatcher fait l'entretien mais **ne réserve et n'envoie rien**.
 * Dispatcher : `GET|POST /api/cron/dispatch`, `Authorization: Bearer ${CRON_SECRET}` (comparaison à temps constant ; 401 si le secret n'est pas configuré). Deux déclencheurs :
   1. `supabase/cron/dispatch.sql` (pg_cron + pg_net, **toutes les 15 min**) : à exécuter à la main une fois (adresse du site et secret rangés dans Vault) ;
-  2. `vercel.json` : une fois par jour à 17 h UTC (plan Hobby : filet de sécurité). Vercel envoie `Authorization: Bearer ${CRON_SECRET}` si la variable `CRON_SECRET` est définie sur le projet.
+  2. `vercel.json` : une fois par jour à 17 h UTC (le plan Vercel Hobby n'autorise pas plus d'un passage par jour : simple filet de sécurité). Vercel envoie `Authorization: Bearer ${CRON_SECRET}` si la variable `CRON_SECRET` est définie sur le projet.
 * La visibilité des flammes ne dépend d'**aucun** cron : seules les notifications en dépendent.
 
 ## Cartes de partage
 
-`GET /api/share/flame/{id}` et `GET /api/share/promo-counter` : `ImageResponse` 1080×1920, PNG, `Cache-Control: private, max-age=300`, `nosniff`, 40 appels/min.
+`GET /api/share/flame/{id}` et `GET /api/share/promo-counter` : `ImageResponse` 1080×1920, PNG, `Cache-Control: private, max-age=300`, `nosniff`, 40 appels/min, `maxDuration = 30` s. Thème **clair (fond beige) par défaut** ; `?theme=dark` seulement si demandé, toute autre valeur donne le clair.
 La flamme n'est rendue que pour son destinataire ; la carte ne contient jamais le nom du votant. Le rendu utilise les composants du front (`src/lib/share-card/`) avec ses polices ; en cas d'échec il retombe sur un rendu provisoire (`src/lib/server/share-card-fallback.tsx`) et journalise l'erreur.
 
-## Limites de débit (compteurs en base, partagés entre instances ; IP hachée avec `RATE_LIMIT_SALT`)
+## Limites de débit (compteurs en base, partagés entre toutes les instances des fonctions Vercel ; IP hachée avec `RATE_LIMIT_SALT`)
 
 | Action | Limite |
 | --- | --- |
@@ -115,6 +123,17 @@ La flamme n'est rendue que pour son destinataire ; la carte ne contient jamais l
 | `GET /api/share/*` | 40 / min |
 
 Dépassement : `429 rate_limited` + `Retry-After`. Les requêtes d'écriture venant d'une autre origine sont refusées (`403`), sauf le dispatcher (protégé par son secret).
+
+## Déploiement : Vercel et Supabase (offres gratuites)
+
+| Sujet | État dans le dépôt | À savoir |
+| --- | --- | --- |
+| Région des fonctions | `vercel.json` : `"regions": ["cdg1"]` (Paris) | Le plan Hobby n'accepte qu'**une** région. À associer à un projet Supabase **Paris (eu-west-3)** ; l'hébergement reste à valider avec le juriste (voir plus haut). |
+| Accès à la base | Tout passe par `supabase-js` (`rpc`, HTTPS) | Pas de connexion Postgres directe : pas de saturation de connexions avec les fonctions Vercel. |
+| Durée des fonctions | Cartes PNG : `maxDuration = 30` ; dispatcher : `maxDuration = 60` (budget interne de 45 s, le reste est repris au passage suivant) ; les autres routes (quelques appels SQL) gardent la valeur par défaut | Toutes ≤ 60 s : acceptable sur le plan Hobby avec ou sans « Fluid compute » (à confirmer dans Vercel > Settings > Functions ; un test (`spec-audit`) empêche d'en déclarer plus de 60). |
+| Cron Vercel | `0 17 * * *` : **un seul passage par jour** | Le plan Hobby refuse les crons plus fréquents (le déploiement échouerait ; un test le vérifie). |
+| Cron fin | `supabase/cron/dispatch.sql` : pg_cron + pg_net, **toutes les 15 min**, secret dans Vault | **C'est lui qui fait tourner les notifications.** Avec le seul cron Vercel, il n'y aurait qu'un passage par jour (17 h UTC) : une flamme serait annoncée avec jusqu'à 24 h de retard, et « Nouvelle session disponible » (pause d'1 h) serait souvent trop tardive (au-delà de 12 h elle n'est plus envoyée). Le jeu lui-même (flammes visibles à l'échéance, classement) n'en dépend **pas**. |
+| Supabase gratuit | — | À vérifier avant le lancement (SPEC) : taille de base et de stockage, comptes actifs par mois (les comptes anonymes comptent comme des utilisateurs), mise en pause d'un projet inactif. |
 
 ## Variables d'environnement (`.env.example`, valeurs factices)
 
@@ -136,23 +155,29 @@ Les valeurs de `CRON_SECRET` et des clés VAPID qui contiennent « placeholder �
 
 Rien n'a été créé sur un service distant : tout ce qui suit reste à faire.
 
-1. **Projet Supabase** : créer un projet (région à valider avec le juriste, voir plus haut), noter l'URL, la clé publique (anon) et la clé `service_role` (Project Settings > API).
-2. **Migrations** : avec la CLI (`supabase link`, puis `supabase db push`) ou en collant les 12 fichiers de `supabase/migrations/` dans l'éditeur SQL, **dans l'ordre**. Ne pas pousser `supabase/seed/dev.sql` (données de démonstration).
+1. **Projet Supabase** : créer un projet en région **Paris (eu-west-3)** (à valider avec le juriste, voir plus haut ; la région ne se change plus après la création), noter l'URL, la clé publique (anon) et la clé `service_role` (Project Settings > API).
+2. **Migrations** : avec la CLI (`supabase link`, puis `supabase db push`) ou en collant les 14 fichiers de `supabase/migrations/` dans l'éditeur SQL, **dans l'ordre**. Ne pas pousser `supabase/seed/dev.sql` (données de démonstration).
 3. **Questions** : exécuter `supabase/seed/questions-candidates.sql` (100 questions, **inactives**), les relire dans `docs/QUESTIONS-A-VALIDER.md`, puis les activer depuis `/admin/questions`.
 4. **Auth** (Dashboard > Authentication) : activer *Anonymous sign-ins* ; activer *Manual linking* (Sign In / Providers) ; **désactiver** l'inscription par e-mail ; ajouter le fournisseur **Google** (client ID et secret créés dans Google Cloud Console, URI de redirection indiquée par Supabase) ; dans *URL Configuration*, `Site URL` = le domaine du site et `Redirect URLs` = `https://<domaine>/auth/callback`. Le `supabase/config.toml` ne couvre que le local (Google y est désactivé avec des variables factices).
-5. **Stockage** : vérifier que le bucket `avatars` existe et est **privé** (créé par la migration `…090900`).
+5. **Stockage** : vérifier que le bucket `avatars` existe et est **privé** (créé par la migration `20261208090900_storage`).
 6. **Clés VAPID** : `npx web-push generate-vapid-keys` ; mettre la clé publique dans `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, la privée dans `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT=mailto:<adresse de contact>`.
-7. **Vercel** : importer le projet, renseigner **toutes** les variables du tableau ci-dessus (Production et Preview), générer `CRON_SECRET` (`openssl rand -hex 32`) et `RATE_LIMIT_SALT`, `ADMIN_EMAILS=<ton e-mail Google>`, `NEXT_PUBLIC_SITE_URL=https://<domaine>`, puis déployer.
+7. **Vercel** : importer le projet, renseigner **toutes** les variables du tableau ci-dessus (Production et Preview), générer `CRON_SECRET` (`openssl rand -hex 32`) et `RATE_LIMIT_SALT`, `ADMIN_EMAILS=<ton e-mail Google>`, `NEXT_PUBLIC_SITE_URL=https://<domaine>`, puis déployer. La région des fonctions (`cdg1`) est dans `vercel.json` ; le plan Hobby suffit pour le pilote (voir « Déploiement »).
 8. **Cron** : dans l'éditeur SQL de Supabase, activer les extensions `pg_cron` et `pg_net`, puis exécuter `supabase/cron/dispatch.sql` après avoir remplacé les deux valeurs entre chevrons (adresse du site, même `CRON_SECRET`). Vérifier avec les requêtes en bas du fichier. Le cron quotidien de `vercel.json` sert de filet.
 9. **Admin** : ouvrir le site, se connecter avec Google (compte Google lié à ta session) avec l'e-mail de `ADMIN_EMAILS` ; créer la première promo (`/admin/promos`), copier son lien, nommer l'ambassadeur quand il s'est inscrit.
-10. **Avant d'inviter du monde** : brancher la modération des photos (point bloquant n° 1), faire valider ARTCI et hébergement (n° 2), activer les questions (n° 3), envoyer une notification de test à ton propre téléphone.
+10. **Test de fumée** : créer dans `/admin/promos` une promo **de test** (ex. « TEST équipe », seuil 2), copier son code (fin du lien d'invitation), y inscrire **au moins 4 comptes de l'équipe** par le lien (un navigateur = un compte : 4 téléphones ou navigateurs différents), activer quelques questions (étape 3), puis, depuis le dépôt, avec `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` du projet dans `.env.local` :
+    ```bash
+    SMOKE_BASE_URL=https://<domaine> SMOKE_INVITE_CODE=<code de la promo de test> npm run smoke
+    ```
+    Chaque étape affiche **OK** ou **KO** ; le code de sortie est non nul au moindre KO. Tout doit être OK avant d'aller plus loin (détails et limites : « Test de fumée »).
+11. **Avant d'inviter du monde** : brancher la modération des photos ou garder la revue manuelle sur quelques promos de confiance (point bloquant n° 1), faire valider ARTCI et hébergement (n° 2), activer les questions (n° 3), vérifier le cron (étape 8), envoyer une notification de test à ton propre téléphone (le test de fumée ne couvre ni Google, ni les notifications, ni l'espace admin).
 
 ## Tests
 
 ```bash
-npm run test:backend     # tout (≈ 1 minute) : vitest + PGlite, aucune base ni réseau externes
+npm run test:backend     # tout (219 tests, ≈ 1 min 30) : vitest + PGlite, aucune base ni réseau externes
 npx vitest run --config tests/backend/vitest.config.ts tests/backend/sql-draw.test.ts   # un seul fichier
-npx tsc --noEmit && npx eslint src/app/api src/lib/server
+npx tsc --noEmit && npx eslint src/app/api src/lib/server scripts
+npm run smoke            # test de fumée d'un site DÉPLOYÉ (variables : voir « Test de fumée »)
 ```
 
 Les migrations réelles sont rejouées dans PGlite (Postgres en WebAssembly) avec des rôles `anon`, `authenticated`, `service_role` et des tables `auth.users` / `storage` factices.
@@ -160,14 +185,134 @@ Les migrations réelles sont rejouées dans PGlite (Postgres en WebAssembly) ave
 * **SQL** (`sql-*.test.ts`) : tirage, équité, exclusions, audience ; séances, pause, déblocage par invitation, mélange, seuil d'ouverture ; flammes par lots, indice ≥ 10, classement et règle des 48 h ; signalements (3 distincts), blocages ; plafond de 2 notifications par jour ; suppression en cascade ; RLS (`anon` et `authenticated` n'accèdent à rien d'interdit, `vote_id` illisible) ; KPI et entonnoir ; questions de départ et données de démonstration.
 * **Route Handlers** (`api-*.test.ts`) : les vrais modules de route appelés avec des requêtes `NextRequest`, authentification, stockage, push et modérateur factices : inscription, aperçu d'invitation, `me`, séance et réponses, flammes et cartes de partage (vrai rendu PNG), classement, signalements, blocages, événements, photos (EXIF retiré, accès par promo), suppression de compte, abonnements push (liste blanche anti-SSRF), dispatcher (secret, 2/jour, VAPID absent), administration (accès, questions, promos, ambassadeur, réglages, mots interdits).
 * **Unitaires** (`unit.test.ts`) : filtre de prénoms, validation des photos, traduction des erreurs, configuration, cookie visiteur, robots d'aperçu.
+* **Contrat** (`contract-conformance.test.ts`) : les **vraies réponses** des handlers (succès et erreurs) sont validées par les schémas zod de `src/lib/contracts/schemas.ts`, et chaque entrée du registre `RESPONSE_SCHEMAS` doit avoir été exercée. L'égalité schéma = type TypeScript est vérifiée par `tsc` : une divergence ne compile plus.
+* **Revue des photos** (`api-admin-photos.test.ts`) : file `unchecked` / `approved`, approbation, refus (fichier supprimé), portée admin / ambassadeur, accès refusés.
+* **Audit SPEC** (`spec-audit.test.ts`) : cibles et seuils d'arrêt du tableau de la SPEC (lus dans `docs/SPEC.md`) = ceux de l'API ; valeurs par défaut (20, 12, 1 h, 7 jours, 10, 3, 48 h) ; un seul ambassadeur par promo ; ni téléphone ni texte libre en base ; aucune route pour révéler le votant, payer, importer une liste de classe ni aucune dépendance de paiement ou d'IA ; `vercel.json` (une région, crons quotidiens) et `maxDuration` ≤ 60 s.
+* **Test de fumée** (`smoke-script.test.ts`) : `scripts/smoke.mjs` exécuté tel quel dans un processus séparé contre un double local (voir « Test de fumée »).
 
-**Non vérifié** (aucun service distant, pas de `next build` ni de serveur de développement) : l'exécution réelle de `supabase-js`/`@supabase/ssr` (adaptateurs d'authentification et de stockage), l'envoi réel via `web-push` à de vrais navigateurs, `supabase/cron/dispatch.sql` (pg_cron, pg_net, Vault), la compilation de production Next (typage des routes), les performances sous charge réelle, la configuration Google OAuth.
+**Non vérifié** (aucun service distant, pas de `next build` ni de serveur de développement) : l'exécution réelle de `supabase-js`/`@supabase/ssr` côté serveur (adaptateurs d'authentification et de stockage, vérification des jetons par `getClaims()` avec les vraies clés de signature), l'envoi réel via `web-push` à de vrais navigateurs, `supabase/cron/dispatch.sql` (pg_cron, pg_net, Vault), la compilation de production Next (typage des routes), le comportement réel de Vercel (région, durée des fonctions, polices des cartes, cron), les limites réelles des offres gratuites, les performances sous charge réelle, la configuration Google OAuth, **et le test de fumée contre un vrai Supabase et un vrai Vercel** (il n'a tourné que contre le double local ; première exécution réelle = étape 10 de la mise en ligne).
+
+## Test de fumée (`npm run smoke`)
+
+`scripts/smoke.mjs` rejoue le parcours d'un nouveau joueur sur un site déployé et affiche **OK** ou **KO** par étape, avec la cause probable. Code de sortie : `0` tout est OK, `1` au moins un KO (ou une étape non exécutée), `2` configuration incomplète.
+
+| Variable | Rôle |
+| --- | --- |
+| `SMOKE_BASE_URL` | Adresse du site, sans slash final (obligatoire) |
+| `SMOKE_INVITE_CODE` | Code d'invitation d'une promo **de test déjà ouverte** (obligatoire) |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Ceux du projet testé (clé publique : aucun secret). Lus aussi dans `.env.local` / `.env`, sans jamais remplacer une variable déjà définie |
+| `SMOKE_VOTES` | Nombre de **vrais votes** (défaut 1 ; 0 = on ne fait que passer) |
+| `SMOKE_NO_CLICK=1` | Consulte le lien avec `?preview=1` : aucun clic compté dans l'entonnoir (mais le cookie `fl_vid` n'est alors pas vérifié) |
+| `SMOKE_TIMEOUT_MS` | Délai par requête (défaut 30 000 : démarrage à froid compris) |
+
+Étapes : session anonyme Supabase (cookies `@supabase/ssr`) → lecture du lien (cookie visiteur `fl_vid`) → inscription (`201`) → profil → séance (12 questions, 4 prénoms, hors soi) → « Mélanger » (une seule fois : le second appel doit renvoyer `409 shuffle_used`) → vote(s) → « Passer » → flammes → classement (semaine du lundi 00:00 UTC) → carte de partage PNG (rendu `next/og` sur Vercel) → suppression du compte de test, **toujours tentée** (même si une étape a échoué), puis contrôle que la session ne donne plus accès. Si le lien, la session Supabase ou l'inscription échouent, les étapes qui en dépendent sont marquées « non exécuté ».
+
+**Effets de bord à connaître** : le script crée un VRAI compte « Smoke Test » dans la promo visée et y émet de VRAIS votes : un vote donne une flamme à un vrai membre de cette promo, et elle reste chez lui après la suppression du compte (le votant est alors anonymisé). **N'utiliser qu'une promo de test réservée à l'équipe.** Chaque exécution ajoute un clic dans l'entonnoir (sauf `SMOKE_NO_CLICK=1`), et la promo de test compte comme une promo ouverte dans l'indicateur « Promos ouvertes » (à soustraire à la main : l'API ne permet pas de supprimer une promo). Si le compte n'a pas pu être supprimé, le script le dit et donne son identifiant.
+
+**Ce qui a été vérifié** (`tests/backend/smoke-script.test.ts`) : le script, lancé tel quel dans un processus séparé, contre un **double local** : un serveur HTTP qui imite `POST /auth/v1/signup` (connexion anonyme) et sert les **vrais** Route Handlers sur la base PGlite, l'identité étant lue dans le cookie de session que `@supabase/ssr` a réellement produit. Cas couverts : parcours complet (12 OK, compte et profil supprimés, flamme laissée au destinataire, votant anonymisé), `SMOKE_VOTES=0`, lien inconnu, promo non ouverte (KO avec consigne, nettoyage tout de même fait), Supabase injoignable, configuration incomplète.
+
+**Ce qui n'est PAS vérifié** (à constater à la première exécution réelle) : le vrai Supabase Auth (connexion anonyme activée, jetons signés vérifiés par `getClaims()`, durée de vie des cookies), le vrai Vercel (variables d'environnement, `proxy.ts`, cookies `Secure`, démarrage à froid, polices des cartes, `maxDuration`), la latence réelle. Le script ne couvre ni la connexion Google, ni les notifications, ni l'espace d'administration, ni l'envoi de photo.
+
+**En local** (non essayé ici : ni `supabase start` ni `next dev` n'ont été lancés) : `supabase start` puis `supabase db reset` (charge la promo de démonstration ouverte `demo2026`, 25 membres, 15 questions actives), `next dev`, puis `SMOKE_BASE_URL=http://localhost:3000 SMOKE_INVITE_CODE=demo2026 npm run smoke` avec l'URL et la clé anon affichées par `supabase status` dans `.env.local`.
+
+## Audit de conformité à `docs/SPEC.md` (côté back)
+
+Légende : **Oui** = implémenté ; **Testé** = fichier(s) de `tests/backend/`. « Front » = hors du périmètre du back. Tout écart trouvé a été corrigé (voir « Écarts corrigés »).
+
+### Mécanique des sondages et des flammes
+
+| SPEC | Implémenté | Testé |
+| --- | --- | --- |
+| 12 questions par session ; un vote = une flamme anonyme au prénom choisi (rejouer un vote n'en crée pas une seconde) | Oui | `sql-session`, `api-session`, `api-flames` |
+| Banque de 100 questions, 5 thèmes, touche de nouchi ; validées par Alex = **activées** par lui (insérées inactives) | Oui (`supabase/seed/`) | `seed` (100, 20 par thème, aucun sujet amoureux ou physique, fichiers générés = source) |
+| 4 prénoms : membres actifs de la promo, sans le votant ; Mélanger une fois par question ; Passer sans limite | Oui (`fl_draw`) | `sql-draw`, `sql-session`, `api-session` |
+| 12 questions puis pause d'1 h réglable ; un camarade inscrit par mon lien débloque tout de suite la session suivante | Oui | `sql-session` |
+| Flamme = compliment + indice (genre, filière, niveau), jamais le nom, aucune option payante | Oui ; l'indice est calculé à la lecture, `vote_id` illisible par les joueurs | `sql-flames`, `api-flames` (ni identifiant ni nom du votant dans la réponse), `sql-account-rls`, `spec-audit` (aucune route de révélation ou de paiement, aucune dépendance de paiement) |
+| Option « à tester » : réserver l'indice aux joueurs avec notifications | Oui, réglage `hint_requires_notifications` (désactivé par défaut), `hintLocked` | `sql-flames`, `contract-conformance` |
+| Équité : chaque membre actif proposé un nombre minimum de fois par semaine | Oui (`min_draws_per_week`, 8) | `sql-draw` |
+| Classement : top 3 par question et par semaine, remis à zéro le lundi | Oui (lundi 00:00 UTC) | `sql-flames`, `api-flames` |
+
+### Limites et décisions de conception
+
+| Limite (décision V1) | Implémenté | Testé |
+| --- | --- | --- |
+| Seuls les inscrits de la promo apparaissent, jamais de liste de classe importée | Oui ; aucune route d'import | `sql-draw`, `spec-audit` (aucune route d'import ni de contacts) |
+| Prénom + initiale + photo + surnom de classe ; rappel « Avec une photo… » | Oui pour les données (l'initiale est saisie par le joueur dans son prénom affiché, « Awa K. » est accepté ; la photo et le surnom départagent deux « Awa K. ») ; le rappel est du **front** | `unit`, `api-me`, `api-session` |
+| Grandes promos : « Je ne connais pas » sort la personne des tirages ; « Je connais » et le lien du votant sont favorisés | Oui (`POST /api/people/{id}/relation`) | `sql-draw`, `api-session` |
+| Petites promos : après 7 jours sous le seuil, proposer d'élargir (filière, établissement) | Oui : `suggestWiden`, périmètre symétrique, décision admin **ou ambassadeur** (corrigé, voir plus bas) | `sql-session`, `sql-draw`, `api-admin` |
+| Questions par genre : genre demandé à l'inscription, questions garçons / filles / tous | Oui | `sql-draw`, `sql-session`, `api-join` |
+| Aucune question amoureuse ni sur le corps | Oui pour les 100 questions de départ. Les questions ajoutées par l'admin ne sont **pas** filtrées automatiquement (seul le thème est contraint) | `seed` |
+| Flammes livrées par lots, plusieurs heures après le vote, jamais en direct | Oui (2 à 6 h, grille de 60 min) ; notification regroupée | `sql-flames`, `sql-push` |
+| Indice du genre seulement à partir de 10 inscrits de ce genre, sinon « Quelqu'un de ta promo » | Oui (la barre se calcule sur le genre du votant) | `sql-flames` |
+| Faux comptes : lien par promo ; « pas de ma promo » : 3 signalements = retrait en attente de l'ambassadeur | Oui | `sql-moderation`, `api-moderation` |
+| Usurpation : « Faux profil » traité en priorité ; la vraie personne peut réclamer son nom | Oui (file triée : faux profils et réclamations d'abord ; « réclamer » ne retire personne) | `sql-moderation` (ordre de la file, ajouté) |
+| Auto-votes : votes d'un compte de moins de 48 h hors classement ; un compte par navigateur | Oui ; **le second est une dissuasion** (cookie `fl_vid`, contournable en vidant les cookies) | `sql-flames`, `api-join` |
+| Concours de popularité : top 3 public seulement, chacun ne voit que ses flammes, tirages équitables | Oui | `sql-flames`, `sql-account-rls`, `api-flames`, `sql-draw` |
+| Contacts du téléphone : réseau par les liens et « Je connais » | Oui (aucune route de contacts) | `spec-audit` |
+| Charge de modération : ambassadeurs modérateurs de leur promo, file de signalements, retrait automatique à 3 | Oui (l'ambassadeur ne traite que sa promo ; jamais retiré automatiquement) | `sql-moderation`, `api-moderation`, `api-admin` |
+
+### Notifications et relances honnêtes
+
+| SPEC | Implémenté | Testé |
+| --- | --- | --- |
+| Jamais de faux vote ni de faux message ; tout message signé « Flamme » | Oui : titre fixe, texte construit côté serveur à partir du type (aucun texte libre), un message ne part que pour un événement réel | `api-push` (tous les messages), `contract-conformance` (le titre est « Flamme »), `sql-push` |
+| « Ta promo a 3 nouveaux inscrits » | Oui à partir de 3 vrais nouveaux inscrits, le nombre annoncé est le vrai | `sql-push` (ajouté) |
+| « Nouvelle session disponible » | Oui, une fois la pause écoulée, sauf si le joueur est déjà revenu | `sql-push` |
+| « Le classement de la semaine est sorti » | Oui, le dimanche à partir de 17 h UTC, s'il y a eu des votes | `sql-push` |
+| « Flamme de bienvenue de l'équipe Flamme » (présentée comme telle) | Oui | `sql-push` (ajouté), `sql-flames`, `api-push` |
+| Canal : notifications web + pastille dans l'application | Oui : Web Push et `Me.flamesUnread` / `flamesTotal` ; l'installation sur iPhone est du **front** | `api-push`, `api-flames` (pastille = comptage des flammes, ajouté) |
+| 2 notifications par jour au maximum | Oui (réservation atomique) | `sql-push` (journée complète de passages), `api-push` |
+| Désactivables dans les réglages | Oui : `notificationsEnabled` (`PATCH /api/me`) et `DELETE /api/me/push-subscription` | `sql-push`, `api-me`, `api-push` |
+
+Ajouts hors SPEC : « Tu as reçu une nouvelle flamme » (désactivable), 3 h d'écart minimum, heures calmes, jamais de message périmé.
+
+### Sécurité, modération et données personnelles
+
+| SPEC | Implémenté | Testé |
+| --- | --- | --- |
+| Pas de texte libre : seules les questions validées circulent | Oui : seuls le prénom affiché et le surnom sont saisis (filtrés, longueur et caractères limités) ; aucune colonne de texte dans `votes`, `flames`, `reports`, `relations`, `blocks` | `spec-audit`, `unit`, `api-join` |
+| Prénoms affichés filtrés (mots interdits à l'inscription) | Oui, aussi à la modification du profil ; liste complétée par l'admin | `unit`, `api-join`, `api-me`, `api-admin` |
+| Contrôle du joueur : signaler, bloquer, ne plus apparaître, supprimer son compte et ses données | Oui | `sql-moderation`, `sql-draw`, `sql-account-rls`, `api-me`, `api-moderation` |
+| Données minimales : prénom, promo, genre, surnom, photo facultative visible par la promo ; aucun numéro de téléphone | Oui ; la liste des colonnes du profil est figée par un test | `spec-audit`, `sql-account-rls` (RLS), `api-me` (accès aux photos) |
+| Photo vérifiée automatiquement avant publication | **Partiel** : interface prête, aucun fournisseur branché (choix d'Alex) ; revue manuelle admin / ambassadeur en attendant | `api-admin-photos`, `api-me` |
+| Cadre légal ARTCI, hébergement hors du pays, juriste | **Hors code** : à faire valider (voir « bloquants ») | — |
+| Pages obligatoires (conditions, confidentialité, suppression des données) | **Front** ; le back fournit `DELETE /api/me` | `api-me` |
+
+### Indicateurs du pilote (`GET /api/admin/kpis`)
+
+Cibles et seuils d'arrêt : identiques au tableau de la SPEC, **comparés automatiquement** (`spec-audit`). Définitions retenues (aussi en tête de `fl_admin_kpis`) :
+
+| Indicateur (SPEC) | Définition retenue | Écart ou réserve |
+| --- | --- | --- |
+| Promos ouvertes (20 inscrits et plus) | Promos ouvertes à l'instant T | « Ouverte » = seuil de la promo atteint (20 par défaut, réglable) ; l'ouverture est collante (une promo qui retombe sous le seuil reste ouverte). Les promos de test comptent. |
+| Joueurs ayant partagé au moins une carte | Parmi les inscrits de la fenêtre, part ayant déclaré un partage abouti (`share_completed`) | Calculé par cohorte de la fenêtre (28 jours par défaut = tout le pilote) ; un partage non confirmé par le navigateur n'est pas vu. |
+| Nouveaux inscrits venus d'un lien partagé | Inscriptions de la fenêtre venues par le lien **personnel d'un joueur** (carte, invitation), pas par le lien de promo de l'ambassadeur | Interprétation de « lien partagé » : à confirmer par Alex. |
+| Joueurs revenus 7 jours après l'inscription | Parmi les inscrits d'il y a au moins 7 jours, part revenue **à partir du 7e jour** (pas exactement le 7e) | Plus indulgent qu'un « jour 7 » strict. |
+| Inscrits venus par joueur (coefficient viral) | Inscriptions de la fenêtre venues par un lien de joueur ÷ nombre total de joueurs | Fiable quand la fenêtre couvre le pilote : sur une fenêtre courte, le numérateur est limité et le dénominateur cumulé. |
+| Temps entre le clic et le premier vote | Médiane en secondes, sur les joueurs de la fenêtre dont le clic d'invitation est connu | Les joueurs sans clic enregistré (lien d'aperçu, robots) sont exclus ; `sampleSizes.clickToFirstVote` donne l'effectif. |
+
+Tests : `sql-kpis` (9), `api-admin`, `contract-conformance`, `spec-audit`.
+
+### Écarts corrigés pendant l'audit
+
+* **Périmètre élargi par l'ambassadeur** : le contrat parlait de « décision admin/ambassadeur » mais seul l'admin pouvait agir. `PATCH /api/admin/promos/{id}` accepte désormais `scope` de l'ambassadeur de la promo (migration `20261209100000`), avec garde-fous ; entrée au Changelog du contrat.
+* **Tests manquants ajoutés** : ordre de la file de signalements (faux profil en premier), messages « Ta promo a N nouveaux inscrits » et « Flamme de bienvenue », pastille `Me.flamesUnread`, valeurs chiffrées de la SPEC, absence de téléphone / texte libre / paiement / IA tierce.
+
+### Volontairement omis ou hors du back
+
+* Pages légales, rappel « Avec une photo, on te choisit plus », fenêtres d'installation et de notifications, détection du navigateur intégré, bouton « Ouvrir dans Chrome », badge « Fondateur de promo » (affichage) : **front**.
+* Modération automatique des photos : **choix d'Alex** (interface prête, revue manuelle en attendant). Aucun service tiers d'analyse d'image n'est intégré.
+* Cadre légal (ARTCI, hébergement), kit ambassadeur, vidéos TikTok, récompenses hors application : **hors code**.
+* Connexion Facebook : hors V1. Connexion Google : liaison côté Supabase et front, le back n'identifie un admin que par un compte Google lié (`ADMIN_EMAILS`).
+* Aucun import de liste de classe ni lecture des contacts (voulu par la SPEC).
+* Pas de filtre automatique sur le contenu des questions ajoutées par l'admin ; pas de suppression de promo par l'API (hors contrat).
+* « Un compte par navigateur » : dissuasion seulement, jamais une garantie.
 
 ## Décisions et hypothèses à confirmer
 
 * **Notification « Tu as reçu une nouvelle flamme »** : elle n'est pas dans la liste de la SPEC ; elle découle de « Active les notifs pour savoir quand quelqu'un te choisit ». Désactivable (`pushFlameEnabled`, `/admin/reglages`). À confirmer par Alex.
 * **Classement hebdomadaire** : notification envoyée le dimanche à partir de 17 h UTC, seulement s'il y a eu des votes dans la semaine.
-* **Heures calmes** 22 h – 7 h UTC (= Abidjan, UTC+0) ; réglables en base (`settings.push_quiet_*`), pas encore dans l'interface admin.
+* **Heures calmes** 22 h – 7 h UTC (= Abidjan, UTC+0) : hors SPEC, ajoutées pour ne pas réveiller les gens ; réglables par `pushQuietStartHour` / `pushQuietEndHour` dans `GET/PATCH /api/admin/settings` (champs optionnels du contrat, à brancher dans `/admin/reglages` côté front).
 * **Réservation consommée même si l'envoi échoue** : on préfère ne pas relancer que dépasser 2 messages par jour.
 * **`receivedAt`** d'une flamme = heure de livraison (pas du vote) : le votant ne peut pas être déduit de l'heure.
 * **Flamme de bienvenue** (équipe Flamme) 20 min après l'inscription : désactivable (`welcomeFlameEnabled`) ; question technique `is_system`, jamais tirée.
@@ -176,10 +321,10 @@ Les migrations réelles sont rejouées dans PGlite (Postgres en WebAssembly) ave
 * **Admin sans profil joueur** : `GET /api/me` renvoie un `Me` synthétique (`isAdmin: true`) ; un joueur sans promo reçoit `404 not_found`.
 * **Filtre de prénoms** : la lettre « v » n'est pas lue comme un « u » (« Pvte » passe) ; l'admin complète la liste, ou on étend la table de substitution. Le filtre ne remplace pas la modération humaine.
 * **Google désactivé dans `config.toml`** (local) : identifiants à fournir en production via le tableau de bord.
-* **Polices des cartes** : le front écrit des chemins littéraux ; si le déploiement Vercel ne les embarque pas, ajouter `outputFileTracingIncludes` dans `next.config.ts` (zone du front).
+* **Polices des cartes** : `next.config.ts` (zone du front) déclare déjà `outputFileTracingIncludes` pour `/api/share/**` ; l'étape « carte de partage » du test de fumée vérifie, sur le site déployé, que le PNG est bien rendu avec ses polices.
 * **KPI** (voir en-tête de `fl_admin_kpis`) : *partageurs* = parmi les inscrits de la fenêtre, part ayant partagé ≥ 1 carte ; *nouveaux par lien partagé* = part des inscriptions venues par le lien personnel d'un joueur ; *coefficient viral* = ces inscriptions ÷ nombre total de joueurs ; *rétention J7* = parmi les inscrits d'il y a au moins 7 jours, part revenue à partir du 7e jour ; *médiane clic → premier vote* sur les joueurs dont le clic est connu. Les tailles d'échantillon sont dans `sampleSizes` : sur un pilote de quelques dizaines de joueurs, ces taux bougent beaucoup.
 * **URL des notifications** : `/flammes`, `/sondage`, `/classement` (chemins du front, codés en dur dans `push-messages.ts`).
 
 ## Ajouts au contrat (tous additifs, détaillés dans le Changelog de `CONTRACT.md`)
 
-`Me.membershipStatus?`, extras optionnels de `AdminSettings`, `Kpis.sampleSizes?`, `AdminMember.status?`, action `remove_photo`, `GET /api/photos/{userId}?v=`, `rotate` sur `invite-link`, `POST /api/join` en `201`, `GET /api/me` en `404` sans profil, forme de `POST /api/admin/forbidden-names` (`{ word }` → objet, `{ words }` → tableau), ouverture de `GET /api/admin/promos`, `…/members`, `…/reports` à l'ambassadeur (sa promo), route interne `/api/cron/dispatch`.
+`Me.membershipStatus?`, extras optionnels de `AdminSettings`, `Kpis.sampleSizes?`, `AdminMember.status?`, action `remove_photo`, `GET /api/photos/{userId}?v=`, `rotate` sur `invite-link`, `POST /api/join` en `201`, `GET /api/me` en `404` sans profil, forme de `POST /api/admin/forbidden-names` (`{ word }` → objet, `{ words }` → tableau), ouverture de `GET /api/admin/promos`, `…/members`, `…/reports` à l'ambassadeur (sa promo), route interne `/api/cron/dispatch`. Dernière série (2026-12-09) : `AdminPhoto` + `PhotoReviewAction` et les routes `GET /api/admin/photos`, `POST /api/admin/photos/{userId}/review` ; `AdminSettings.pushQuietStartHour?` / `pushQuietEndHour?` ; `PATCH /api/admin/promos/{id}` ouvert à l'ambassadeur pour `scope` ; thème des cartes de partage `light` par défaut. `src/lib/contracts/schemas.ts` (miroir zod) n'ajoute rien au contrat : il le vérifie.

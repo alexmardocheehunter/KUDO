@@ -31,6 +31,7 @@ const NAV: Array<{ href: string; label: string; icon: IconName; adminOnly: boole
   { href: "/admin/questions", label: "Questions", icon: "list", adminOnly: true },
   { href: "/admin/promos", label: "Promos", icon: "building", adminOnly: true },
   { href: "/admin/signalements", label: "Signalements", icon: "flag", adminOnly: false },
+  { href: "/admin/photos", label: "Photos", icon: "camera", adminOnly: false },
   { href: "/admin/reglages", label: "Réglages", icon: "sliders", adminOnly: true },
 ];
 
@@ -207,7 +208,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <header className="sticky top-0 z-20 border-b border-line bg-nav pt-3 md:hidden">
             <div className="flex items-center justify-between px-4 pb-3">
               <Brand />
-              <Link href="/sondage" className="flex min-h-11 items-center text-[14px] text-muted">
+              <Link href="/sondage" className="flex min-h-11 min-w-11 items-center justify-center px-2 text-[14px] text-muted">
                 App
               </Link>
             </div>
@@ -223,12 +224,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** Un ambassadeur n'a que la file de signalements de sa promo : on l'y envoie s'il tape une autre adresse. */
+/** Un ambassadeur n'a que les signalements et les photos de sa promo : on l'y envoie s'il tape une autre adresse. */
 function AmbassadorGuard({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   useEffect(() => {
-    if (!isAdmin && !pathname.startsWith("/admin/signalements")) router.replace("/admin/signalements");
+    if (!isAdmin && !pathname.startsWith("/admin/signalements") && !pathname.startsWith("/admin/photos")) router.replace("/admin/signalements");
   }, [isAdmin, pathname, router]);
   return null;
 }

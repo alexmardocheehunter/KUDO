@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { patchMe } from "@/lib/api";
 import { isSnoozed, lsGet, lsSet, snoozeUntilTomorrow, useStoredString } from "@/lib/ui/storage";
@@ -7,7 +8,11 @@ import { usePlatform } from "@/lib/ui/platform";
 import { resyncPushIfNeeded, useNotifPermission } from "@/lib/ui/pwa";
 import { track } from "@/lib/ui/track";
 import { useApp } from "./AppProvider";
-import { InstallSheet, NotifSheet } from "./PromptSheets";
+
+// Les fenêtres d'installation et de notifications ne s'affichent qu'après la première session : on ne charge leur code
+// qu'à la première ouverture (ni dans le JS initial, ni pour les joueurs qui ont déjà installé l'application).
+const InstallSheet = dynamic(() => import("./PromptSheets").then((m) => m.InstallSheet));
+const NotifSheet = dynamic(() => import("./PromptSheets").then((m) => m.NotifSheet));
 
 type Kind = "install" | "notif";
 
@@ -68,6 +73,9 @@ export function PromptProvider({ children }: { children: ReactNode }) {
     else if (needNotif && !snoozedNotif) auto = "notif";
   }
   const sheet = manual ?? auto;
+  // Une fois ouverte, la fenêtre reste montée (animation de fermeture, état conservé).
+  const [seen, setSeen] = useState<{ install: boolean; notif: boolean }>({ install: false, notif: false });
+  if (sheet && !seen[sheet]) setSeen({ ...seen, [sheet]: true });
 
   // Suivi de l'entonnoir : fenêtre affichée.
   useEffect(() => {
@@ -132,8 +140,8 @@ export function PromptProvider({ children }: { children: ReactNode }) {
   return (
     <PromptsContext.Provider value={value}>
       {children}
-      <InstallSheet open={sheet === "install"} onClose={closeForNow} onLater={() => later("install")} onDone={done} />
-      <NotifSheet open={sheet === "notif"} onClose={closeForNow} onLater={() => later("notif")} onDone={done} />
+      {seen.install && <InstallSheet open={sheet === "install"} onClose={closeForNow} onLater={() => later("install")} onDone={done} />}
+      {seen.notif && <NotifSheet open={sheet === "notif"} onClose={closeForNow} onLater={() => later("notif")} onDone={done} />}
     </PromptsContext.Provider>
   );
 }

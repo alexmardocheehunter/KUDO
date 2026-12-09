@@ -1,0 +1,437 @@
+/**
+ * Schémas zod du contrat Flamme : miroir EXACT de `types.ts` (même noms, même formes).
+ *
+ *  - Sert à vérifier à l'exécution que les vraies réponses du back (tests/backend) et les données
+ *    simulées du front (src/lib/api/mock) respectent le contrat : `schema.parse(donnée)`.
+ *  - Chaque schéma d'objet est STRICT : un champ inconnu est une erreur (faute de frappe, champ oublié dans le contrat).
+ *  - Contrôle de compilation : `Assert<Equal<z.infer<typeof xSchema>, X>>` casse `tsc` si un schéma et son type divergent
+ *    (champ ajouté, retiré, rendu optionnel, type changé). Quand tu modifies `types.ts`, mets ce fichier à jour.
+ *  - Les identifiants sont des chaînes non vides (le contrat ne dit pas « uuid » : les données simulées peuvent utiliser
+ *    d'autres formes). Les dates sont des chaînes ISO 8601 UTC avec `Z` (« 2026-12-08T09:30:00.000Z »).
+ *
+ * Ce fichier ne dépend que de `zod` et de `./types` : il peut être importé côté front comme côté back.
+ */
+import { z } from "zod";
+import type {
+  AdminForbiddenName,
+  AdminMember,
+  AdminPhoto,
+  AdminPromoCreate,
+  AdminPromoRow,
+  AdminQuestion,
+  AdminReport,
+  AdminSettings,
+  AnswerRequest,
+  ApiErrorBody,
+  Candidate,
+  ErrorCode,
+  Flame,
+  FlameCardProps,
+  FlamesResponse,
+  FunnelEvent,
+  Gender,
+  InviteInfo,
+  Kpis,
+  LeaderboardEntry,
+  LeaderboardResponse,
+  Me,
+  PhotoReviewAction,
+  PromoCounterCardProps,
+  PromoPublic,
+  PromoScope,
+  PushPayload,
+  QuestionAudience,
+  QuestionPublic,
+  QuestionTheme,
+  Relation,
+  ReportKind,
+  ReportResolveAction,
+  Role,
+  SessionState,
+} from "./types";
+
+// ───────────── Contrôle de compilation ─────────────
+
+/** Vrai seulement si A et B sont strictement identiques (champs optionnels compris). */
+export type Equal<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+/** `Assert<Equal<...>>` ne compile que si l'égalité est vraie. */
+export type Assert<T extends true> = T;
+
+// ───────────── Primitives ─────────────
+
+const id = z.string().min(1);
+const date = z.iso.datetime();
+const count = z.number().int().min(0);
+
+export const genderSchema = z.enum(["boy", "girl"]);
+export const questionThemeSchema = z.enum(["style", "humour", "ambiance", "ambition", "entraide"]);
+export const questionAudienceSchema = z.enum(["all", "boys", "girls"]);
+export const promoScopeSchema = z.enum(["promo", "filiere", "etablissement"]);
+export const roleSchema = z.enum(["player", "ambassador"]);
+export const errorCodeSchema = z.enum([
+  "unauthenticated",
+  "forbidden",
+  "not_found",
+  "validation",
+  "adult_required",
+  "name_not_allowed",
+  "already_member",
+  "promo_not_open",
+  "pause_active",
+  "shuffle_used",
+  "photo_rejected",
+  "rate_limited",
+  "conflict",
+  "internal",
+]);
+
+export const apiErrorBodySchema = z.strictObject({
+  error: z.strictObject({ code: errorCodeSchema, message: z.string() }),
+});
+
+// ───────────── Promo, profil, invitation ─────────────
+
+export const promoPublicSchema = z.strictObject({
+  id,
+  label: z.string().min(1),
+  etablissement: z.string(),
+  filiere: z.string(),
+  niveau: z.string(),
+  annee: z.string(),
+  memberCount: count,
+  openThreshold: z.number().int().min(1),
+  isOpen: z.boolean(),
+  missing: count,
+  scope: promoScopeSchema,
+  suggestWiden: z.boolean(),
+  ambassadorName: z.string().nullable(),
+});
+
+export const meSchema = z.strictObject({
+  id,
+  displayName: z.string().min(1),
+  gender: genderSchema,
+  photoUrl: z.string().nullable(),
+  classNickname: z.string().nullable(),
+  isAnonymous: z.boolean(),
+  notificationsEnabled: z.boolean(),
+  appInstalled: z.boolean(),
+  hiddenFromPolls: z.boolean(),
+  role: roleSchema,
+  isAdmin: z.boolean(),
+  promo: promoPublicSchema.nullable(),
+  flamesUnread: count,
+  flamesTotal: count,
+  membershipStatus: z.enum(["active", "removed"]).optional(),
+});
+
+export const inviteInfoSchema = z.strictObject({
+  code: z.string().min(1),
+  url: z.string().min(1),
+  joinedCount: count,
+  promo: promoPublicSchema,
+});
+
+// ───────────── Sondage ─────────────
+
+export const questionPublicSchema = z.strictObject({
+  id,
+  text: z.string().min(1),
+  theme: questionThemeSchema,
+});
+
+export const candidateSchema = z.strictObject({
+  userId: id,
+  displayName: z.string().min(1),
+  photoUrl: z.string().nullable(),
+  classNickname: z.string().nullable(),
+});
+
+export const sessionStateSchema = z.discriminatedUnion("status", [
+  z.strictObject({ status: z.literal("locked"), promo: promoPublicSchema }),
+  z.strictObject({ status: z.literal("pause"), resumeAt: date, invite: inviteInfoSchema }),
+  z.strictObject({
+    status: z.literal("active"),
+    sessionId: id,
+    index: z.number().int().min(1),
+    total: z.number().int().min(1),
+    question: questionPublicSchema,
+    candidates: z.array(candidateSchema).length(4),
+    shuffleAvailable: z.boolean(),
+  }),
+  z.strictObject({ status: z.literal("no_candidates"), promo: promoPublicSchema }),
+]);
+
+export const answerRequestSchema = z.discriminatedUnion("action", [
+  z.strictObject({ sessionId: id, questionId: id, action: z.literal("vote"), candidateId: id }),
+  z.strictObject({ sessionId: id, questionId: id, action: z.literal("skip") }),
+  z.strictObject({ sessionId: id, questionId: id, action: z.literal("shuffle") }),
+]);
+
+export const relationSchema = z.enum(["know", "unknown"]);
+
+// ───────────── Flammes, classement ─────────────
+
+export const flameSchema = z.strictObject({
+  id,
+  question: questionPublicSchema,
+  hint: z.string().nullable(),
+  hintLocked: z.boolean(),
+  receivedAt: date,
+  shared: z.boolean(),
+  seen: z.boolean().optional(),
+  cardUrl: z.string().min(1),
+});
+
+export const flamesResponseSchema = z.strictObject({
+  items: z.array(flameSchema),
+  unreadCount: count,
+});
+
+export const leaderboardEntrySchema = z.strictObject({
+  rank: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  userId: id,
+  displayName: z.string().min(1),
+  photoUrl: z.string().nullable(),
+  flames: count,
+});
+
+export const leaderboardResponseSchema = z.strictObject({
+  weekStart: date,
+  resetsAt: date,
+  questions: z.array(
+    z.strictObject({ question: questionPublicSchema, top3: z.array(leaderboardEntrySchema).max(3) }),
+  ),
+});
+
+// ───────────── Signalements, suivi, push ─────────────
+
+export const reportKindSchema = z.enum(["fake_profile", "not_in_promo", "claim_name", "inappropriate_photo"]);
+export const funnelEventSchema = z.enum([
+  "invite_click",
+  "join",
+  "first_vote",
+  "install_prompt_shown",
+  "install_accepted",
+  "notif_prompt_shown",
+  "notif_accepted",
+  "share_clicked",
+  "share_completed",
+  "account_secured",
+  "return_d7",
+]);
+
+export const pushPayloadSchema = z.strictObject({
+  title: z.string().refine((v): boolean => v === "Flamme", "Le titre doit être « Flamme »."),
+  body: z.string().min(1),
+  url: z.string().startsWith("/"),
+  tag: z.string().min(1),
+});
+
+export const flameCardPropsSchema = z.strictObject({
+  question: z.string(),
+  promoLabel: z.string(),
+  flameCount: count,
+  inviteLink: z.string(),
+  theme: z.enum(["dark", "light"]),
+});
+
+export const promoCounterCardPropsSchema = z.strictObject({
+  promoLabel: z.string(),
+  memberCount: count,
+  openThreshold: z.number().int().min(1),
+  inviteLink: z.string(),
+  theme: z.enum(["dark", "light"]),
+});
+
+// ───────────── Administration ─────────────
+
+export const adminQuestionSchema = z.strictObject({
+  id,
+  text: z.string().min(1),
+  theme: questionThemeSchema,
+  audience: questionAudienceSchema,
+  active: z.boolean(),
+  createdAt: date,
+});
+
+export const adminPromoRowSchema = z.strictObject({
+  id,
+  label: z.string().min(1),
+  memberCount: count,
+  openThreshold: z.number().int().min(1),
+  isOpen: z.boolean(),
+  scope: promoScopeSchema,
+  ambassadorName: z.string().nullable(),
+  createdAt: date,
+});
+
+export const adminReportSchema = z.strictObject({
+  id,
+  kind: reportKindSchema,
+  status: z.enum(["open", "dismissed", "actioned"]),
+  promoId: id,
+  targetUserId: z.string().nullable(),
+  targetDisplayName: z.string().nullable(),
+  targetPhotoUrl: z.string().nullable(),
+  reportCount: count,
+  createdAt: date,
+});
+
+export const adminSettingsSchema = z.strictObject({
+  openThreshold: z.number().int(),
+  questionsPerSession: z.number().int(),
+  pauseMinutes: z.number().int(),
+  minHintGroupSize: z.number().int(),
+  reportsBeforeRemoval: z.number().int(),
+  newAccountVoteDelayHours: z.number().int(),
+  hintRequiresNotifications: z.boolean(),
+  flameDeliveryDelayHoursMin: z.number(),
+  flameDeliveryDelayHoursMax: z.number(),
+  flameBatchMinutes: z.number().int().optional(),
+  minDrawsPerWeek: z.number().int().optional(),
+  widenAfterDays: z.number().int().optional(),
+  welcomeFlameEnabled: z.boolean().optional(),
+  pushFlameEnabled: z.boolean().optional(),
+  pushQuietStartHour: z.number().int().min(0).max(23).optional(),
+  pushQuietEndHour: z.number().int().min(0).max(23).optional(),
+});
+
+export const kpisSchema = z.strictObject({
+  windowDays: z.number().int().min(1),
+  promosOpen: z.strictObject({ value: z.number(), target: z.literal(10), stopBelow: z.literal(3) }),
+  sharersRate: z.strictObject({ value: z.number(), target: z.literal(0.2), stopBelow: z.literal(0.05) }),
+  newViaSharedLinkRate: z.strictObject({ value: z.number(), target: z.literal(0.5), stopBelow: z.literal(0.2) }),
+  d7Retention: z.strictObject({ value: z.number(), target: z.literal(0.3), stopBelow: z.literal(0.1) }),
+  viralCoefficient: z.strictObject({ value: z.number(), target: z.literal(0.5), stopBelow: z.literal(0.1) }),
+  medianSecondsClickToFirstVote: z.strictObject({ value: z.number(), target: z.literal(60), stopAbove: z.literal(180) }),
+  funnel: z.record(funnelEventSchema, z.number().int().min(0)),
+  sampleSizes: z.record(z.string(), z.number()).optional(),
+});
+
+export const adminPromoCreateSchema = z.strictObject({
+  etablissement: z.string().min(1),
+  filiere: z.string().min(1),
+  niveau: z.string().min(1),
+  annee: z.string().min(1),
+  openThreshold: z.number().int().optional(),
+});
+
+export const adminMemberSchema = z.strictObject({
+  userId: id,
+  displayName: z.string().min(1),
+  photoUrl: z.string().nullable(),
+  role: roleSchema,
+  joinedAt: date,
+  status: z.enum(["active", "removed"]).optional(),
+});
+
+export const reportResolveActionSchema = z.enum(["dismiss", "remove_member", "restore_member", "remove_photo"]);
+export const adminForbiddenNameSchema = z.strictObject({ id, word: z.string().min(1) });
+
+export const adminPhotoSchema = z.strictObject({
+  userId: id,
+  displayName: z.string().min(1),
+  photoUrl: z.string().min(1),
+  promoId: id,
+  promoLabel: z.string().optional(),
+  createdAt: date,
+});
+export const photoReviewActionSchema = z.enum(["approve", "reject"]);
+
+// ───────────── Corps de requête et enveloppes de réponse (décrits dans docs/CONTRACT.md, hors types.ts) ─────────────
+
+export const joinRequestSchema = z.strictObject({
+  inviteCode: z.string().min(1),
+  displayName: z.string().min(1),
+  gender: genderSchema,
+  isAdult: z.boolean(),
+  classNickname: z.string().nullish(),
+});
+export const joinResponseSchema = z.strictObject({ me: meSchema });
+export const photoUploadResponseSchema = z.strictObject({ photoUrl: z.string().min(1) });
+export const inviteLinkResponseSchema = z.strictObject({ code: z.string().min(1), url: z.string().min(1) });
+export const relationRequestSchema = z.strictObject({ relation: relationSchema });
+export const reportRequestSchema = z.strictObject({ kind: reportKindSchema, targetUserId: id });
+export const blockRequestSchema = z.strictObject({ targetUserId: id });
+export const eventRequestSchema = z.strictObject({ event: funnelEventSchema });
+export const pushSubscriptionRequestSchema = z.strictObject({
+  endpoint: z.string().min(1),
+  keys: z.strictObject({ p256dh: z.string().min(1), auth: z.string().min(1) }),
+});
+
+// ───────────── Registre : « MÉTHODE /chemin » → schéma de la réponse JSON ─────────────
+
+/**
+ * Réponses JSON de chaque endpoint (statut de succès nominal). Les chemins dynamiques gardent leurs
+ * accolades (`{code}`, `{id}`). Les endpoints sans corps (`204`) ou qui renvoient une image sont absents.
+ */
+export const RESPONSE_SCHEMAS = {
+  "GET /api/promos/by-invite/{code}": promoPublicSchema,
+  "POST /api/join": joinResponseSchema,
+  "GET /api/me": meSchema,
+  "PATCH /api/me": meSchema,
+  "POST /api/me/photo": photoUploadResponseSchema,
+  "GET /api/me/invite": inviteInfoSchema,
+  "GET /api/promos/{promoId}": promoPublicSchema,
+  "GET /api/session": sessionStateSchema,
+  "POST /api/session/answer": sessionStateSchema,
+  "GET /api/flames": flamesResponseSchema,
+  "GET /api/leaderboard": leaderboardResponseSchema,
+  "GET /api/admin/kpis": kpisSchema,
+  "GET /api/admin/questions": z.array(adminQuestionSchema),
+  "PATCH /api/admin/questions/{id}": adminQuestionSchema,
+  "GET /api/admin/promos": z.array(adminPromoRowSchema),
+  "POST /api/admin/promos": adminPromoRowSchema,
+  "PATCH /api/admin/promos/{id}": adminPromoRowSchema,
+  "GET /api/admin/promos/{id}/members": z.array(adminMemberSchema),
+  "POST /api/admin/promos/{id}/invite-link": inviteLinkResponseSchema,
+  "GET /api/admin/reports": z.array(adminReportSchema),
+  "GET /api/admin/settings": adminSettingsSchema,
+  "PATCH /api/admin/settings": adminSettingsSchema,
+  "GET /api/admin/forbidden-names": z.array(adminForbiddenNameSchema),
+  "GET /api/admin/photos": z.array(adminPhotoSchema),
+} as const;
+
+export type ResponseKey = keyof typeof RESPONSE_SCHEMAS;
+
+// ───────────── Vérification de cohérence avec types.ts (échoue à la compilation en cas de divergence) ─────────────
+
+export type _ContractChecks = [
+  Assert<Equal<z.infer<typeof genderSchema>, Gender>>,
+  Assert<Equal<z.infer<typeof questionThemeSchema>, QuestionTheme>>,
+  Assert<Equal<z.infer<typeof questionAudienceSchema>, QuestionAudience>>,
+  Assert<Equal<z.infer<typeof promoScopeSchema>, PromoScope>>,
+  Assert<Equal<z.infer<typeof roleSchema>, Role>>,
+  Assert<Equal<z.infer<typeof errorCodeSchema>, ErrorCode>>,
+  Assert<Equal<z.infer<typeof apiErrorBodySchema>, ApiErrorBody>>,
+  Assert<Equal<z.infer<typeof promoPublicSchema>, PromoPublic>>,
+  Assert<Equal<z.infer<typeof meSchema>, Me>>,
+  Assert<Equal<z.infer<typeof inviteInfoSchema>, InviteInfo>>,
+  Assert<Equal<z.infer<typeof questionPublicSchema>, QuestionPublic>>,
+  Assert<Equal<z.infer<typeof candidateSchema>, Candidate>>,
+  Assert<Equal<z.infer<typeof sessionStateSchema>, SessionState>>,
+  Assert<Equal<z.infer<typeof answerRequestSchema>, AnswerRequest>>,
+  Assert<Equal<z.infer<typeof relationSchema>, Relation>>,
+  Assert<Equal<z.infer<typeof flameSchema>, Flame>>,
+  Assert<Equal<z.infer<typeof flamesResponseSchema>, FlamesResponse>>,
+  Assert<Equal<z.infer<typeof leaderboardEntrySchema>, LeaderboardEntry>>,
+  Assert<Equal<z.infer<typeof leaderboardResponseSchema>, LeaderboardResponse>>,
+  Assert<Equal<z.infer<typeof reportKindSchema>, ReportKind>>,
+  Assert<Equal<z.infer<typeof funnelEventSchema>, FunnelEvent>>,
+  Assert<Equal<z.infer<typeof pushPayloadSchema>, PushPayload>>,
+  Assert<Equal<z.infer<typeof flameCardPropsSchema>, FlameCardProps>>,
+  Assert<Equal<z.infer<typeof promoCounterCardPropsSchema>, PromoCounterCardProps>>,
+  Assert<Equal<z.infer<typeof adminQuestionSchema>, AdminQuestion>>,
+  Assert<Equal<z.infer<typeof adminPromoRowSchema>, AdminPromoRow>>,
+  Assert<Equal<z.infer<typeof adminReportSchema>, AdminReport>>,
+  Assert<Equal<z.infer<typeof adminSettingsSchema>, AdminSettings>>,
+  Assert<Equal<z.infer<typeof kpisSchema>, Kpis>>,
+  Assert<Equal<z.infer<typeof adminPromoCreateSchema>, AdminPromoCreate>>,
+  Assert<Equal<z.infer<typeof adminMemberSchema>, AdminMember>>,
+  Assert<Equal<z.infer<typeof reportResolveActionSchema>, ReportResolveAction>>,
+  Assert<Equal<z.infer<typeof adminForbiddenNameSchema>, AdminForbiddenName>>,
+  Assert<Equal<z.infer<typeof adminPhotoSchema>, AdminPhoto>>,
+  Assert<Equal<z.infer<typeof photoReviewActionSchema>, PhotoReviewAction>>,
+];

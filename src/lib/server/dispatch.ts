@@ -27,7 +27,7 @@ export interface DispatchSummary {
 
 export interface DispatchOptions {
   now?: Date;
-  /** Budget de temps en millisecondes (la fonction serveur est limitée). */
+  /** Budget de temps en millisecondes (la fonction Vercel du dispatcher est limitée à `maxDuration` = 60 s ; 45 s par défaut). */
   budgetMs?: number;
   concurrency?: number;
   limit?: number;

@@ -12,7 +12,7 @@ export const contentType = "image/png";
 export default async function InviteImage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   const promo = await fetchPromoPreview(code).catch(() => null);
-  const p = PALETTES.dark;
+  const p = PALETTES.light;
   const count = promo?.memberCount ?? 0;
   const threshold = promo?.openThreshold ?? 20;
   const open = promo?.isOpen ?? false;

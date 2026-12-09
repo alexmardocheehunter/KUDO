@@ -1,24 +1,14 @@
 import type {
-  AdminForbiddenName,
-  AdminMember,
-  AdminPromoCreate,
-  AdminPromoRow,
-  AdminQuestion,
-  AdminReport,
-  AdminSettings,
   AnswerRequest,
   FlamesResponse,
   FunnelEvent,
   Gender,
   InviteInfo,
-  Kpis,
   LeaderboardResponse,
   Me,
   PromoPublic,
-  PromoScope,
   Relation,
   ReportKind,
-  ReportResolveAction,
   SessionState,
 } from "@/lib/contracts/types";
 import { API_MOCKS, api } from "./client";
@@ -103,40 +93,3 @@ export function promoCounterCardUrl(props?: { promoLabel: string; memberCount: n
 export const report = (kind: ReportKind, targetUserId: string) => api<void>("POST", "/api/reports", { kind, targetUserId });
 export const block = (targetUserId: string) => api<void>("POST", "/api/blocks", { targetUserId });
 export const trackEvent = (event: FunnelEvent) => api<void>("POST", "/api/events", { event });
-
-// ───────── Administration ─────────
-
-export const adminKpis = (days = 28) => api<Kpis>("GET", `/api/admin/kpis?days=${days}`);
-
-export const adminListQuestions = () => api<AdminQuestion[]>("GET", "/api/admin/questions");
-export type NewAdminQuestion = Omit<AdminQuestion, "id" | "createdAt">;
-export const adminCreateQuestion = (q: NewAdminQuestion) => api<AdminQuestion>("POST", "/api/admin/questions", q);
-export const adminCreateQuestions = (items: NewAdminQuestion[]) =>
-  api<AdminQuestion[]>("POST", "/api/admin/questions", { items });
-export const adminUpdateQuestion = (id: string, patch: Partial<NewAdminQuestion>) =>
-  api<AdminQuestion>("PATCH", `/api/admin/questions/${encodeURIComponent(id)}`, patch);
-export const adminDeleteQuestion = (id: string) => api<void>("DELETE", `/api/admin/questions/${encodeURIComponent(id)}`);
-
-export const adminListPromos = () => api<AdminPromoRow[]>("GET", "/api/admin/promos");
-export const adminCreatePromo = (body: AdminPromoCreate) => api<AdminPromoRow>("POST", "/api/admin/promos", body);
-export const adminUpdatePromo = (id: string, patch: { openThreshold?: number; scope?: PromoScope }) =>
-  api<AdminPromoRow>("PATCH", `/api/admin/promos/${encodeURIComponent(id)}`, patch);
-export const adminPromoMembers = (id: string) =>
-  api<AdminMember[]>("GET", `/api/admin/promos/${encodeURIComponent(id)}/members`);
-export const adminSetAmbassador = (promoId: string, userId: string) =>
-  api<void>("POST", `/api/admin/promos/${encodeURIComponent(promoId)}/ambassador`, { userId });
-export const adminRemoveAmbassador = (promoId: string, userId: string) =>
-  api<void>("DELETE", `/api/admin/promos/${encodeURIComponent(promoId)}/ambassador`, { userId });
-export const adminInviteLink = (promoId: string) =>
-  api<{ code: string; url: string }>("POST", `/api/admin/promos/${encodeURIComponent(promoId)}/invite-link`);
-
-export const adminReports = (status: "open" | "dismissed" | "actioned" = "open") =>
-  api<AdminReport[]>("GET", `/api/admin/reports?status=${status}`);
-export const adminResolveReport = (id: string, action: ReportResolveAction) =>
-  api<void>("POST", `/api/admin/reports/${encodeURIComponent(id)}/resolve`, { action });
-
-export const adminGetSettings = () => api<AdminSettings>("GET", "/api/admin/settings");
-export const adminPatchSettings = (patch: Partial<AdminSettings>) => api<AdminSettings>("PATCH", "/api/admin/settings", patch);
-
-export const adminForbiddenNames = () => api<AdminForbiddenName[]>("GET", "/api/admin/forbidden-names");
-export const adminAddForbiddenName = (word: string) => api<AdminForbiddenName>("POST", "/api/admin/forbidden-names", { word });

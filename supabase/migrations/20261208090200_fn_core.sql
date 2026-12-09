@@ -253,7 +253,7 @@ end
 $$;
 
 -- ---------------------------------------------------------------------
--- Limitation de débit (fenêtre fixe, partagée entre instances serverless)
+-- Limitation de débit (fenêtre fixe, partagée entre toutes les instances des fonctions Vercel)
 -- ---------------------------------------------------------------------
 create or replace function public.fl_rate_limit(
   p_key text, p_limit int, p_window_seconds int, p_now timestamptz default now()

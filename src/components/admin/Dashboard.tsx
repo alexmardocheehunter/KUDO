@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import type { FunnelEvent, Kpis } from "@/lib/contracts/types";
-import { adminKpis, friendlyError } from "@/lib/api";
+import { friendlyError } from "@/lib/api";
+import { adminKpis } from "@/lib/api/admin";
 import { Card, ErrorState, Pill, ScoreBar, SectionLabel, Skeleton } from "@/components/ui/Display";
 import { Segmented } from "@/components/ui/Form";
 import { useAsync } from "@/lib/ui/hooks";

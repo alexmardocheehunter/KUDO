@@ -159,7 +159,7 @@ export interface RateRule {
 }
 
 /**
- * Limite de débit partagée entre instances (compteurs en base).
+ * Limite de débit partagée entre toutes les instances des fonctions Vercel (compteurs en base).
  * `subject` : identifiant du joueur ou « ip » pour limiter par adresse (hachée avec un sel).
  */
 export async function rateLimit(

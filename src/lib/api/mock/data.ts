@@ -1,5 +1,6 @@
 import type {
   AdminForbiddenName,
+  AdminPhoto,
   AdminPromoRow,
   AdminQuestion,
   AdminReport,
@@ -200,7 +201,25 @@ export const DEFAULT_SETTINGS: AdminSettings = {
   hintRequiresNotifications: false,
   flameDeliveryDelayHoursMin: 2,
   flameDeliveryDelayHoursMax: 6,
+  flameBatchMinutes: 60,
+  minDrawsPerWeek: 8,
+  widenAfterDays: 7,
+  welcomeFlameEnabled: true,
+  pushFlameEnabled: true,
+  pushQuietStartHour: 22,
+  pushQuietEndHour: 7,
 };
+
+/** Photos à vérifier (file « unchecked »), plus anciennes d'abord. */
+export function seedAdminPhotos(): AdminPhoto[] {
+  return [
+    { userId: "u_prisca", displayName: "Prisca M.", photoUrl: avatarDataUrl(20), promoId: "p_droit_l3", promoLabel: "Université FHB · Droit · L3", createdAt: "2026-12-08T07:05:00Z" },
+    { userId: "u_kevin", displayName: "Kévin B.", photoUrl: avatarDataUrl(50), promoId: "p_rt_l3", promoLabel: "ESATIC · Réseaux & Télécoms · L3", createdAt: "2026-12-08T09:40:00Z" },
+    { userId: "u_brice", displayName: "Brice K.", photoUrl: avatarDataUrl(210), promoId: "p_droit_l3", promoLabel: "Université FHB · Droit · L3", createdAt: "2026-12-08T10:15:00Z" },
+    { userId: "u_nadege", displayName: "Nadège F.", photoUrl: avatarDataUrl(330), promoId: "p_rt_l3", promoLabel: "ESATIC · Réseaux & Télécoms · L3", createdAt: "2026-12-08T11:02:00Z" },
+    { userId: "u_ibrahim", displayName: "Ibrahim T.", photoUrl: avatarDataUrl(120), promoId: "p_droit_l3", promoLabel: "Université FHB · Droit · L3", createdAt: "2026-12-08T12:30:00Z" },
+  ];
+}
 
 export const SEED_FORBIDDEN: AdminForbiddenName[] = ["admin", "flamme", "connard", "merde", "putain", "salope"].map((word, i) => ({
   id: `fw${i + 1}`,

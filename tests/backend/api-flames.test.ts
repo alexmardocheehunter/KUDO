@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { AnswerRequest, FlamesResponse, LeaderboardResponse, SessionState } from "@/lib/contracts/types";
+import type { AnswerRequest, FlamesResponse, LeaderboardResponse, Me, SessionState } from "@/lib/contracts/types";
 import { GET as getSession } from "@/app/api/session/route";
 import { POST as answerRoute } from "@/app/api/session/answer/route";
 import { GET as getFlames } from "@/app/api/flames/route";
+import { GET as getMe } from "@/app/api/me/route";
 import { POST as seenRoute } from "@/app/api/flames/[id]/seen/route";
 import { POST as sharedRoute } from "@/app/api/flames/[id]/shared/route";
 import { GET as getLeaderboard } from "@/app/api/leaderboard/route";
@@ -100,6 +101,10 @@ describe("GET /api/flames", () => {
     const after = await call<FlamesResponse>(getFlames, "GET", "/api/flames", { user: me });
     expect(after.body.unreadCount).toBe(unread - 1);
     expect(after.body.items.find((f) => f.id === flame.id)).toMatchObject({ seen: true, shared: true });
+    // SPEC « pastille dans l'application » : `Me.flamesUnread` / `flamesTotal` suivent la même comptabilité
+    const badge = await call<Me>(getMe, "GET", "/api/me", { user: me });
+    expect(badge.body).toMatchObject({ flamesUnread: after.body.unreadCount, flamesTotal: after.body.items.length });
+    expect(badge.body.flamesUnread).toBe(unread - 1);
 
     const intruder = { id: users.find((u) => u.id !== candidate && u.id !== users[0].id)!.id };
     const nope = await call(seenRoute, "POST", `/api/flames/${flame.id}/seen`, { user: intruder, params: { id: flame.id } });
@@ -148,9 +153,25 @@ describe("cartes de partage", () => {
     const denied = await call(flameCard, "GET", `/api/share/flame/${flame.id}`, { user: { id: other.id }, params: { id: flame.id } });
     expect(denied.status).toBe(404);
     expect((await call(flameCard, "GET", `/api/share/flame/${flame.id}`, { params: { id: flame.id } })).status).toBe(401);
-    // le thème est optionnel : une valeur inconnue retombe sur le thème par défaut
-    const themed = await call<Uint8Array>(flameCard, "GET", `/api/share/flame/${flame.id}?theme=nimporte`, { user: { id: candidate }, params: { id: flame.id } });
-    expect(themed.status).toBe(200);
+    // thème CLAIR par défaut ; `dark` seulement si demandé ; une valeur inconnue retombe sur le clair
+    const render = async (query: string) => {
+      const r = await call<Uint8Array>(flameCard, "GET", `/api/share/flame/${flame.id}${query}`, { user: { id: candidate }, params: { id: flame.id } });
+      expect(r.status).toBe(200);
+      return Buffer.from(r.body).toString("base64");
+    };
+    const [byDefault, light, dark, unknown] = [await render(""), await render("?theme=light"), await render("?theme=dark"), await render("?theme=nimporte")];
+    expect(byDefault).toBe(light);
+    expect(unknown).toBe(light);
+    expect(dark).not.toBe(light);
+  }, 60_000);
+
+  it("thème par défaut du compteur de promo : clair", async () => {
+    const { users } = await makeCrowd(app.t, 5, 5);
+    const get = async (query: string) =>
+      Buffer.from((await call<Uint8Array>(counterCard, "GET", `/api/share/promo-counter${query}`, { user: { id: users[0].id } })).body).toString("base64");
+    const [byDefault, light, dark] = [await get(""), await get("?theme=light"), await get("?theme=dark")];
+    expect(byDefault).toBe(light);
+    expect(dark).not.toBe(light);
   }, 60_000);
 
   it("le compteur de promo : PNG pour un membre, 401 sans session", async () => {

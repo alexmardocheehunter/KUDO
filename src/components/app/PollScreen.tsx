@@ -283,6 +283,8 @@ function CandidateCard({
 const REPORTS: Array<{ kind: ReportKind; label: string }> = [
   { kind: "not_in_promo", label: "Cette personne n'est pas de ma promo" },
   { kind: "fake_profile", label: "Faux profil" },
+  // La vraie personne peut réclamer son nom (SPEC : usurpation) : signalement traité en priorité côté modération.
+  { kind: "claim_name", label: "Ce profil utilise mon nom, ce n'est pas moi" },
   { kind: "inappropriate_photo", label: "Photo inappropriée" },
 ];
 

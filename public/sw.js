@@ -3,7 +3,7 @@
  * - Cache minimal : la page « hors connexion » et les fichiers statiques versionnés de Next.
  *   On ne met JAMAIS en cache /api, /auth ni les pages (données personnelles, sessions).
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const SHELL_CACHE = `flamme-shell-${VERSION}`;
 const STATIC_CACHE = `flamme-static-${VERSION}`;
 const SHELL_FILES = ["/offline.html", "/icons/icon-192.png"];

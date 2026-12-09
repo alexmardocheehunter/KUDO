@@ -6,7 +6,8 @@ import { shortInviteLink } from "./mappers";
 
 export type CardTheme = "dark" | "light";
 
-export const parseTheme = (v: string | null): CardTheme => (v === "light" ? "light" : "dark");
+/** Thème CLAIR (fond beige) par défaut ; `dark` seulement si demandé explicitement (`?theme=dark`). */
+export const parseTheme = (v: string | null): CardTheme => (v === "dark" ? "dark" : "light");
 
 /** Cache privé court : la carte dépend de la session et le nombre de flammes évolue. */
 const CARD_HEADERS = {
@@ -48,14 +49,28 @@ export interface PromoCardData {
   inviteCode: string;
 }
 
-export function renderFlameCard(data: FlameCardData, siteUrl: string, theme: CardTheme): Promise<Response> {
-  const props: FlameCardProps = {
+export function buildFlameCardProps(data: FlameCardData, siteUrl: string, theme: CardTheme): FlameCardProps {
+  return {
     question: data.question,
     promoLabel: data.promoLabel,
     flameCount: Number(data.flameCount),
     inviteLink: shortInviteLink(siteUrl, data.inviteCode),
     theme,
   };
+}
+
+export function buildPromoCounterCardProps(data: PromoCardData, siteUrl: string, theme: CardTheme): PromoCounterCardProps {
+  return {
+    promoLabel: data.promoLabel,
+    memberCount: Number(data.memberCount),
+    openThreshold: Number(data.openThreshold),
+    inviteLink: shortInviteLink(siteUrl, data.inviteCode),
+    theme,
+  };
+}
+
+export function renderFlameCard(data: FlameCardData, siteUrl: string, theme: CardTheme): Promise<Response> {
+  const props = buildFlameCardProps(data, siteUrl, theme);
   return renderWithFallback(
     () => <FlameCard {...props} />,
     () => <FallbackFlameCard {...props} />,
@@ -63,13 +78,7 @@ export function renderFlameCard(data: FlameCardData, siteUrl: string, theme: Car
 }
 
 export function renderPromoCounterCard(data: PromoCardData, siteUrl: string, theme: CardTheme): Promise<Response> {
-  const props: PromoCounterCardProps = {
-    promoLabel: data.promoLabel,
-    memberCount: Number(data.memberCount),
-    openThreshold: Number(data.openThreshold),
-    inviteLink: shortInviteLink(siteUrl, data.inviteCode),
-    theme,
-  };
+  const props = buildPromoCounterCardProps(data, siteUrl, theme);
   return renderWithFallback(
     () => <PromoCounterCard {...props} />,
     () => <FallbackPromoCounterCard {...props} />,

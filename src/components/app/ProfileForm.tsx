@@ -25,18 +25,23 @@ export function ProfileForm({ code, promo }: { code: string; promo: PromoPublic 
   const [name, setName] = useState("");
   const [gender, setGender] = useState<Gender | null>(null);
   const [adult, setAdult] = useState(false);
-  const [errors, setErrors] = useState<Errors>({});
+  const [submitted, setSubmitted] = useState(false);
+  const [serverErrors, setServerErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
+
+  // Après un premier essai, les erreurs suivent les champs : elles disparaissent dès que la saisie devient valide.
+  const trimmed = name.trim();
+  const local: Errors = {};
+  if (trimmed.length < 2) local.name = "Entre ton prénom (2 lettres minimum).";
+  if (!gender) local.gender = "Choisis garçon ou fille : ça sert à te proposer les bonnes questions.";
+  if (!adult) local.adult = "Flamme est réservé aux 18 ans et plus : coche la case pour continuer.";
+  const errors: Errors = { ...(submitted ? local : {}), ...serverErrors };
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    const trimmed = name.trim();
-    const next: Errors = {};
-    if (trimmed.length < 2) next.name = "Entre ton prénom (2 lettres minimum).";
-    if (!gender) next.gender = "Choisis garçon ou fille : ça sert à te proposer les bonnes questions.";
-    if (!adult) next.adult = "Flamme est réservé aux 18 ans et plus : coche la case pour continuer.";
-    setErrors(next);
-    if (Object.keys(next).length > 0 || !gender) return;
+    setSubmitted(true);
+    setServerErrors({});
+    if (Object.keys(local).length > 0 || !gender) return;
 
     setBusy(true);
     try {
@@ -49,9 +54,9 @@ export function ProfileForm({ code, promo }: { code: string; promo: PromoPublic 
         return;
       }
       const msg = err instanceof AuthFlowError ? err.message : friendlyError(err);
-      if (isApiError(err) && err.code === "name_not_allowed") setErrors({ name: msg });
-      else if (isApiError(err) && err.code === "adult_required") setErrors({ adult: msg });
-      else setErrors({ form: msg });
+      if (isApiError(err) && err.code === "name_not_allowed") setServerErrors({ name: msg });
+      else if (isApiError(err) && err.code === "adult_required") setServerErrors({ adult: msg });
+      else setServerErrors({ form: msg });
       setBusy(false);
     }
   }
@@ -77,7 +82,10 @@ export function ProfileForm({ code, promo }: { code: string; promo: PromoPublic 
             label="Ton prénom"
             placeholder="Ex. Awa"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value);
+              setServerErrors((s) => ({ ...s, name: undefined, form: undefined }));
+            }}
             maxLength={24}
             autoComplete="given-name"
             autoCapitalize="words"

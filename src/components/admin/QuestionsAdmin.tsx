@@ -2,15 +2,8 @@
 
 import { useMemo, useState } from "react";
 import type { AdminQuestion, QuestionAudience, QuestionTheme } from "@/lib/contracts/types";
-import {
-  adminCreateQuestion,
-  adminCreateQuestions,
-  adminDeleteQuestion,
-  adminListQuestions,
-  adminUpdateQuestion,
-  friendlyError,
-  type NewAdminQuestion,
-} from "@/lib/api";
+import { friendlyError } from "@/lib/api";
+import { adminCreateQuestion, adminCreateQuestions, adminDeleteQuestion, adminListQuestions, adminUpdateQuestion, type NewAdminQuestion } from "@/lib/api/admin";
 import { Button } from "@/components/ui/Button";
 import { Card, EmptyState, ErrorState, Pill, SectionLabel, Skeleton } from "@/components/ui/Display";
 import { Switch } from "@/components/ui/Form";

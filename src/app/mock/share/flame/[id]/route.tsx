@@ -7,7 +7,7 @@ import { FlameCard, CARD_HEIGHT, CARD_WIDTH, loadShareCardFonts } from "@/lib/sh
 export async function GET(request: Request) {
   if (!API_MOCKS) notFound();
   const q = new URL(request.url).searchParams;
-  const theme = q.get("theme") === "light" ? "light" : "dark";
+  const theme = q.get("theme") === "dark" ? "dark" : "light";
   return new ImageResponse(
     (
       <FlameCard

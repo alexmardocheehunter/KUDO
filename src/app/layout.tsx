@@ -6,7 +6,8 @@ import "@fontsource/source-serif-4/latin-500.css";
 import "./globals.css";
 import { PwaBootstrap } from "@/components/app/PwaBootstrap";
 import { ToastProvider } from "@/components/ui/Toast";
-import { BOOT_SCRIPT, ThemeProvider } from "@/lib/ui/theme";
+import { ThemeProvider } from "@/lib/ui/theme";
+import { BOOT_SCRIPT } from "@/lib/ui/theme-boot";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
@@ -41,10 +42,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0E0D0B" },
-    { media: "(prefers-color-scheme: light)", color: "#F4EDE0" },
-  ],
+  // Thème clair par défaut ; le script inline puis la bascule de thème mettent la valeur à jour.
+  themeColor: "#F4EDE0",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

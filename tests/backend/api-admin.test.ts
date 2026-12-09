@@ -200,6 +200,41 @@ describe("promos, ambassadeur, liens", () => {
     const after = await call<AdminMember[]>(listMembers, "GET", `/api/admin/promos/${promo.id}/members`, { user: admin, params: { id: promo.id } });
     expect(after.body.filter((m) => m.role === "ambassador")).toHaveLength(0);
   });
+
+  it("SPEC « petites promos » : l'ambassadeur élargit le périmètre de SA promo après 7 jours sous le seuil ; le seuil reste à l'admin", async () => {
+    const { promo, users } = await makeCrowd(app.t, 2, 1, { openThreshold: 20 });
+    const amb = { id: users[0].id };
+    await call(setAmbassador, "POST", `/api/admin/promos/${promo.id}/ambassador`, { user: admin, params: { id: promo.id }, body: { userId: amb.id } });
+    const patch = (user: TestUser | undefined, body: unknown, id = promo.id) =>
+      call<AdminPromoRow & { error?: { code: string } }>(patchPromo, "PATCH", `/api/admin/promos/${id}`, { user, params: { id }, body });
+
+    // trop tôt : l'élargissement n'est pas encore proposé
+    expect((await patch(amb, { scope: "filiere" })).status).toBe(403);
+    expect((await patch(undefined, { scope: "filiere" })).status).toBe(401);
+
+    await app.t.q("update promos set created_at = now() - interval '8 days' where id = $1", [promo.id]);
+    const widened = await patch(amb, { scope: "filiere" });
+    expect(widened.status).toBe(200);
+    expect(widened.body).toMatchObject({ id: promo.id, scope: "filiere", ambassadorName: users[0].name });
+    // le compte repart de zéro : pas de second élargissement tout de suite
+    expect((await patch(amb, { scope: "etablissement" })).status).toBe(403);
+    // resserrer est toujours possible
+    expect((await patch(amb, { scope: "promo" })).body.scope).toBe("promo");
+
+    // le seuil d'ouverture reste réservé à l'admin
+    expect((await patch(amb, { openThreshold: 3 })).status).toBe(403);
+    expect((await patch(amb, { scope: "filiere", openThreshold: 3 })).status).toBe(403);
+    expect((await patch(amb, { scope: "monde" })).status).toBe(422);
+    expect((await patch(admin, { openThreshold: 3 })).body.openThreshold).toBe(3);
+
+    // ni un joueur ordinaire, ni l'ambassadeur d'une autre promo
+    expect((await patch({ id: users[1].id }, { scope: "promo" })).status).toBe(403);
+    const other = await makeCrowd(app.t, 2, 1, { openThreshold: 20 });
+    await call(setAmbassador, "POST", `/api/admin/promos/${other.promo.id}/ambassador`, { user: admin, params: { id: other.promo.id }, body: { userId: other.users[0].id } });
+    expect((await patch({ id: other.users[0].id }, { scope: "promo" })).status).toBe(403);
+    // l'admin garde la main sur toutes les promos
+    expect((await patch(admin, { scope: "etablissement" })).body.scope).toBe("etablissement");
+  });
 });
 
 describe("réglages", () => {

@@ -5,8 +5,9 @@ import { PALETTES, SANS, SERIF, type CardPalette } from "./tokens";
  * styles en ligne, aucune variable CSS.
  */
 
-export function palette(theme: "dark" | "light"): CardPalette {
-  return PALETTES[theme] ?? PALETTES.dark;
+/** Thème clair (beige) par défaut ; le sombre seulement si demandé. */
+export function palette(theme?: "dark" | "light"): CardPalette {
+  return PALETTES[theme ?? "light"] ?? PALETTES.light;
 }
 
 /** Flamme de la marque (dégradé jaune → orange → rouge). `id` unique par carte. */

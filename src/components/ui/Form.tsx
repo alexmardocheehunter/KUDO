@@ -37,7 +37,7 @@ export function Segmented<T extends string | number>({
             aria-label={o.ariaLabel}
             onClick={() => onChange(o.value)}
             className={`flex-1 rounded-full px-4 font-medium whitespace-nowrap transition-colors duration-150 ${
-              size === "md" ? "h-11 min-w-11 text-[15px]" : "h-10 text-[13px]"
+              size === "md" ? "h-11 min-w-11 text-[15px]" : "h-11 text-[13px]"
             } ${active ? "fl-accent-edge bg-accent text-on-accent" : "text-muted hover:text-fg"}`}
           >
             {o.label}

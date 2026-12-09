@@ -21,7 +21,7 @@ function AppIconHero({ compact = false }: { compact?: boolean }) {
       <span aria-hidden="true" className="a-glow absolute inset-0 rounded-full bg-flame/25 blur-2xl" />
       <span
         className={`a-pop relative flex items-center justify-center border border-line ${compact ? "size-16 rounded-[18px]" : "size-24 rounded-[26px]"}`}
-        style={{ background: "linear-gradient(160deg, #1d1a14, #0e0d0b)" }}
+        style={{ background: "radial-gradient(circle at 50% 58%, #f8e7b0, #f4ede0 70%)" }}
       >
         <span className="a-flicker">
           <FlameMark size={compact ? 38 : 58} />

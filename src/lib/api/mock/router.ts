@@ -1,6 +1,7 @@
 import type {
   AdminForbiddenName,
   AdminMember,
+  AdminPhoto,
   AdminPromoCreate,
   AdminPromoRow,
   AdminQuestion,
@@ -14,6 +15,7 @@ import type {
   InviteInfo,
   LeaderboardResponse,
   Me,
+  PhotoReviewAction,
   PromoPublic,
   QuestionPublic,
   Relation,
@@ -69,6 +71,9 @@ interface Db {
     questions: AdminQuestion[];
     promos: AdminPromoRow[];
     reports: AdminReport[];
+    /** Optionnel : états enregistrés avant l'ajout de la file « Photos ». */
+    photos?: AdminPhoto[];
+    photosApproved?: AdminPhoto[];
     settings: AdminSettings;
     forbidden: AdminForbiddenName[];
     ambassadors: Record<string, string>;
@@ -92,6 +97,8 @@ function freshDb(): Db {
       questions: D.seedAdminQuestions(),
       promos: D.ADMIN_PROMOS.map((p) => ({ ...p })),
       reports: D.seedAdminReports(),
+      photos: D.seedAdminPhotos(),
+      photosApproved: [],
       settings: { ...D.DEFAULT_SETTINGS },
       forbidden: D.SEED_FORBIDDEN.map((f) => ({ ...f })),
       ambassadors: {},
@@ -720,9 +727,30 @@ route("POST", /^\/api\/admin\/reports\/([^/]+)\/resolve$/, ({ db, params, body }
   save(db);
 });
 
-route("GET", /^\/api\/admin\/settings$/, ({ db }) => db.admin.settings);
+route("GET", /^\/api\/admin\/photos$/, ({ db, query }) => {
+  db.admin.photos ??= D.seedAdminPhotos();
+  db.admin.photosApproved ??= [];
+  const list = query.get("status") === "approved" ? db.admin.photosApproved : db.admin.photos;
+  const ro = roleOverride();
+  return list.filter((p) => ro !== "ambassador" || p.promoId === "p_droit_l3");
+});
+route("POST", /^\/api\/admin\/photos\/([^/]+)\/review$/, ({ db, params, body }) => {
+  db.admin.photos ??= D.seedAdminPhotos();
+  db.admin.photosApproved ??= [];
+  const action = (body as { action: PhotoReviewAction }).action;
+  const i = db.admin.photos.findIndex((p) => p.userId === params[0]);
+  if (i < 0) throw new ApiError(404, "not_found", "Cette personne n'a pas de photo à vérifier.");
+  const [photo] = db.admin.photos.splice(i, 1);
+  if (action === "approve") db.admin.photosApproved.push(photo);
+  save(db);
+});
+
+route("GET", /^\/api\/admin\/settings$/, ({ db }) => {
+  db.admin.settings = { ...D.DEFAULT_SETTINGS, ...db.admin.settings };
+  return db.admin.settings;
+});
 route("PATCH", /^\/api\/admin\/settings$/, ({ db, body }) => {
-  Object.assign(db.admin.settings, body);
+  db.admin.settings = { ...D.DEFAULT_SETTINGS, ...db.admin.settings, ...(body as Partial<AdminSettings>) };
   save(db);
   return db.admin.settings;
 });
