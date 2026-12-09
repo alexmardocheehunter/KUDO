@@ -280,6 +280,9 @@ export interface AdminSettings {
   welcomeFlameEnabled?: boolean; // true
   /** Notification « Tu as reçu une nouvelle flamme ». */
   pushFlameEnabled?: boolean; // true
+  /** Heures calmes des notifications (heure UTC = Abidjan, entier 0-23) : aucun envoi entre début (inclus) et fin (exclue). Début = fin : pas d'heures calmes. */
+  pushQuietStartHour?: number; // 22
+  pushQuietEndHour?: number; // 7
 }
 
 export interface Kpis {
@@ -320,6 +323,25 @@ export interface AdminMember {
 
 /** Ajout back : actions de `POST /api/admin/reports/{id}/resolve` (`remove_photo` masque la photo). */
 export type ReportResolveAction = "dismiss" | "remove_member" | "restore_member" | "remove_photo";
+
+/**
+ * Ajout back : photo de profil à vérifier — `GET /api/admin/photos?status=unchecked` (défaut ; `approved` pour revoir).
+ * Admin : toutes les promos ; ambassadeur : sa promo. Interim sans modération automatique (docs/BACKEND.md).
+ */
+export interface AdminPhoto {
+  userId: string;
+  displayName: string;
+  /** `/api/photos/{userId}?v=…` (cookies de session requis, l'admin et l'ambassadeur de la promo y ont accès). */
+  photoUrl: string;
+  promoId: string;
+  /** Libellé de la promo (aide l'admin à situer la personne). */
+  promoLabel?: string;
+  /** Date d'envoi de la photo. */
+  createdAt: string;
+}
+
+/** Ajout back : `POST /api/admin/photos/{userId}/review` `{ action }` → `204`. `approve` : statut `approved` ; `reject` : photo retirée (supprimée du stockage) et statut `rejected`. */
+export type PhotoReviewAction = "approve" | "reject";
 
 /** Mot interdit (filtre des prénoms) : `GET/POST /api/admin/forbidden-names`. */
 export interface AdminForbiddenName {

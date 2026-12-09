@@ -6,9 +6,10 @@ Les couleurs ci-dessous ont été échantillonnées sur les pixels de la capture
 
 ## Principe
 
-- **Mode sombre** = fidèle à la capture.
-- **Mode clair** = fond **beige** (demande explicite d'Alex), **même couleur secondaire** (jaune doré) que le sombre.
-- Thème : suit `prefers-color-scheme` par défaut, avec bascule manuelle dans Réglages (mémorisée en `localStorage`). Pas de flash au chargement (script inline dans `<head>`).
+- **Mode clair (beige) = thème PRINCIPAL et par défaut** (demande explicite d'Alex : fond général clair/beige), **même couleur secondaire** (jaune doré) que le sombre. C'est lui qu'un nouveau joueur voit, quel que soit le réglage de son téléphone.
+- **Mode sombre** = option, fidèle à la capture de référence.
+- Thème : **clair par défaut** ; Réglages propose « Clair » (défaut), « Sombre » et « Auto (système) », mémorisé en `localStorage`. Sans JavaScript : clair. Pas de flash au chargement (script inline dans `<head>`).
+- Partout où un thème est un paramètre (cartes de partage, image OpenGraph, `theme_color` et `background_color` de la PWA) : **clair par défaut**.
 
 ## Tokens de couleur
 

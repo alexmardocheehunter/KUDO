@@ -134,6 +134,8 @@ export const settingsPatchSchema = z
     widenAfterDays: z.number().int().min(1).max(365),
     welcomeFlameEnabled: z.boolean(),
     pushFlameEnabled: z.boolean(),
+    pushQuietStartHour: z.number().int().min(0).max(23),
+    pushQuietEndHour: z.number().int().min(0).max(23),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, "Aucun champ à modifier.")
@@ -152,3 +154,5 @@ export const forbiddenNamesSchema = z.union([
 
 export const kpisQuerySchema = z.coerce.number().int().min(1).max(365);
 export const statusQuerySchema = z.enum(["open", "dismissed", "actioned"]);
+export const photoStatusQuerySchema = z.enum(["unchecked", "approved"]);
+export const photoReviewSchema = z.object({ action: z.enum(["approve", "reject"]) });

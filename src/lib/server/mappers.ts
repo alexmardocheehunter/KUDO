@@ -1,5 +1,6 @@
 import type {
   AdminMember,
+  AdminPhoto,
   AdminPromoRow,
   AdminQuestion,
   AdminReport,
@@ -228,6 +229,26 @@ export function toAdminMember(m: SqlAdminMember): AdminMember {
     role: m.role,
     joinedAt: iso(m.joinedAt),
     status: m.status,
+  };
+}
+
+export interface SqlAdminPhotoRow {
+  userId: string;
+  displayName: string;
+  photoV: Num;
+  promoId: string;
+  promoLabel: string;
+  createdAt: string;
+}
+
+export function toAdminPhoto(p: SqlAdminPhotoRow): AdminPhoto {
+  return {
+    userId: p.userId,
+    displayName: p.displayName,
+    photoUrl: `/api/photos/${p.userId}?v=${Number(p.photoV)}`,
+    promoId: p.promoId,
+    promoLabel: p.promoLabel,
+    createdAt: iso(p.createdAt),
   };
 }
 
