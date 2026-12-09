@@ -2,33 +2,70 @@
 
 ## DB (Database & Security)
 
-> Section tenue à jour par l'agent DB après chaque bloc (reprise possible sans perte). État réel uniquement.
+> Section tenue à jour par l'agent DB. État réel uniquement : ce qui est dit « passé » a été lancé, avec le résultat indiqué. Aucun commit, aucun build, aucun smoke.
 
-### Avancement (ordre de priorité du coordinateur)
-- [x] 1. `docs/DB-CONTRACT.md` : signatures finales publiées (v1). Sections RLS / anonymat à compléter en fin de lot.
-- [x] 2. F2 durcissement privilèges : `20261210090000_hardening_defaults.sql` (+ `20261210999900_hardening_final.sql`), `tests/backend/sql-privileges.test.ts` (14 tests passés) ; stub PGlite étendu (rôle `supabase_admin` + défauts Supabase)
-- [x] 3. F1 quarantaine + éligibilité 48 h + plafond 3/24 h + journal admin : migrations `…090100` (schéma), `…090200` (fl_report, quarantaine paresseuse, fl_admin_resolve_report, journal), `…090300` (fonctions admin + `p_actor` + audit). Tests : `sql-quarantine.test.ts` (21 passés : matrice 1–6 et 15, journal append-only, couverture d'audit de chaque fonction admin) + `sql-moderation.test.ts` adapté (12 passés). Exploit F1 reproduit avant correctif (3 faux comptes : 6/6 victimes retirées) puis inversé (0 victime, 9 signalements refusés/ignorés).
-- [x] 4. F3 crédits supprimés + règle 48 h/classement retirés + genre nullable + audience ignorée + Kudo sans indice : migration `…090400`. Tests : `sql-attribution.test.ts` (matrice 9 et 16 : 10 filleuls ne débloquent jamais la pause ; sessions sans invitation) + suites existantes adaptées (voir journal ci-dessous). Exploit F3 reproduit avant correctif (5 faux comptes = 5 crédits non consommés) puis inversé.
-- [x] 5. attribution / KPI croissance / rétention : `…090400` (hooks `signup_attributed` / `session_completed` / `referral_qualified`) + `…090500` (`fl_record_event` 6 args, `fl_promo_by_invite` + `linkKind` + `referral_visit`, `fl_admin_kpis` growth + retention). Tests : `sql-attribution.test.ts` (13 passés : matrice 14, anti-fraude du parrainage, événements réservés à la base, jetons de 14 caractères + anciens codes de 7 valides, KPI croissance sur scénario chiffré, rétention D7 strict / D7–D13 aux bornes de jour civil).
-- [x] 6. push `new_kudo` : migration `…090600_fn_push_kudo.sql` (`fl_push_is_quiet`, `fl_push_plan` / `fl_push_reserve` en `Africa/Abidjan`, catégorie `new_kudo` à un envoi par lot, membres actifs + opt-in seulement, plus de candidat classement ; `fl_housekeeping` lève les quarantaines échues). Tests : `sql-push.test.ts` 24 passés (matrice 12 et 13 + opt-in, lot, plan sans indice, housekeeping) ; adaptations consignées ci-dessous.
-- [ ] 7. config.toml / garde seed démo / bucket avatars / revue RLS
+### Avancement
+- [x] 1. `docs/DB-CONTRACT.md` : signatures finales (v1) + §6 revue RLS table par table, §7 audit d'anonymat des JSON, §8 garde du seed.
+- [x] 2. F2 privilèges : `…090000_hardening_defaults.sql` + `…999900_hardening_final.sql` (dernier fichier, rejoue le durcissement). `sql-privileges.test.ts` (14).
+- [x] 3. F1 quarantaine / éligibilité 48 h / plafond 3 par 24 h / journal admin : `…090100`, `…090200`, `…090300`. `sql-quarantine.test.ts` (23) + `sql-moderation.test.ts` adapté (12).
+- [x] 4. F3 crédits supprimés, règle 48 h et classement retirés, genre nullable, audience ignorée, Kudo sans indice : `…090400`. `sql-attribution.test.ts` (matrice 9 et 16).
+- [x] 5. attribution / KPI croissance / rétention : `…090400` (hooks) + `…090500`. `sql-attribution.test.ts` (14), `sql-kpis.test.ts` (9).
+- [x] 6. push « Nouveau Kudo » : `…090600`. `sql-push.test.ts` (24, matrice 12 et 13).
+- [x] 7. `supabase/config.toml` (captcha Turnstile + limite anonyme NAT), garde `supabase/seed/dev.sql`, bucket `avatars` privé (vérifié, déjà privé depuis `…090900_storage.sql`), revue RLS (`sql-rls-review.test.ts`, 10), anonymat (`sql-anonymity.test.ts`, 9).
+
+### Failles reproduites avant correctif, puis inversées en test
+- **F1** : 3 faux comptes récents mettaient 6 victimes sur 6 hors jeu (retrait automatique). Maintenant : 0 victime ; les signalements de comptes < 48 h sont enregistrés mais ne comptent pas ; plafond de 3 signalements par 24 h ; quarantaine de 24 h (jamais de suppression) ; décisions admin seul et journalisées (`sql-quarantine.test.ts`, matrice 1 à 6).
+- **F2** : une fonction `SECURITY DEFINER` créée après les migrations était exécutable par `anon` et `authenticated`. Maintenant : privilèges par défaut révoqués pour `postgres`, `supabase_admin` et le rôle courant ; `search_path` figé partout ; le test échoue sinon (`sql-privileges.test.ts`, matrice 7 et 8).
+- **F3** : 5 faux comptes inscrits par mon lien = 5 crédits non consommés, la pause se contournait. Maintenant : aucun crédit (plus de lecture ni d'écriture de `invite_unlocks`), 10 filleuls (dont 4 qualifiés) ne lèvent jamais la pause (`sql-session`, `sql-attribution`, matrice 9 et 16).
+
+### Migrations ajoutées (toutes additives, aucune colonne ni table supprimée, chacune finit par `app_private.fl_harden_functions()`)
+| Fichier | Rôle |
+|---|---|
+| `20261210090000_hardening_defaults` | aide `app_private.fl_harden_functions()` ; privilèges par défaut des fonctions (postgres, supabase_admin, rôle courant) |
+| `20261210090100_schema_additions` | `quarantined_until`, `reports.eligible` + unicité (reporter, cible), `admin_audit_log` (ajout seul), colonnes `events.link_kind` / `referrer_id` + événements v2, `profiles.gender` nullable (lecture client révoquée), `votes.ranked` par défaut vrai, `push_log` kind `new_kudo` |
+| `20261210090200_fn_quarantine_audit` | `fl_audit`, `fl_admin_audit_list`, `fl_quarantine_expire`, `fl_active_membership` (levée paresseuse), `fl_report`, `fl_admin_reports`, `fl_admin_resolve_report` (actions `dismiss` / `remove_member` / `restore_member`, `remove_photo` supprimé) |
+| `20261210090300_fn_admin_audit` | fonctions `fl_admin_*` avec `p_actor` (défaut null) + journal ; anciennes surcharges supprimées |
+| `20261210090400_fn_players_polls` | `fl_join` (genre facultatif, attribution), jetons personnels de 14 caractères, sessions sans crédit, `fl_get_me` (`membershipStatus`, `quarantinedUntil`), `fl_get_flames` sans indice, `fl_leaderboard` et `fl_hint_text` supprimés |
+| `20261210090500_fn_growth_kpis` | `fl_record_event` à 6 arguments, `fl_promo_by_invite` + `linkKind` + `referral_visit`, `fl_admin_kpis` : `growth`, `retention`, tunnel avec les 5 événements v2 |
+| `20261210090600_fn_push_kudo` | `fl_push_is_quiet`, `fl_push_plan` / `fl_push_reserve` (`Africa/Abidjan`, `new_kudo` à un envoi par lot, membres actifs), `fl_housekeeping` lève les quarantaines |
+| `20261210999900_hardening_final` | dernier fichier : rejoue le durcissement (testé : doit rester le dernier) |
+Autres fichiers : `supabase/config.toml`, `supabase/seed/dev.sql` (garde + genre nul), `supabase/cron/dispatch.sql` (commentaires), `tests/backend/helpers/{stub.sql,seed.ts}` (rôle `supabase_admin`, ancienneté d'un compte via `auth.users.created_at`).
+
+### Tests ajoutés
+`sql-quarantine` (23), `sql-attribution` (14), `sql-anonymity` (9), `sql-rls-review` (10), `sql-privileges` (14), + tests ajoutés dans `sql-push` (9 de plus, matrice 12 et 13), `seed` (3 tests de garde), `spec-audit` (4 tests sur `config.toml`).
 
 ### Tests adaptés (comportement volontairement supprimé) — journal
 | Fichier | Test | Pourquoi / par quoi remplacé |
 |---|---|---|
 | sql-moderation | retrait automatique à 3 signalements ; ambassadeur peut signaler/résoudre ; rejet admin | F1 : plus de retrait automatique (quarantaine 24 h) ; signalements admin seul ; un rejet lève la quarantaine |
-| sql-flames | « indice sur le votant (règle des 10) » (4 tests) | F3 : plus aucun indice → remplacés par « anonymat total des Kudos » (3 tests : aucune clé d'indice/identité, quel que soit le genre ou le réglage, votant supprimé) |
-| sql-flames | flamme de bienvenue : `hint` = « Un compliment de l'équipe Flamme » | le Kudo n'a plus de `hint` ; on vérifie `kind = 'welcome'` |
-| sql-flames | « classement hebdomadaire (top 3, règle des 48 h) » (5 tests) | `fl_leaderboard` supprimé → remplacés par 2 tests : fonctions absentes ; vote d'un compte < 48 h enregistré `ranked = true` |
-| sql-session | déblocage de la pause par inscription via mon lien | F3 : inversé (« aucun crédit ») : 5 faux comptes ne débloquent jamais ; aucune colonne `credit` ; la pause finit à l'horloge |
-| sql-session | `/^[a-z0-9]{7}$/` sur le code de pause | jeton personnel de 14 caractères (>= 12) |
-| sql-session | question « filles » servie seulement si 4 filles | audience ignorée : servie comme les autres |
+| sql-flames | « indice sur le votant (règle des 10) » (4 tests) | plus aucun indice : remplacés par « anonymat total des Kudos » (3 tests) |
+| sql-flames | flamme de bienvenue : `hint` | le Kudo n'a plus de `hint` ; on vérifie `kind = 'welcome'` |
+| sql-flames | « classement hebdomadaire » (5 tests) | `fl_leaderboard` supprimé : 2 tests (fonctions absentes ; vote d'un compte < 48 h compté) |
+| sql-session | déblocage de la pause par inscription via mon lien | F3 : inversé (aucun crédit) |
+| sql-session | `/^[a-z0-9]{7}$/` sur le code de pause | jeton personnel de 14 caractères |
+| sql-session | question « filles » servie seulement si 4 filles | audience ignorée |
 | sql-draw | filtre d'audience garçons/filles | audience ignorée : les deux genres sont tirés |
-| sql-push | `flame_delivered` (plan, 3 tests) et `weekly_leaderboard` (réservation, annonce du dimanche) | catégorie renommée `new_kudo` ; classement supprimé → test « plus aucune annonce de classement » |
-| spec-audit | colonnes d'e-mail interdites | `admin_audit_log.actor_email` (e-mail d'admin) autorisé, au même titre que `staff.email` |
+| sql-push | `flame_delivered` (3 tests), `weekly_leaderboard` (réservation, annonce du dimanche) | catégorie `new_kudo` ; classement supprimé |
+| sql-kpis | liste exacte des clés du tunnel | le tunnel ventile aussi les 5 événements v2 |
+| spec-audit | colonnes d'e-mail interdites | `admin_audit_log.actor_email` (e-mail d'admin) autorisé, comme `staff.email` |
+| seed | `dev.sql` | exige l'accord explicite (`kudo.allow_demo_seed`) ou le secret JWT local ; base vierge pour le test de peuplement |
 
-### Baseline avant modifications
-`npx vitest run --config tests/backend/vitest.config.ts tests/backend/sql-*.test.ts tests/backend/migrations.test.ts tests/backend/seed.test.ts tests/backend/spec-audit.test.ts` : 10 fichiers, **107 tests passés**, 0 échec (43 s).
+### Commandes lancées et résultats réels (2026-12-09)
+- Baseline avant modifications : 10 fichiers, **107 tests passés**.
+- `npx vitest run --config tests/backend/vitest.config.ts` (toute la suite backend, API de BACK incluse) : **32 fichiers, 341 passés, 1 échec** (122 s). L'échec est hors de mon périmètre (voir « Points ouverts » n° 1).
+- Fichiers de mon périmètre (`sql-*`, `migrations`, `seed`, `spec-audit`) : 188 tests, tous passés dans ce même lancement.
+- `npx tsc --noEmit` : aucune erreur. `npx eslint tests/backend/sql-*.test.ts tests/backend/seed.test.ts tests/backend/spec-audit.test.ts tests/backend/helpers` : aucune erreur, aucun avertissement.
+
+### Points ouverts (non vérifiés ou à décider)
+1. **1 test rouge chez BACK** : `tests/backend/api-attribution.test.ts:181` attend `funnel.share_intent = avant + 3` pour une personne qui clique 3 fois ; le tunnel compte des **personnes distinctes** (règle existante, testée dans `sql-kpis`), donc `+ 1`. Le nombre brut de clics est bien `growth.shareIntents` (+ 3, vérifié). Correction côté BACK : attendre `+ 1` sur le tunnel.
+2. **Aucune vérification contre un vrai Postgres Supabase** (ni `supabase start`, ni projet hébergé) : tout est vérifié sous PGlite avec un stub de rôles. Sur l'hébergé, les privilèges par défaut du rôle `supabase_admin` ne sont peut-être pas modifiables par `postgres` (le bloc est protégé par `exception when insufficient_privilege`) : une fonction créée plus tard depuis le tableau de bord par ce rôle n'est couverte que par `fl_harden_functions()` rejoué à la prochaine migration. Le test de privilèges le détecte en local seulement.
+3. **Garde de `dev.sql`** : repose sur `app.settings.jwt_secret` = secret JWT public de la pile locale ; je n'ai pas pu confirmer cette valeur sur un vrai `supabase start`. Repli documenté : `set kudo.allow_demo_seed = 'on'`. Le fichier refuse aussi toute base avec compte non anonyme ou promo réelle.
+4. **`config.toml`** : captcha Turnstile déclaré mais `enabled = false` en local ; en production, il se règle dans le tableau de bord (la section `[auth]` n'est pas poussée). Limite de connexions anonymes par IP fixée à 300 par heure : valeur arbitraire à valider selon la taille des campus.
+5. **Qualification d'un parrainage** : exige un `visitor_id` non nul ; si le parrain est en quarantaine ou retiré au moment où le filleul termine sa première session, elle n'est jamais réévaluée (l'événement `session_completed` est unique par joueur).
+6. **Suppression de compte** : les événements du compte supprimé suivent le profil (clé étrangère en cascade), donc les KPI historiques peuvent baisser.
+7. **Après une quarantaine échue**, seul un NOUVEAU signalement éligible d'un autre compte en relance une (rejouer un signalement existant ne fait rien) ; le dossier reste ouvert pour l'admin.
+8. `profiles.created_at` reste lisible par les camarades actifs ; `fl_flame_card_data` renvoie encore `flameCount` (à ne pas afficher publiquement).
+9. Tests de notification sur appareils (iOS PWA, Android Chrome) : non exécutables ici.
 
 ## BACK (Backend & Growth)
 

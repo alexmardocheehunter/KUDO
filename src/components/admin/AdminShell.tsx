@@ -9,6 +9,7 @@ import { AuthFlowError, signInWithGoogle, signOut } from "@/lib/api/auth";
 import { Button } from "@/components/ui/Button";
 import { Card, ErrorState, Skeleton } from "@/components/ui/Display";
 import { FlameMark, GoogleG, Icon, type IconName } from "@/components/ui/Icon";
+import { AuthErrorNotice } from "@/components/app/AuthReturn";
 import { useAsync } from "@/lib/ui/hooks";
 import { hardNavigate } from "@/lib/ui/nav";
 
@@ -77,6 +78,7 @@ function Login({ onDone }: { onDone: () => void }) {
   return (
     <Frame>
       <Brand />
+      <AuthErrorNotice context="admin" className="mt-6" />
       <h1 className="mt-10 text-[32px] leading-[1.1] text-fg">Espace d&apos;administration</h1>
       <p className="mt-3 text-[16px] leading-relaxed text-muted">
         Réservé à l&apos;équipe Kudo et aux ambassadeurs de communauté. Connecte-toi avec le compte Google déclaré par l&apos;équipe.
@@ -216,6 +218,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </header>
           <main className="mx-auto w-full max-w-[1040px] px-4 py-6 md:px-8 md:py-10">
             <AmbassadorGuard isAdmin={isAdmin} />
+            <AuthErrorNotice context="admin" className="mb-6" />
             {children}
           </main>
         </div>

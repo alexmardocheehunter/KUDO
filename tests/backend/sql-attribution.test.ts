@@ -152,6 +152,41 @@ describe("matrice 14 : attribution correcte des deux liens", () => {
     expect((await events(t, "session_completed", fPers.id))).toHaveLength(1);
   });
 
+  it("la fin de la 1re session, jouée en VOTANT, écrit `session_completed` (une seule fois par joueur) et en fait découler `referral_qualified`", async () => {
+    const { promo } = await makeCrowd(t, 5, 5);
+    const friend = await joinUser(t, await communityCode(t, promo.id), { visitor: visitor() });
+    const answerAll = async (now?: string, stopBefore = 0) => {
+      let s = await state(t, friend.id, now);
+      const left = stopBefore;
+      while (s.status === "active") {
+        const a = s as Active;
+        if (left > 0 && (await t.q<{ n: string }>("select count(*)::text n from session_items where session_id=$1 and outcome is null", [a.sessionId]))[0].n === String(left)) return s;
+        s = await t.rpc<State>("fl_session_answer", {
+          p_user: friend.id, p_session: a.sessionId, p_question: a.question.id, p_action: "vote", p_candidate: a.candidates[0].userId, p_now: now,
+        });
+      }
+      return s;
+    };
+    // session non terminée (il reste une question) : aucun événement
+    const open = await answerAll(undefined, 1);
+    expect(open.status).toBe("active");
+    expect(await events(t, "session_completed", friend.id)).toHaveLength(0);
+    expect(await events(t, "referral_qualified", friend.id)).toHaveLength(0);
+    // dernière réponse : la session se termine
+    const done = await answerAll();
+    expect(done.status).toBe("pause");
+    expect(await events(t, "session_completed", friend.id)).toHaveLength(1);
+    expect(await events(t, "referral_qualified", friend.id)).toEqual([expect.objectContaining({ link_kind: "community", referrer_id: null })]);
+    const votes = await t.q<{ n: string }>("select count(*)::text n from votes where voter_id=$1", [friend.id]);
+    expect(Number(votes[0].n)).toBe(12);
+    // une 2e session terminée plus tard n'ajoute aucun événement (unique par joueur)
+    const later = new Date(Date.now() + 3 * 3_600_000).toISOString();
+    await answerAll(later);
+    expect(await events(t, "session_completed", friend.id)).toHaveLength(1);
+    expect(await events(t, "referral_qualified", friend.id)).toHaveLength(1);
+    expect((await t.q<{ n: string }>("select count(*)::text n from poll_sessions where user_id=$1 and finished_at is not null", [friend.id]))[0].n).toBe("2");
+  });
+
   it("anti-fraude : pas de qualification sans visiteur, ni si le parrain est en quarantaine, ni pour un doublon d'appareil", async () => {
     const { users } = await makeCrowd(t, 6, 6);
     const owner = users[0];
@@ -304,6 +339,15 @@ describe("KPI de croissance : parrainages activés / utilisateurs actifs", () =>
     await k.rpc("fl_flame_seen", { p_user: users[2].id, p_flame: welcome.id });
 
     const g = (await k.rpc<{ growth: Record<string, unknown> }>("fl_admin_kpis")).growth;
+    const full = await k.rpc<{ funnel: Record<string, number> }>("fl_admin_kpis");
+    // le tunnel ventile les 5 événements v2 (nombre de personnes / visiteurs distincts dans la fenêtre)
+    expect(full.funnel).toMatchObject({
+      share_intent: 1, // 3 clics d'une même personne
+      referral_visit: 5, // vis-1 à vis-5 (un rechargement et un robot ignorés)
+      signup_attributed: 12, // 8 membres + 4 filleuls
+      session_completed: 2, // les deux filleuls qui ont fini leur session
+      referral_qualified: 2,
+    });
     expect(g).toEqual({
       activeUsers: 4, // r1 et r2 (sessions terminées), users[1] (vote), users[2] (Kudo consulté)
       activatedReferrals: 2,

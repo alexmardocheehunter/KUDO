@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Display";
 import { TextField } from "@/components/ui/Form";
 import { FlameMark, Icon } from "@/components/ui/Icon";
+import { AuthErrorNotice } from "./AuthReturn";
 
 /** Extrait le code d'un lien collé (« https://…/j/ab12 ») ou d'un code seul. */
 function extractCode(input: string): string {
@@ -43,6 +44,7 @@ export function HomeLanding() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col px-5 pt-10 pb-8">
+      <AuthErrorNotice className="mb-6" />
       <div className="a-rise flex items-center gap-2">
         <FlameMark size={34} />
         <span className="font-serif text-[26px] font-medium text-fg">Kudo</span>

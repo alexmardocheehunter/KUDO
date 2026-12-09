@@ -7,7 +7,9 @@ import { ErrorState, Skeleton } from "@/components/ui/Display";
 import { Icon } from "@/components/ui/Icon";
 import type { Me } from "@/lib/contracts/types";
 import { memberStatus } from "@/lib/ui/member";
+import { captureAuthError } from "@/lib/ui/auth-return";
 import { AppProvider, useApp } from "./AppProvider";
+import { AuthErrorNotice, SecureReturn } from "./AuthReturn";
 import { NotifBanner } from "./NotifBanner";
 import { PromptProvider } from "./PromptProvider";
 
@@ -61,6 +63,11 @@ function Frame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
   useEffect(() => {
+    // Retour de Google en échec (`?auth_error=`) : lu tout de suite, avant une éventuelle redirection vers l'accueil.
+    captureAuthError();
+  }, []);
+
+  useEffect(() => {
     if (status === "guest") router.replace("/");
   }, [status, router]);
 
@@ -83,6 +90,9 @@ function Frame({ children }: { children: ReactNode }) {
     <PromptProvider>
       <main className="mx-auto min-h-dvh w-full max-w-[480px] pb-[calc(4rem+env(safe-area-inset-bottom))]">
         {/* Pas de bannière sur les écrans de concentration : le sondage (il l'intègre lui-même) et la carte de partage. */}
+        <SecureReturn />
+        {/* Échec au retour de Google : visible sur toutes les routes (il n'apparaît qu'une fois, puis l'adresse est nettoyée). */}
+        <AuthErrorNotice className="mx-4 mt-3" />
         {pathname !== "/sondage" && !pathname.startsWith("/flammes/") && (
           <>
             <MemberStatusBanner me={me} />

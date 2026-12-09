@@ -178,7 +178,8 @@ describe("attribution : pas de contournement", () => {
     const user = { id: crowd[1].id };
     for (const event of ["share_intent", "share_clicked", "share_intent"]) expect((await call(eventRoute, "POST", "/api/events", { user, body: { event } })).status).toBe(204);
     const after = await kpis();
-    expect(after.funnel.share_intent).toBe(before.funnel.share_intent + 3);
+    // le tunnel compte des PERSONNES distinctes (+1 : même joueur, 3 clics) ; les clics bruts sont dans growth.shareIntents
+    expect(after.funnel.share_intent).toBe(before.funnel.share_intent + 1);
     expect(after.growth!.shareIntents).toBe(before.growth!.shareIntents + 3);
     expect(after.funnel.share_completed).toBe(before.funnel.share_completed); // aucune diffusion déclarée
     expect(after.funnel.referral_visit).toBe(before.funnel.referral_visit);

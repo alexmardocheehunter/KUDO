@@ -110,9 +110,11 @@ describe("indicateurs du pilote (fl_admin_kpis)", () => {
     await record(joined.b.id, null, "install_prompt_shown", hoursAgo(DAY));
     await record(joined.b.id, null, "install_accepted", hoursAgo(DAY));
     const k = await kpis();
+    // ADAPTATION (événements d'attribution v2) : le tunnel ventile aussi les 5 nouveaux événements
     expect(Object.keys(k.funnel).sort()).toEqual([
       "account_secured", "first_vote", "install_accepted", "install_prompt_shown", "invite_click", "join",
-      "notif_accepted", "notif_prompt_shown", "return_d7", "share_clicked", "share_completed",
+      "notif_accepted", "notif_prompt_shown", "referral_qualified", "referral_visit", "return_d7", "session_completed",
+      "share_clicked", "share_completed", "share_intent", "signup_attributed",
     ]);
     expect(k.funnel.install_prompt_shown).toBe(2);
     expect(k.funnel.install_accepted).toBe(1);

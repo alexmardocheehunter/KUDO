@@ -78,14 +78,6 @@ export async function signInWithGoogle(next = "/admin"): Promise<"done" | "redir
   return "redirecting";
 }
 
-/** Fin du retour OAuth : le client échange le code contre une session (détection auto dans l'URL). */
-export async function completeAuthCallback(): Promise<boolean> {
-  if (API_MOCKS) return true;
-  const sb = await supabase();
-  const { data, error } = await sb.auth.getSession();
-  return !error && !!data.session;
-}
-
 export async function signOut(): Promise<void> {
   if (API_MOCKS) return;
   const sb = await supabase();

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "./helpers/db";
-import { addQuestions, hoursAgo, joinUser, makeCrowd, makePromo } from "./helpers/seed";
+import { addQuestions, joinUser, makeCrowd, makePromo } from "./helpers/seed";
 
 interface Active {
   status: "active";

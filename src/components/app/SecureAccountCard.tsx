@@ -8,6 +8,7 @@ import { AuthFlowError, linkGoogle } from "@/lib/api/auth";
 import { openInExternalBrowser } from "@/lib/inapp-browser";
 import { copyText } from "@/lib/ui/share";
 import { usePlatform } from "@/lib/ui/platform";
+import { clearSecurePending, markSecurePending } from "@/lib/ui/auth-return";
 import { track } from "@/lib/ui/track";
 import { useApp } from "./AppProvider";
 
@@ -45,14 +46,18 @@ export function SecureAccountCard({ primary = false, next = "/reglages" }: { pri
   async function onGoogle() {
     setBusy(true);
     setError(null);
+    // On note le rattachement AVANT de partir chez Google : au retour, la réussite n'est annoncée que si le serveur la confirme.
+    markSecurePending();
     try {
       const r = await linkGoogle(next);
       if (r === "done") {
+        clearSecurePending();
         track("account_secured");
         await refreshMe();
         toast("Compte sécurisé. Tes Kudos et tes votes sont conservés.", "flame");
       }
     } catch (e) {
+      clearSecurePending();
       setError(e instanceof AuthFlowError ? e.message : "La connexion n'a pas marché. Réessaie.");
     } finally {
       setBusy(false);
