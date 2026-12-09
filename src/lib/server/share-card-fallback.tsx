@@ -57,9 +57,9 @@ function LinkPill({ theme, link }: { theme: "dark" | "light"; link: string }) {
   );
 }
 
-export function FallbackFlameCard({ question, promoLabel, flameCount, inviteLink, theme }: FlameCardProps) {
+export function FallbackFlameCard({ question, promoLabel, inviteLink, theme }: FlameCardProps) {
+  // Anonymat / pas d'affichage public des votes : jamais de décompte de Kudos sur une carte partagée.
   const c = COLORS[theme];
-  const n = Math.max(0, Math.round(flameCount));
   return (
     <Frame theme={theme}>
       <div style={{ display: "flex", marginTop: 160, fontSize: 34, color: c.muted, textAlign: "center" }}>
@@ -69,9 +69,6 @@ export function FallbackFlameCard({ question, promoLabel, flameCount, inviteLink
         {question}
       </div>
       <div style={{ display: "flex", marginTop: 60, fontSize: 40, color: c.muted }}>{promoLabel}</div>
-      <div style={{ display: "flex", marginTop: 40, fontSize: 56, fontWeight: 700, color: c.flame }}>
-        {n <= 1 ? `${n} Kudo` : `${n} Kudos`}
-      </div>
       <LinkPill theme={theme} link={inviteLink} />
     </Frame>
   );

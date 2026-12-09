@@ -141,12 +141,53 @@ Autres fichiers : `supabase/config.toml`, `supabase/seed/dev.sql` (garde + genre
 
 ## FRONT (Produit & Frontend)
 
-> Section tenue à jour par l'agent FRONT après chaque bloc. État réel uniquement (aucun build, aucun smoke, aucun commit).
+> Section tenue à jour par l'agent FRONT. État réel uniquement (aucun build, aucun smoke, aucun commit lancés par FRONT). Dernière mise à jour : fin du lot FRONT (blocs 1 à 6), après la publication du contrat v2 final par BACK.
 
 ### Avancement
-- [x] 1. Rebrand « Kudo » dans le périmètre front : layout/metadata/OpenGraph, manifest, offline.html, `sw.js` (notification signée « Kudo », texte générique « Tu as un nouveau Kudo. », URL en liste blanche), textes d'interface, pages légales (bandeau « à valider par un juriste » conservé, aucune affirmation de conformité ARTCI), cartes de partage (marque « Kudo », sans compteur de Kudos), aperçu `/j/[code]`.
-- [x] 2. Inscription : prénom + case obligatoire « J'ai 18 ans ou plus » ; widget Cloudflare Turnstile seulement si `NEXT_PUBLIC_TURNSTILE_SITE_KEY` est défini, avant `signInAnonymously({ options: { captchaToken } })` ; « Sécuriser mon compte » (Google `linkIdentity`, même compte, « tes Kudos et tes votes sont conservés »).
-- [x] 3. Retraits : classement (écran, onglet), indices, photos (envoi, recadrage, onglet admin), crédit / déblocage par invitation (le texte de partage n'a plus de promesse), affichage public du nombre de votes.
-- [x] 4. États « en vérification 24 h » et « retiré » (écran Sondage + bandeau neutre sur les autres onglets) ; fenêtre explicative d'activation « Nouveau Kudo » (facultatif, 2/jour max, silence 22 h–7 h Abidjan, désactivable dans Réglages).
-- [ ] 5. Admin (signalements admin seul, journal, KPI croissance / rétention).
-- [ ] 6. Mock aligné contrat v2, vérifications, captures, docs FRONTEND/BRANDING.
+- [x] 1. Rebrand « Kudo » : titre, métadonnées / OpenGraph (`/j/[code]`, titre `absolute`), manifeste PWA, `offline.html`, `sw.js` (version `v3` : notification signée « Kudo », corps générique « Tu as un nouveau Kudo. », URL limitée à `/flammes`, `/sondage`, `/reglages`), textes d'interface, admin, pages légales (bandeau « à valider juridiquement » conservé, **aucune affirmation de conformité ARTCI**), cartes de partage (signature « Kudo », aucun compteur de Kudos). « Communauté » partout à l'écran. Thème clair beige par défaut et jaune secondaire inchangés. Noms techniques (flames, `fl_`, clés, cookies, routes `/flammes`) inchangés.
+- [x] 2. Inscription : prénom + case obligatoire « J'ai 18 ans ou plus » (ni genre, ni surnom, ni photo). Widget Cloudflare Turnstile seulement si `NEXT_PUBLIC_TURNSTILE_SITE_KEY` est défini, jeton à usage unique, puis `signInAnonymously({ options: { captchaToken } })` ; pas de mot de passe. « Sécuriser mon compte » : Google `linkIdentity` sur le même compte (« tes Kudos et tes votes sont conservés »).
+- [x] 3. Retraits : classement (écran, onglet, route), indices, photos (envoi, recadrage, onglet admin, `lib/ui/image.ts`), crédit / déblocage par invitation (l'invitation ne promet plus rien), affichage public des votes reçus. Pause = compte à rebours d'affichage de 60 minutes à partir de `resumeAt` (le serveur décide).
+- [x] 4. États « en vérification pendant 24 h » (neutre, Kudos lisibles) et « retiré » (écran Sondage + bandeau neutre ailleurs) ; le front n'appelle plus `/api/session` si le membre n'est pas actif. Fenêtre d'activation « Nouveau Kudo » (facultatif, 2 par jour au maximum, silence 22 h à 7 h heure d'Abidjan, désactivable dans Réglages) ; bandeau facultatif et fermable.
+- [x] 5. Retour Google (message de BACK : `/auth/callback` est maintenant un Route Handler serveur) : `?auth_error=<code>` lu une fois, adresse nettoyée, message clair en français (Réglages et toutes les routes de l'app, accueil, connexion admin) ; code inconnu = message générique (jamais de texte de l'adresse). Réussite : aucun marqueur côté serveur, donc drapeau local « rattachement en cours » + confirmation (toast et `account_secured`) seulement si `Me.isAnonymous` est devenu faux. Ancien composant `AuthCallback.tsx` et `completeAuthCallback` supprimés.
+- [x] 6. Admin : signalements réservés à l'administrateur (décisions `dismiss`, `restore_member`, `remove_member` avec confirmation de retrait), nouvel écran « Journal » (`GET /api/admin/audit`, curseur `before`, lecture seule), tableau de bord avec croissance et rétention (D7 strict, D7 à D13, tailles d'échantillon), entonnoir v2, onglet Photos retiré, questions sans public cible, ambassadeur limité à « Ma communauté ».
+- [x] 7. Mock aligné sur le contrat v2 (`Db.v: 2`, clé `fl_mock_db_v2`), `?fl_role=` et `?fl_state=`, test de contrat adapté ; vérifications ; `docs/FRONTEND.md` et `docs/BRANDING.md` réécrits.
+
+### Fichiers modifiés ou créés (périmètre FRONT)
+- Application : `src/app/{layout,error,not-found}.tsx`, `globals.css` (jetons inchangés, commentaires), `(app)/{layout,flammes/page,flammes/[id]/page}.tsx`, `admin/layout.tsx` et **nouveau** `admin/journal/page.tsx`, `j/[code]/{page,opengraph-image}.tsx`, `conditions|confidentialite|suppression-donnees/page.tsx`, `mock/share/*`. **Supprimés** : `(app)/classement`, `admin/photos`.
+- Composants `app` : AppProvider, AppShell (`MemberStatusBanner`), HomeLanding, InviteHero, PollScreen, PollStates, FlamesScreen, ShareCardScreen, SettingsScreen, ProfileForm, PromptSheets, NotifBanner, SecureAccountCard, useInviteShare ; **nouveaux** `Turnstile.tsx`, `AuthReturn.tsx`. **Supprimés** : LeaderboardScreen, PhotoCropper, AuthCallback.
+- Composants `admin` : AdminShell, Dashboard, ReportsAdmin, PromosAdmin, SettingsAdmin, QuestionsAdmin, fields ; **nouveau** JournalAdmin ; **supprimé** PhotosAdmin. `ui` : Button, Display (`Avatar` initiales seules), Form, Icon, TabBar (3 onglets), Toast. `legal` : LegalPage, DeleteAccountPanel.
+- Bibliothèques : `src/lib/api/{admin,auth,endpoints,errors}.ts`, `src/lib/api/mock/{data,router}.ts`, `src/lib/ui/{format,share,storage,track,theme}.ts(x)`, **nouveaux** `src/lib/ui/{member,auth-return}.ts`, **supprimé** `src/lib/ui/image.ts` ; `src/lib/share-card/{FlameCard,Parts,PromoCounterCard}.tsx` ; `public/{manifest.webmanifest,offline.html,sw.js}`.
+- Documentation : `docs/FRONTEND.md`, `docs/BRANDING.md`. Test hors `tests/backend` : `tests/contract/mock-vs-schemas.test.ts` adapté à la v2 (à signaler : il n'est pas dans mon périmètre listé, il valide le simulé contre les schémas Zod de BACK).
+
+### Décisions
+- Aucune modification de `src/lib/contracts/**`, `src/lib/server/**`, `supabase/**`, `tests/backend/**`, `next.config.ts`. Types du front importés de `@/lib/contracts/types`.
+- Les cartes d'un Kudo ignorent `flameCount` (pas d'affichage public de décompte). L'endpoint `POST /api/flames/{id}/shared` est encore appelé après un partage natif mais n'est jamais présenté comme preuve ; `share_intent` part au clic.
+- Le front ne reçoit ni genre, ni indice, ni classement, ni crédit, ni photo ; `ReportKind.inappropriate_photo` reste affiché « Ancien motif : photo » dans l'admin tant que le contrat le contient.
+- L'admin affiche la rétention du serveur (`Kpis.retention`) sans la recalculer ; l'ancien indicateur `d7Retention` reste listé « ancien calcul ».
+- Accessibilité : contraste texte >= 4,5:1 et contours >= 3:1 (clair et sombre), cibles >= 44 px, anneau de focus visible (Tailwind 4 : `outline-none` seul supprime l'anneau, d'où `focus-visible:outline-solid` sur les champs), `role="alert"` pour les erreurs.
+
+### Demandes à BACK (aucune ne bloque le front)
+1. `FlameCardProps.flameCount` n'est plus utilisé : à retirer du contrat des cartes si possible.
+2. `src/lib/server/push-messages.ts` : l'URL de push `/classement` et le titre « Flamme » (`PUSH_TITLE`) sont de votre périmètre ; la route `/classement` n'existe plus côté front (404). Le service worker n'ouvre de toute façon que `/flammes`, `/sondage`, `/reglages`.
+3. `POST /api/me/photo` existe toujours dans le registre (410 par défaut) : le front ne l'appelle plus.
+4. CSP : prévoir `challenges.cloudflare.com` (script, frame, connect) pour le widget Turnstile.
+5. Racine : `README.md` et `package.json` (`name: "flamme"`) portent encore l'ancien nom (hors périmètre front).
+
+### Commandes lancées et résultats RÉELS
+- `npx tsc --noEmit` (projet entier, relancé après le dernier changement) : **code de sortie 0, aucune erreur**.
+- `npx eslint src tests/contract` : **code de sortie 0, 0 problème**.
+- `npx vitest run --config tests/contract/vitest.config.ts` : **1 fichier, 2 tests passés** (le simulé respecte les schémas v2).
+- `next dev` en mode simulé (`NEXT_PUBLIC_API_MOCKS=1`, port 3147) + Playwright Chromium, arrêté ensuite (port libre vérifié) : parcours complet en 4 configurations (mobile 390 px et bureau 1280 px, clair et sombre) : inscription (erreurs en direct), 12 questions, pause, Kudos, carte de partage, Réglages, fenêtre « Nouveau Kudo », vérification de 24 h, retrait, légal, admin (tableau de bord, signalements, journal, communautés, questions, réglages, ambassadeur redirigé hors signalements). Aucun défilement horizontal, aucune cible < 44 px (hors zones étendues par pseudo-élément), focus visible au clavier.
+- Retour Google (simulé par `?auth_error=`) en mobile clair et bureau sombre : `identity_already_exists`, `access_denied`, `session_mismatch`, `exchange_failed` et un code piégé (`<script>`) donnent le bon message (le code piégé donne le message générique), l'adresse est nettoyée, la croix de fermeture fait 44 x 44 px, accueil et connexion admin affichent leur message. Drapeau + compte sécurisé : toast « Compte sécurisé » affiché une fois puis drapeau effacé ; sans drapeau : rien.
+- Non lancés (réservés à l'orchestrateur) : `npm run build`, `npm run smoke`, suites `tests/backend`.
+
+### Captures (non versionnées, dossier de travail de la session : `/tmp/claude-0/s/116652624669/scratchpad/captures/`)
+100 fichiers, préfixes `m-light_`, `m-dark_`, `d-light_`, `d-dark_` : `01-landing`, `02-invite`, `03-onboarding` (+ `b` erreurs, `c` rempli), `04-poll`, `05-pause`, `06-kudos`, `07-share-card`, `08-settings`, `09-notif-optin`, `10-quarantine`, `11-quarantine-kudos`, `12-removed`, `13-removed-settings`, `20-admin-dashboard`, `21-admin-reports`, `22-admin-journal`, `23-admin-communautes`, `24-admin-questions`, `25-admin-settings`, `26-admin-ambassador-reports-redirect` ; `auth-error-m-light`, `auth-error-d-dark`, `auth-error-landing`. Les anciennes captures `docs/screenshots/` (v1, marque « Flamme ») sont périmées et non régénérées.
+
+### Points ouverts
+1. **Non vérifié** : vrai Supabase Auth (`signInAnonymously`, `linkIdentity`, callback serveur réel), vrai widget Turnstile (aucune clé ni accès réseau : seuls le blocage sans jeton et le chemin d'erreur ont été exercés avec un simulacre), vrai push (FCM / APNs), partage natif, iOS installé, appareils Android d'entrée de gamme, rendu sur Vercel.
+2. `npm run build` non lancé : le poids JS de la v1 consigné avant ce lot n'a pas été remesuré (retiré de `docs/FRONTEND.md`).
+3. Console de développement : l'erreur « instant navigation ... instant-unrendered-segment » de Next 16 en mode dev apparaît sur toutes les routes, y compris `/admin` non modifié ; elle précède ce lot.
+4. Le front compte sur `Me.membershipStatus` : si BACK ajoute un état, `memberStatus` (`src/lib/ui/member.ts`) le traitera comme actif.
+5. Captures du lot hors dépôt : à copier dans `docs/screenshots/` si l'équipe veut les versionner (hors de mon périmètre).
+
