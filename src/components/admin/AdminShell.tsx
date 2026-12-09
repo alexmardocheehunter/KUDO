@@ -26,10 +26,10 @@ export function useAdmin(): AdminCtx {
   return v;
 }
 
-const NAV: Array<{ href: string; label: string; icon: IconName; adminOnly: boolean }> = [
+const NAV: Array<{ href: string; label: string; icon: IconName; adminOnly: boolean; ambassadorLabel?: string }> = [
   { href: "/admin", label: "Tableau de bord", icon: "gauge", adminOnly: true },
   { href: "/admin/questions", label: "Questions", icon: "list", adminOnly: true },
-  { href: "/admin/promos", label: "Promos", icon: "building", adminOnly: true },
+  { href: "/admin/promos", label: "Promos", icon: "building", adminOnly: false, ambassadorLabel: "Ma promo" },
   { href: "/admin/signalements", label: "Signalements", icon: "flag", adminOnly: false },
   { href: "/admin/photos", label: "Photos", icon: "camera", adminOnly: false },
   { href: "/admin/reglages", label: "Réglages", icon: "sliders", adminOnly: true },
@@ -184,7 +184,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const items = NAV.filter((n) => isAdmin || !n.adminOnly);
+  const items = NAV.filter((n) => isAdmin || !n.adminOnly).map((n) => (!isAdmin && n.ambassadorLabel ? { ...n, label: n.ambassadorLabel } : n));
 
   return (
     <Ctx.Provider value={{ me, isAdmin }}>
@@ -224,12 +224,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** Un ambassadeur n'a que les signalements et les photos de sa promo : on l'y envoie s'il tape une autre adresse. */
+/** Un ambassadeur n'a que sa promo, ses signalements et ses photos : on l'y envoie s'il tape une autre adresse. */
 function AmbassadorGuard({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   useEffect(() => {
-    if (!isAdmin && !pathname.startsWith("/admin/signalements") && !pathname.startsWith("/admin/photos")) router.replace("/admin/signalements");
+    if (!isAdmin && !["/admin/signalements", "/admin/photos", "/admin/promos"].some((p) => pathname.startsWith(p))) router.replace("/admin/signalements");
   }, [isAdmin, pathname, router]);
   return null;
 }

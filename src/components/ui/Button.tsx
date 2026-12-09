@@ -69,7 +69,7 @@ function Inner({ icon, iconNode, loading, children, size }: CommonProps) {
       ) : iconNode ? (
         iconNode
       ) : icon ? (
-        <Icon name={icon} size={size === "sm" ? 18 : 22} />
+        <Icon name={icon} size={size === "sm" ? 18 : 22} className="shrink-0" />
       ) : null}
       {children}
     </>

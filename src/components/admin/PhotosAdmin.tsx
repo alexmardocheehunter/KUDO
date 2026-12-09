@@ -42,11 +42,11 @@ function PhotoCard({ p, tab, busy, onReview }: { p: AdminPhoto; tab: Tab; busy: 
           <p className="text-[13px] text-muted">{shortDateTime(p.createdAt)}</p>
           <div className="mt-3 grid grid-cols-1 gap-2">
             {tab === "unchecked" && (
-              <Button variant="secondary" size="md" icon="check" disabled={busy} onClick={() => onReview("approve")}>
+              <Button variant="secondary" size="md" icon="check" className="px-3!" disabled={busy} onClick={() => onReview("approve")}>
                 Approuver
               </Button>
             )}
-            <Button variant="danger" size="md" icon="trash" disabled={busy} onClick={() => onReview("reject")}>
+            <Button variant="danger" size="md" icon="trash" className="px-3!" disabled={busy} onClick={() => onReview("reject")}>
               Refuser
             </Button>
           </div>

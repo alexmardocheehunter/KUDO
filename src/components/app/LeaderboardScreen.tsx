@@ -53,7 +53,7 @@ export function LeaderboardScreen() {
                   setTheme(t.value);
                   setOpenId(undefined);
                 }}
-                className={`h-10 rounded-full border px-4 text-[15px] font-medium whitespace-nowrap transition-colors ${
+                className={`h-11 rounded-full border px-4 text-[15px] font-medium whitespace-nowrap transition-colors ${
                   active ? "border-transparent bg-accent text-on-accent" : "border-line text-muted hover:text-fg"
                 }`}
               >

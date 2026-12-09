@@ -12,7 +12,7 @@ import { useAsync } from "@/lib/ui/hooks";
 import { shortDate } from "@/lib/ui/format";
 import { copyText } from "@/lib/ui/share";
 import { NumberInput, TextInput } from "./fields";
-import { AdminOnly, AdminTitle } from "./AdminShell";
+import { AdminTitle, useAdmin } from "./AdminShell";
 
 const SCOPES: Array<{ value: PromoScope; label: string }> = [
   { value: "promo", label: "Promo" },
@@ -188,7 +188,87 @@ function CreatePromo({ onCreated }: { onCreated: (p: AdminPromoRow) => void }) {
 /** SPEC : après 7 jours sous le seuil, on propose d'ouvrir la promo au niveau filière ou établissement. */
 const WIDEN_AFTER_DAYS = 7;
 
+const SCOPE_RANK: Record<PromoScope, number> = { promo: 0, filiere: 1, etablissement: 2 };
+
+/**
+ * Vue de l'ambassadeur : sa promo seulement, et le niveau d'ouverture seulement (le seuil reste réservé à l'admin).
+ * Le back n'autorise l'élargissement que si `suggestWiden` est vrai (promo restée > 7 jours sous le seuil) ; resserrer reste libre.
+ */
+function MyPromo() {
+  const toast = useToast();
+  const { me } = useAdmin();
+  const promos = useAsync(() => adminListPromos(), "admin-my-promo");
+  const [scope, setScope] = useState<PromoScope | null>(null);
+  const [saving, setSaving] = useState(false);
+  const promo = promos.data?.[0];
+  const canWiden = me.promo?.suggestWiden === true;
+  const current = scope ?? promo?.scope ?? "promo";
+  const options = SCOPES.filter((o) => canWiden || SCOPE_RANK[o.value] <= SCOPE_RANK[promo?.scope ?? "promo"]);
+
+  async function save() {
+    if (!promo) return;
+    setSaving(true);
+    try {
+      const row = await adminUpdatePromo(promo.id, { scope: current });
+      promos.mutate(() => [row]);
+      setScope(null);
+      toast("Niveau d'ouverture mis à jour");
+    } catch (e) {
+      toast(friendlyError(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <AdminTitle title="Ma promo" subtitle="Le niveau d'ouverture de ta promo : élargir fait apparaître les camarades de la filière ou de l'établissement." />
+      {promos.error && !promos.data ? (
+        <ErrorState message={friendlyError(promos.error)} onRetry={promos.reload} />
+      ) : !promo ? (
+        <Skeleton className="h-40 rounded-[18px]" />
+      ) : (
+        <Card>
+          <p className="text-[17px] leading-snug font-bold text-fg">{promo.label}</p>
+          <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
+            <Pill tone={promo.isOpen ? "success" : "default"}>{promo.isOpen ? "Ouverte" : "Fermée"}</Pill>
+            <span className="fl-tabular">
+              {promo.memberCount} / {promo.openThreshold} inscrits
+            </span>
+          </p>
+          <ScoreBar value={promo.memberCount} max={promo.openThreshold} className="mt-3 h-2" label={`${promo.memberCount} inscrits sur ${promo.openThreshold}`} />
+          <div className="mt-5">
+            <p className="mb-1.5 text-[13px] font-medium text-muted">Niveau d&apos;ouverture</p>
+            {options.length > 1 ? (
+              <Segmented<PromoScope> label="Niveau d'ouverture" size="sm" value={current} onChange={setScope} options={options} />
+            ) : (
+              <Pill>{SCOPES.find((o) => o.value === promo.scope)?.label ?? promo.scope}</Pill>
+            )}
+            <p className="mt-2 text-[14px] leading-snug text-muted">
+              {canWiden
+                ? "Ta promo est restée plus de 7 jours sous le seuil : tu peux l'ouvrir à la filière ou à l'établissement. Les promos ne se voient que si les deux ont élargi."
+                : "Tu pourras ouvrir ta promo à la filière ou à l'établissement si elle reste plus de 7 jours sous le seuil."}
+            </p>
+          </div>
+          {options.length > 1 && (
+            <div className="mt-4">
+              <Button variant="primary" size="md" disabled={current === promo.scope} loading={saving} onClick={save}>
+                Enregistrer
+              </Button>
+            </div>
+          )}
+        </Card>
+      )}
+    </>
+  );
+}
+
 export function PromosAdmin() {
+  const { isAdmin } = useAdmin();
+  return isAdmin ? <AllPromos /> : <MyPromo />;
+}
+
+function AllPromos() {
   const promos = useAsync(() => adminListPromos(), "admin-promos");
   const [openId, setOpenId] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
@@ -196,7 +276,7 @@ export function PromosAdmin() {
   const replace = (p: AdminPromoRow) => promos.mutate((cur) => cur?.map((x) => (x.id === p.id ? p : x)));
 
   return (
-    <AdminOnly>
+    <>
       <AdminTitle title="Promos" subtitle="Seuils d'ouverture, niveau d'ouverture et fondateurs de promo (ambassadeurs)." />
 
       <CreatePromo onCreated={(p) => promos.mutate((cur) => [p, ...(cur ?? [])])} />
@@ -260,6 +340,6 @@ export function PromosAdmin() {
           </ul>
         )}
       </div>
-    </AdminOnly>
+    </>
   );
 }

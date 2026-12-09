@@ -197,7 +197,8 @@ function buildPromo(db: Db, seed: D.MockPromoSeed): PromoPublic {
     isOpen: open,
     missing: open ? 0 : Math.max(0, seed.openThreshold - count),
     scope: "promo",
-    suggestWiden: false,
+    // Démo : l'ambassadeur simulé voit toujours la proposition d'élargir (le back la déclenche après 7 jours sous le seuil).
+    suggestWiden: roleOverride() === "ambassador",
     ambassadorName: seed.ambassadorName,
   };
 }
@@ -660,7 +661,9 @@ route("DELETE", /^\/api\/admin\/questions\/([^/]+)$/, ({ db, params }) => {
   save(db);
 });
 
-route("GET", /^\/api\/admin\/promos$/, ({ db }) => db.admin.promos);
+route("GET", /^\/api\/admin\/promos$/, ({ db }) =>
+  roleOverride() === "ambassador" ? db.admin.promos.filter((p) => p.id === "p_droit_l3") : db.admin.promos,
+);
 route("POST", /^\/api\/admin\/promos$/, ({ db, body }) => {
   const b = body as AdminPromoCreate;
   const row: AdminPromoRow = {
@@ -680,6 +683,9 @@ route("POST", /^\/api\/admin\/promos$/, ({ db, body }) => {
 route("PATCH", /^\/api\/admin\/promos\/([^/]+)$/, ({ db, params, body }) => {
   const p = db.admin.promos.find((x) => x.id === params[0]);
   if (!p) throw new ApiError(404, "not_found", "Promo inconnue.");
+  if (roleOverride() === "ambassador" && (body as { openThreshold?: number }).openThreshold !== undefined) {
+    throw new ApiError(403, "forbidden", "Le seuil d'ouverture est réservé à l'administrateur.");
+  }
   Object.assign(p, body);
   p.isOpen = p.memberCount >= p.openThreshold;
   save(db);
