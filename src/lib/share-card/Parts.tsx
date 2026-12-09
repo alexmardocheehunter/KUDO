@@ -1,49 +1,56 @@
-import { PALETTES, SANS, SERIF, type CardPalette } from "./tokens";
+import { buildPalette, SERIF, type CardAccent, type CardPalette } from "./tokens";
 
 /**
  * Briques communes aux cartes. Compatibles satori : `display:flex` partout où il y a plusieurs enfants,
- * styles en ligne, aucune variable CSS.
+ * styles en ligne, aucune variable CSS. Marque « La Voix » (docs/BRANDING.md).
  */
 
-/** Thème clair (beige) par défaut ; le sombre seulement si demandé. */
-export function palette(theme?: "dark" | "light"): CardPalette {
-  return PALETTES[theme ?? "light"] ?? PALETTES.light;
+/** Thème clair (jour) par défaut ; le sombre (nuit) seulement si demandé. Couleur du point : corail sauf demande contraire. */
+export function palette(theme?: "dark" | "light", accent?: CardAccent): CardPalette {
+  return buildPalette(theme === "dark" ? "dark" : "light", accent ?? "corail");
 }
 
-/** Flamme de la marque (dégradé jaune → orange → rouge). `id` unique par carte. */
-export function FlameGlyph({ size, id = "g" }: { size: number; id?: string }) {
+/**
+ * Symbole « K en trois gestes ». Géométrie reprise telle quelle de docs/brand/KUDO-Systeme-de-marque.html (grille de 200,
+ * viewBox « 10 0 200 200 », trait 34/36, point r = 16, branches à ±42,5°) : ne pas la retoucher.
+ * `rings` ajoute trois ondes derrière le point (fixes : une image ne s'anime pas).
+ */
+export function KudoSymbol({ size, p, rings = false, tight = false }: { size: number; p: CardPalette; rings?: boolean; tight?: boolean }) {
+  const box = tight ? "10 11.5 200 177" : "10 0 200 200";
+  const w = tight ? size * (200 / 177) : size;
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 32 32">
-      <defs>
-        <linearGradient id={id} x1="0.3" y1="0" x2="0.7" y2="1">
-          <stop offset="0" stopColor="#F6CB4E" />
-          <stop offset="0.55" stopColor="#ED6636" />
-          <stop offset="1" stopColor="#D9482A" />
-        </linearGradient>
-      </defs>
-      <path
-        fill={`url(#${id})`}
-        d="M16.6 2.2c.5 4.1 2.7 6.9 5.2 9.5 2.4 2.5 4.4 5 4.4 8.6 0 5.6-4.3 9.7-10.2 9.7S5.8 25.9 5.8 20.4c0-2.7 1.1-4.9 2.6-6.6.4 1.7 1.5 3 3.1 3.4-.9-3.5-.1-7.3 2.2-10.6 1.1-1.6 2.1-3 2.9-4.4z"
-      />
-      <path fill="#FFE9A8" opacity="0.85" d="M16.2 17.5c.2 2 1.9 2.9 2.9 4.5.8 1.3.5 3.5-1.2 4.5-2 1.1-4.9.1-5.5-2.2-.5-1.9.6-3.1 1.5-4.1.9-1 2.1-1.5 2.3-2.7z" />
+    <svg xmlns="http://www.w3.org/2000/svg" width={w} height={size} viewBox={box}>
+      {rings && (
+        <>
+          <circle cx="96" cy="100" r="34" fill="none" stroke={p.dot} strokeWidth="3" strokeOpacity="0.55" />
+          <circle cx="96" cy="100" r="54" fill="none" stroke={p.dot} strokeWidth="3" strokeOpacity="0.32" />
+          <circle cx="96" cy="100" r="74" fill="none" stroke={p.dot} strokeWidth="3" strokeOpacity="0.16" />
+        </>
+      )}
+      <rect x="30" y="20" width="36" height="160" rx="18" fill={p.ink} />
+      <circle cx="96" cy="100" r="16" fill={p.dot} />
+      <path d="M132 67L174 28.5" stroke={p.ink} strokeWidth="34" strokeLinecap="round" fill="none" />
+      <path d="M132 133L174 171.5" stroke={p.ink} strokeWidth="34" strokeLinecap="round" fill="none" />
     </svg>
   );
 }
 
-/** Marque « Kudo » : flamme (marque graphique conservée) + nom en serif. */
-export function Wordmark({ p, scale = 1 }: { p: CardPalette; scale?: number }) {
+/**
+ * Logotype KUDO : le K est le symbole, puis U, D, O (même construction que `<KudoLogo/>` : symbole de 0,69 em de haut sur 0,78 em
+ * de large, lettres espacées de 0,04 em). `size` = corps de police en px.
+ */
+export function Wordmark({ p, size = 84 }: { p: CardPalette; size?: number }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 16 * scale }}>
-      <FlameGlyph size={64 * scale} id="wm" />
-      <div style={{ display: "flex", fontFamily: SERIF, fontWeight: 500, fontSize: 56 * scale, color: p.text, letterSpacing: -0.5 }}>Kudo</div>
+    <div style={{ display: "flex", alignItems: "flex-end", color: p.text }}>
+      <div style={{ display: "flex", width: size * 0.78, height: size * 0.69, marginBottom: size * 0.17, marginRight: size * 0.05 }}>
+        <KudoSymbol size={size * 0.69} p={p} tight />
+      </div>
+      <div style={{ display: "flex", fontFamily: SERIF, fontWeight: 400, fontSize: size, lineHeight: 1, letterSpacing: size * 0.04, color: p.text }}>UDO</div>
     </div>
   );
 }
 
-/** Même couleur, opacité nulle : une fin de dégradé en « transparent » (noir) salirait la lueur sur fond clair. */
-const clear = (rgba: string) => rgba.replace(/,\s*[\d.]+\)$/, ",0)");
-
-/** Lueur douce derrière le contenu (dégradés radiaux, sans filtre : rapide à rendre). */
+/** Lueur douce derrière le contenu : le fond de la marque (teinte du thème en jour, lueur en haut à droite en nuit). */
 export function Backdrop({ p }: { p: CardPalette }) {
   return (
     <div
@@ -54,57 +61,104 @@ export function Backdrop({ p }: { p: CardPalette }) {
         width: "100%",
         height: "100%",
         display: "flex",
-        backgroundImage: `radial-gradient(circle at 50% 42%, ${p.glow} 0%, ${clear(p.glow)} 46%), radial-gradient(circle at 85% 8%, ${p.glow2} 0%, ${clear(p.glow2)} 34%)`,
+        backgroundColor: p.bg,
+        backgroundImage: p.bgImage,
       }}
     />
   );
 }
 
-/** Pastille de communauté (contour fin). */
-export function PromoPill({ p, label, size = 38 }: { p: CardPalette; label: string; size?: number }) {
+/** Pastille de communauté (contour fin, point du thème). */
+export function PromoPill({ p, label, size = 36 }: { p: CardPalette; label: string; size?: number }) {
   return (
     <div
       style={{
         display: "flex",
         alignItems: "center",
-        gap: 14,
-        padding: "14px 30px",
+        gap: 16,
+        padding: "16px 34px",
         borderRadius: 999,
         border: `2px solid ${p.border}`,
-        backgroundColor: p.surface,
-        fontFamily: SANS,
-        fontWeight: 500,
+        backgroundColor: p.mode === "light" ? "#FFFFFF" : p.surface,
+        fontFamily: SERIF,
+        fontWeight: 400,
         fontSize: size,
         color: p.text,
         maxWidth: 900,
       }}
     >
-      <div style={{ display: "flex", width: 14, height: 14, borderRadius: 999, backgroundColor: p.flame }} />
+      <div style={{ display: "flex", width: 16, height: 16, borderRadius: 999, backgroundColor: p.dot }} />
       <div style={{ display: "flex" }}>{label}</div>
     </div>
   );
 }
 
-/** Lien d'invitation : bouton jaune plein (le seul accent fort de la carte). */
+/** Lien d'invitation : bouton chocolat plein (jour) ou crème (nuit). La couleur d'action reste réservée au vote. */
 export function LinkButton({ p, link, caption }: { p: CardPalette; link: string; caption: string }) {
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 22 }}>
-      <div style={{ display: "flex", fontFamily: SANS, fontWeight: 500, fontSize: 38, color: p.muted }}>{caption}</div>
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 24 }}>
+      <div style={{ display: "flex", fontFamily: SERIF, fontWeight: 400, fontStyle: "italic", fontSize: 38, color: p.muted, textAlign: "center" }}>{caption}</div>
       <div
         style={{
           display: "flex",
           alignItems: "center",
           padding: "28px 64px",
-          borderRadius: 999,
-          backgroundColor: p.accent,
-          color: p.onAccent,
-          fontFamily: SANS,
+          borderRadius: 28,
+          backgroundColor: p.ink,
+          color: p.onInk,
+          fontFamily: SERIF,
           fontWeight: 700,
-          fontSize: 56,
+          fontSize: 54,
         }}
       >
         {link}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Texte multi-lignes avec UN mot en italique couleur d'accent (« le mot qui compte »). Satori n'accepte pas de texte mêlé à des
+ * éléments dans un conteneur flex : chaque mot est un enfant d'une rangée qui passe à la ligne.
+ * Le mot accentué est le dernier mot d'au moins 4 lettres ; rien n'est accentué si la phrase est trop courte.
+ */
+export function AccentText({
+  text,
+  p,
+  size,
+  lineHeight = 1.12,
+  weight = 400,
+  maxWidth = 912,
+}: {
+  text: string;
+  p: CardPalette;
+  size: number;
+  lineHeight?: number;
+  weight?: 400 | 500 | 700;
+  maxWidth?: number;
+}) {
+  // Un signe de ponctuation isolé (« ? », « ! », « : ») reste collé au mot qui le précède : jamais seul en bout de ligne.
+  const words: { w: string; punct?: string }[] = [];
+  for (const t of text.trim().split(/\s+/).filter(Boolean)) {
+    if (words.length > 0 && /^[?!:;»]+$/u.test(t)) words[words.length - 1].punct = t;
+    else words.push({ w: t });
+  }
+  let accent = -1;
+  for (let i = words.length - 1; i >= 0; i--) {
+    if (words[i].w.replace(/[^\p{L}]/gu, "").length >= 4) {
+      accent = i;
+      break;
+    }
+  }
+  const base = { fontFamily: SERIF, fontWeight: weight, fontSize: size, lineHeight, letterSpacing: -size * 0.01 } as const;
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", maxWidth, columnGap: size * 0.26, rowGap: 0, textAlign: "center" }}>
+      {words.map((it, i) => (
+        <div key={i} style={{ display: "flex" }}>
+          <div style={{ display: "flex", ...base, fontStyle: i === accent ? "italic" : "normal", color: i === accent ? p.accText : p.text }}>{it.w}</div>
+          {it.punct && <div style={{ display: "flex", ...base, marginLeft: size * 0.2, color: p.text }}>{it.punct}</div>}
+        </div>
+      ))}
     </div>
   );
 }

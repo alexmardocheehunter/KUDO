@@ -2,7 +2,8 @@
 
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
-import { FlameMark, Icon } from "@/components/ui/Icon";
+import { KudoMark } from "@/components/ui/Brand";
+import { Icon } from "@/components/ui/Icon";
 import { Sheet, SheetBody } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { copyText } from "@/lib/ui/share";
@@ -18,14 +19,12 @@ import { useApp } from "./AppProvider";
 function AppIconHero({ compact = false }: { compact?: boolean }) {
   return (
     <div className={`relative mx-auto flex items-center justify-center ${compact ? "mb-3 size-20" : "mb-6 size-28"}`}>
-      <span aria-hidden="true" className="a-glow absolute inset-0 rounded-full bg-flame/25 blur-2xl" />
+      <span aria-hidden="true" className="a-glow absolute inset-0 rounded-full bg-dot/25 blur-2xl" />
+      {/* Icône de l'appli : symbole KUDO sur fond blanc, point couleur du thème. */}
       <span
-        className={`a-pop relative flex items-center justify-center border border-line ${compact ? "size-16 rounded-[18px]" : "size-24 rounded-[26px]"}`}
-        style={{ background: "radial-gradient(circle at 50% 58%, #f8e7b0, #f4ede0 70%)" }}
+        className={`a-pop relative flex items-center justify-center border border-line bg-white text-[var(--choc-700)] ${compact ? "size-16 rounded-[var(--r-lg)]" : "size-24 rounded-[var(--r-xl)]"}`}
       >
-        <span className="a-flicker">
-          <FlameMark size={compact ? 38 : 58} />
-        </span>
+        <KudoMark size={compact ? 38 : 58} />
       </span>
     </div>
   );
@@ -34,7 +33,7 @@ function AppIconHero({ compact = false }: { compact?: boolean }) {
 function Benefit({ children }: { children: ReactNode }) {
   return (
     <li className="flex items-start gap-3 text-[16px] leading-snug text-fg">
-      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent">
+      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-acc text-white">
         <Icon name="check" size={15} strokeWidth={2.8} />
       </span>
       {children}
@@ -49,7 +48,7 @@ function IosStepOne() {
     <svg viewBox="0 0 320 120" role="img" aria-label="Safari : appuie sur le bouton Partager, au milieu de la barre du bas" className="w-full">
       <rect x="1" y="1" width="318" height="118" rx="20" fill="var(--surface)" stroke="var(--border)" />
       <rect x="24" y="16" width="272" height="30" rx="15" fill="var(--track)" />
-      <text x="160" y="36" textAnchor="middle" fontSize="13" fill="var(--text-muted)" fontFamily="Inter, sans-serif">
+      <text x="160" y="36" textAnchor="middle" fontSize="13" fill="var(--text-muted)" fontFamily="Georgia, Gelasio, serif">
         Kudo
       </text>
       <line x1="1" y1="62" x2="319" y2="62" stroke="var(--border)" />
@@ -74,14 +73,14 @@ function IosStepTwo() {
   return (
     <svg viewBox="0 0 320 128" role="img" aria-label="Dans le menu, choisis « Sur l'écran d'accueil »" className="w-full">
       <rect x="1" y="1" width="318" height="126" rx="20" fill="var(--surface)" stroke="var(--border)" />
-      <g fontFamily="Inter, sans-serif" fontSize="14" fill="var(--text-muted)">
+      <g fontFamily="Georgia, Gelasio, serif" fontSize="14" fill="var(--text-muted)">
         <text x="20" y="30">Copier</text>
         <text x="20" y="64">Ajouter aux favoris</text>
       </g>
       <line x1="1" y1="40" x2="319" y2="40" stroke="var(--border)" />
       <line x1="1" y1="74" x2="319" y2="74" stroke="var(--border)" />
       <rect x="8" y="80" width="304" height="38" rx="12" fill="var(--accent)" />
-      <text x="20" y="104" fontSize="15" fontWeight="700" fill="var(--on-accent)" fontFamily="Inter, sans-serif">
+      <text x="20" y="104" fontSize="15" fontWeight="700" fill="var(--on-accent)" fontFamily="Georgia, Gelasio, serif">
         Sur l&apos;écran d&apos;accueil
       </text>
       <g stroke="var(--on-accent)" strokeWidth="2.2" fill="none" strokeLinecap="round">
@@ -291,12 +290,12 @@ export function NotifSheet({ open, onClose, onLater, onDone }: { open: boolean; 
         }
       >
         <div className="relative mx-auto mb-6 flex size-28 items-center justify-center">
-          <span aria-hidden="true" className="a-glow absolute inset-0 rounded-full bg-accent/20 blur-2xl" />
-          <span className="a-pop relative flex size-24 items-center justify-center rounded-full border border-line bg-surface text-accent">
-            <Icon name="bell" size={44} className="a-flicker" />
+          <span aria-hidden="true" className="a-glow absolute inset-0 rounded-full bg-dot/20 blur-2xl" />
+          <span className="a-pop relative flex size-24 items-center justify-center rounded-[var(--r-xl)] bg-tint text-acc-text">
+            <Icon name="bell" size={44} />
           </span>
         </div>
-        <h2 className="text-center text-[28px] leading-[1.15] text-fg">Être prévenu(e) d&apos;un nouveau Kudo ?</h2>
+        <h2 className="text-center text-[28px] leading-[32px] text-fg-strong">Être prévenu(e) d&apos;un <em>nouveau Kudo</em> ?</h2>
         <p className="mt-3 mb-5 text-center text-[17px] leading-relaxed text-muted">
           C&apos;est ton choix : rien n&apos;est activé tant que tu ne confirmes pas. Voici ce que tu recevras.
         </p>
@@ -309,18 +308,18 @@ export function NotifSheet({ open, onClose, onLater, onDone }: { open: boolean; 
         </ul>
 
         <div className="fl-card mx-auto flex max-w-sm items-center gap-3 p-3" aria-hidden="true">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-line" style={{ background: "#14120e" }}>
-            <FlameMark size={24} />
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-[var(--choc-700)]">
+            <KudoMark size={24} />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[14px] font-bold text-fg">Kudo</p>
+            <p className="text-[14px] font-bold text-fg-strong">Kudo</p>
             <p className="truncate text-[14px] text-muted">Tu as un nouveau Kudo.</p>
           </div>
           <span className="shrink-0 text-[12px] text-muted">maintenant</span>
         </div>
 
         {(problem || denied) && (
-          <p role="alert" className="mx-auto mt-5 max-w-sm rounded-2xl border border-line p-3 text-[15px] leading-snug text-muted">
+          <p role="alert" className="mx-auto mt-5 max-w-sm rounded-[var(--r)] border border-line p-3 text-[15px] leading-snug text-muted">
             {problem ?? "Les notifications sont bloquées pour ce site. Ouvre les réglages de ton navigateur pour les autoriser."}
           </p>
         )}

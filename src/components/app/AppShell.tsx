@@ -25,9 +25,9 @@ export function ScreenSkeleton() {
     <div aria-busy="true" aria-label="Chargement" className="px-4 pt-6">
       <Skeleton className="h-9 w-44" />
       <Skeleton className="mt-3 h-5 w-64" />
-      <Skeleton className="mt-8 h-36 w-full rounded-[18px]" />
-      <Skeleton className="mt-3 h-20 w-full rounded-[18px]" />
-      <Skeleton className="mt-3 h-20 w-full rounded-[18px]" />
+      <Skeleton className="mt-8 h-36 w-full rounded-[var(--r-lg)]" />
+      <Skeleton className="mt-3 h-20 w-full rounded-[var(--r-lg)]" />
+      <Skeleton className="mt-3 h-20 w-full rounded-[var(--r-lg)]" />
     </div>
   );
 }
@@ -40,7 +40,7 @@ function MemberStatusBanner({ me }: { me: Me }) {
   const status = memberStatus(me);
   if (status.state === "active") return null;
   return (
-    <div role="status" className="fl-card mx-4 mt-3 flex items-start gap-3 rounded-2xl px-4 py-3">
+    <div role="status" className="fl-card mx-4 mt-3 flex items-start gap-3 rounded-[var(--r-lg)] px-4 py-3">
       <Icon name="shield" size={20} className="mt-0.5 shrink-0 text-muted" />
       <p className="min-w-0 text-[15px] leading-snug text-fg">
         {status.state === "quarantined" ? (

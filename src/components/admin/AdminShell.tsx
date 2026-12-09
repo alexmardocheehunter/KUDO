@@ -8,7 +8,8 @@ import { API_MOCKS, api, friendlyError, getMe, isApiError } from "@/lib/api";
 import { AuthFlowError, signInWithGoogle, signOut } from "@/lib/api/auth";
 import { Button } from "@/components/ui/Button";
 import { Card, ErrorState, Skeleton } from "@/components/ui/Display";
-import { FlameMark, GoogleG, Icon, type IconName } from "@/components/ui/Icon";
+import { KudoLogo } from "@/components/ui/Brand";
+import { GoogleG, Icon, type IconName } from "@/components/ui/Icon";
 import { AuthErrorNotice } from "@/components/app/AuthReturn";
 import { useAsync } from "@/lib/ui/hooks";
 import { hardNavigate } from "@/lib/ui/nav";
@@ -39,9 +40,10 @@ const NAV: Array<{ href: string; label: string; icon: IconName; adminOnly: boole
 function Brand() {
   return (
     <div className="flex items-center gap-2.5">
-      <FlameMark size={28} />
-      <span className="font-serif text-[22px] leading-none text-fg">Kudo</span>
-      <span className="rounded-full border border-line px-2 py-0.5 text-[12px] font-medium text-muted">Admin</span>
+      <span className="text-fg-strong">
+        <KudoLogo size={24} />
+      </span>
+      <span className="rounded-[var(--r-sm)] border border-line px-2 py-0.5 text-[12px] text-muted">Admin</span>
     </div>
   );
 }
@@ -134,7 +136,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     return (
       <Frame>
         <Skeleton className="h-8 w-48" />
-        <Skeleton className="mt-8 h-40 w-full rounded-[18px]" />
+        <Skeleton className="mt-8 h-40 w-full rounded-[var(--r-lg)]" />
       </Frame>
     );
   }

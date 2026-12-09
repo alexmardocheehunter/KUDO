@@ -80,8 +80,8 @@ export function ShareCardScreen({ id }: { id: string }) {
       <div className="flex flex-1 items-center justify-center px-8 py-2">
         {flame ? (
           <div className="a-pop relative w-full max-w-[240px]">
-            <span aria-hidden="true" className="a-glow absolute inset-6 -z-10 rounded-[32px] bg-flame/25 blur-3xl" />
-            <div className="relative aspect-[9/16] overflow-hidden rounded-[26px] border border-line bg-surface shadow-2xl">
+            <span aria-hidden="true" className="a-glow absolute inset-6 -z-10 rounded-[32px] bg-dot/25 blur-3xl" />
+            <div className="relative aspect-[9/16] overflow-hidden rounded-[var(--r-xl)] border border-line bg-surface shadow-[var(--shadow-pop)]">
               {!imgLoaded && <Skeleton className="absolute inset-0 rounded-none" />}
               {/* eslint-disable-next-line @next/next/no-img-element -- image générée par le serveur (1080×1920), pas un fichier statique */}
               <img
@@ -96,7 +96,7 @@ export function ShareCardScreen({ id }: { id: string }) {
             </div>
           </div>
         ) : (
-          <Skeleton className="aspect-[9/16] w-full max-w-[240px] rounded-[26px]" />
+          <Skeleton className="aspect-[9/16] w-full max-w-[240px] rounded-[var(--r-xl)]" />
         )}
       </div>
 

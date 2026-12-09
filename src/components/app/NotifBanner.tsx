@@ -23,13 +23,13 @@ export function NotifBanner() {
   if (memberStatus(me).state !== "active" || isSnoozed("notif_banner")) return null;
 
   return (
-    <div className="a-rise fl-card mx-4 mt-3 flex items-center rounded-2xl pr-1 pl-4">
+    <div className="a-rise fl-card mx-4 mt-3 flex items-center rounded-[var(--r-lg)] pr-1 pl-4">
       <button
         type="button"
         onClick={openNotifs}
         className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 text-left transition-transform active:scale-[0.99]"
       >
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-[var(--r)] bg-tint text-acc-text">
           <Icon name="bell" size={20} />
         </span>
         <span className="min-w-0 flex-1 text-[15px] leading-snug text-fg">

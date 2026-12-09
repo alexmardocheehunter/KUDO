@@ -9,6 +9,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { useAsync } from "@/lib/ui/hooks";
+import { prefersReducedMotion } from "@/lib/ui/motion";
 import { memberStatus } from "@/lib/ui/member";
 import { LockedView, MemberStateView, NoCandidatesView, PauseView } from "./PollStates";
 import { NotifBanner } from "./NotifBanner";
@@ -81,9 +82,9 @@ function PollSkeleton() {
     <div aria-busy="true" aria-label="Chargement du sondage" className="px-4 pt-6">
       <Skeleton className="h-2 w-full rounded-full" />
       <Skeleton className="mt-6 h-24 w-full" />
-      <div className="mt-6 grid grid-cols-2 gap-3">
+      <div className="mt-6 flex flex-col gap-2.5">
         {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-[150px] rounded-[20px]" />
+          <Skeleton key={i} className="h-14 rounded-[var(--r)]" />
         ))}
       </div>
     </div>
@@ -107,6 +108,8 @@ function QuestionView({
   const [removed, setRemoved] = useState<string[]>([]);
   const [menuFor, setMenuFor] = useState<Candidate | null>(null);
   const [shuffleKey, setShuffleKey] = useState(0);
+  /** Sortie de la question (350 ms) : elle part à gauche, la suivante arrive par la droite. */
+  const [leaving, setLeaving] = useState(false);
   const lock = useRef(false);
 
   const { question, candidates, index, total, sessionId } = state;
@@ -118,19 +121,25 @@ function QuestionView({
       setBusy(true);
       try {
         const base = { sessionId, questionId: question.id };
-        // Le vote laisse le temps à l'animation (flamme qui s'envole) avant la question suivante.
+        // Le vote laisse le temps au remplissage de l'option et au point qui s'allume (ondes) avant la question suivante.
+        const reduced = prefersReducedMotion();
         const [next] = await Promise.all([
           answer({ ...base, ...req }),
-          req.action === "vote" ? sleep(750) : req.action === "skip" ? sleep(120) : Promise.resolve(),
+          req.action === "vote" ? sleep(reduced ? 300 : 620) : req.action === "skip" ? sleep(120) : Promise.resolve(),
         ]);
         if (req.action === "shuffle") {
           setRemoved([]);
           setShuffleKey((k) => k + 1);
+        } else if (!reduced) {
+          setLeaving(true);
+          await sleep(350);
         }
         onState(next);
+        setLeaving(false);
         setSelected(null);
       } catch (e) {
         setSelected(null);
+        setLeaving(false);
         toast(friendlyError(e));
         onResync();
       } finally {
@@ -144,6 +153,8 @@ function QuestionView({
   const choose = (c: Candidate) => {
     if (lock.current || removed.includes(c.userId)) return;
     setSelected(c.userId);
+    // Retour tactile léger quand l'appareil le permet (jamais obligatoire).
+    if (typeof navigator !== "undefined" && "vibrate" in navigator && !prefersReducedMotion()) navigator.vibrate(12);
     void send({ action: "vote", candidateId: c.userId });
   };
 
@@ -154,18 +165,24 @@ function QuestionView({
           <p className="fl-label" aria-live="polite">
             Question {index}/{total}
           </p>
-          <Pill>{THEME_LABEL[question.theme] ?? question.theme}</Pill>
+          {selected ? (
+            <Pill tone="success">
+              <Icon name="check" size={13} /> Vote enregistré
+            </Pill>
+          ) : (
+            <Pill>{THEME_LABEL[question.theme] ?? question.theme}</Pill>
+          )}
         </div>
         <ProgressTicks index={index} total={total} />
       </div>
 
       {/* La clé relance l'animation d'entrée à chaque nouvelle question. */}
-      <div key={`${sessionId}-${index}`} className="a-slide flex flex-1 flex-col">
-        <h1 className="px-4 pt-5 pb-5 text-[30px] leading-[1.15] text-balance text-fg">{question.text}</h1>
+      <div key={`${sessionId}-${index}`} className={`${leaving ? "a-q-out" : "a-q-in"} flex flex-1 flex-col`}>
+        <h1 className="px-4 pt-6 pb-5 text-[28px] leading-[32px] text-balance text-fg-strong">{question.text}</h1>
 
-        <div key={shuffleKey} className="grid grid-cols-2 gap-3 px-4" role="group" aria-label="Choisis un prénom">
+        <div key={shuffleKey} className="flex flex-col gap-2.5 px-4" role="group" aria-label="Choisis un prénom">
           {candidates.map((c, i) => (
-            <CandidateCard
+            <CandidateRow
               key={c.userId}
               candidate={c}
               index={i}
@@ -214,13 +231,13 @@ function ProgressTicks({ index, total }: { index: number; total: number }) {
       aria-valuemin={1}
       aria-valuemax={total}
       aria-valuenow={index}
-      className="mt-3 flex gap-1"
+      className="mt-3 flex gap-1.5"
     >
       {Array.from({ length: total }, (_, i) => (
         <span
           key={i}
-          className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
-            i + 1 < index ? "bg-flame" : i + 1 === index ? "bg-fg" : "bg-track"
+          className={`h-1.5 flex-1 rounded-full transition-colors duration-[320ms] ${
+            i + 1 < index ? "bg-ink" : i + 1 === index ? "bg-acc" : "bg-track"
           }`}
         />
       ))}
@@ -228,9 +245,9 @@ function ProgressTicks({ index, total }: { index: number; total: number }) {
   );
 }
 
-/* ───────── Carte d'un prénom ───────── */
+/* ───────── Option : une ligne par prénom (remplissage de gauche à droite, coche qui rebondit, ondes au vote) ───────── */
 
-function CandidateCard({
+function CandidateRow({
   candidate,
   index,
   state,
@@ -247,37 +264,46 @@ function CandidateCard({
 }) {
   if (state === "removed") {
     return (
-      <div className="a-fade flex min-h-[150px] flex-col items-center justify-center rounded-[20px] border border-dashed border-line px-3 text-center text-[14px] text-muted">
-        <Icon name="check" size={20} className="mb-1" />
+      <div className="a-fade flex h-14 items-center gap-2 rounded-[var(--r)] border border-dashed border-line px-4 text-[15px] text-muted">
+        <Icon name="check" size={18} />
         Plus dans tes tirages
       </div>
     );
   }
   return (
-    <div className="a-pop a-stagger relative" style={{ "--i": index } as CSSProperties}>
+    <div className="a-rise a-stagger relative flex items-center gap-2" style={{ "--i": index } as CSSProperties}>
       <button
         type="button"
         onClick={onChoose}
         disabled={disabled}
+        aria-pressed={state === "selected"}
         aria-label={`Choisir ${candidate.displayName}`}
-        className={`fl-card relative flex min-h-[150px] w-full flex-col items-center justify-center overflow-hidden px-2 pt-4 pb-3 text-center transition-[opacity,border-color,background-color] duration-200 active:scale-[0.98] ${
-          state === "selected" ? "a-choose !border-accent bg-accent/10" : ""
-        } ${state === "faded" ? "opacity-40" : ""}`}
+        className={`fl-opt flex h-14 min-w-0 flex-1 items-center gap-3 rounded-[var(--r)] px-3.5 text-left text-[17px] text-fg-strong ${
+          state === "faded" ? "opacity-50" : ""
+        }`}
       >
-        <Avatar name={candidate.displayName} size={68} />
-        <span className="mt-3 max-w-full truncate text-[18px] leading-tight font-bold text-fg">{candidate.displayName}</span>
-        {state === "selected" && (
-          <span aria-hidden="true" className="a-fly pointer-events-none absolute top-1/2 left-1/2 -ml-5 -mt-5 text-flame">
-            <Icon name="flame" size={40} filled />
-          </span>
-        )}
+        <Avatar name={candidate.displayName} size={34} />
+        <span className="min-w-0 flex-1 truncate">{candidate.displayName}</span>
+        <span aria-hidden="true" className="fl-opt-chk flex size-6 shrink-0 items-center justify-center rounded-full bg-acc text-white">
+          <Icon name="check" size={14} strokeWidth={2.8} />
+        </span>
       </button>
+      {/* Vote confirmé : le point s'allume au niveau de la coche et 3 ondes concentriques s'en échappent (une seule fois). */}
+      {state === "selected" && (
+        <span aria-hidden="true" className="pointer-events-none absolute top-1/2 -mt-[60px]" style={{ right: 18 }}>
+          <span className="fl-burst go block">
+            <i className="wv" />
+            <i className="wv" />
+            <i className="wv" />
+          </span>
+        </span>
+      )}
       <button
         type="button"
         onClick={onMenu}
         disabled={disabled}
         aria-label={`Options pour ${candidate.displayName} : je connais, je ne connais pas, signaler`}
-        className="absolute top-0 right-0 flex size-11 items-center justify-center rounded-full text-muted active:text-fg"
+        className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:text-fg active:text-fg"
       >
         <Icon name="more" size={20} />
       </button>

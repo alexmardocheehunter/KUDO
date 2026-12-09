@@ -7,6 +7,7 @@ import type { PromoPublic } from "@/lib/contracts/types";
 import { friendlyError, isApiError, join } from "@/lib/api";
 import { ensureAnonymousSession, AuthFlowError, TURNSTILE_SITE_KEY } from "@/lib/api/auth";
 import { Button, IconButton } from "@/components/ui/Button";
+import { KudoLogo } from "@/components/ui/Brand";
 import { Checkbox, TextField } from "@/components/ui/Form";
 import { TurnstileWidget } from "./Turnstile";
 
@@ -69,12 +70,18 @@ export function ProfileForm({ code, promo }: { code: string; promo: PromoPublic 
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col px-5 pt-4 pb-6">
-      <div className="-ml-3 flex items-center">
+      <div className="-ml-3 flex items-center justify-between">
         <IconButton icon="chevron-left" label="Retour" onClick={() => router.back()} />
+        <span className="mr-1 text-fg-strong">
+          <KudoLogo size={30} />
+        </span>
       </div>
 
       <div className="a-rise mt-3">
-        <h1 className="text-[34px] leading-[1.1] text-fg">Ton prénom, et c&apos;est parti</h1>
+        <p className="text-[17px] text-acc-text italic">La hype se vote ici.</p>
+        <h1 className="mt-2 text-[34px] leading-[1.1] text-balance text-fg-strong">
+          Ton prénom, et <em>c&apos;est parti</em>
+        </h1>
         {promo && (
           <p className="mt-2 text-[16px] text-muted">
             Tu rejoins <span className="font-medium text-fg">{promo.filiere} {promo.niveau}</span> · {promo.etablissement}
@@ -114,7 +121,7 @@ export function ProfileForm({ code, promo }: { code: string; promo: PromoPublic 
 
         <div className="mt-auto pt-8">
           {errors.form && (
-            <p role="alert" className="mb-3 rounded-2xl border border-danger px-4 py-3 text-[15px] text-danger">
+            <p role="alert" className="mb-3 rounded-[var(--r)] bg-danger-bg px-4 py-3 text-[15px] text-danger">
               {errors.form}
             </p>
           )}

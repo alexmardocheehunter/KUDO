@@ -11,18 +11,20 @@ export function Pill({
   className = "",
 }: {
   children: ReactNode;
-  tone?: "default" | "accent" | "flame" | "danger" | "success";
+  /** default = badge à contour ; accent = encre (« Ambassadeur ») ; flame = « Nouveau » (teinte du thème) ; ok = « Vote enregistré ». */
+  tone?: "default" | "accent" | "flame" | "danger" | "success" | "warning";
   className?: string;
 }) {
   const tones = {
-    default: "border border-line text-muted",
-    accent: "bg-accent text-on-accent border border-transparent font-medium",
-    flame: "border border-flame text-fg",
-    danger: "border border-danger text-danger",
-    success: "border border-success text-success",
+    default: "border border-line text-fg",
+    accent: "bg-ink text-on-ink border border-transparent",
+    flame: "bg-tint text-acc-text border border-transparent",
+    danger: "bg-danger-bg text-danger border border-transparent",
+    success: "bg-success-bg text-success border border-transparent",
+    warning: "bg-warning-bg text-warning border border-transparent",
   } as const;
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-[13px] leading-6 whitespace-nowrap ${tones[tone]} ${className}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-[8px] px-3 py-[7px] text-[13px] leading-none whitespace-nowrap ${tones[tone]} ${className}`}>
       {children}
     </span>
   );
@@ -49,14 +51,14 @@ export function Card({
 }
 
 export function SectionLabel({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <h2 className={`fl-label !font-sans ${className}`}>{children}</h2>;
+  return <h2 className={`fl-label ${className}`}>{children}</h2>;
 }
 
 /* ───────── Barre de progression (rail + barre) : voir ScoreBar.tsx ───────── */
 
 export { ScoreBar };
 
-/* ───────── Avatar graphique (initiale sur pastille chaude, aucune photo) ───────── */
+/* ───────── Avatar graphique (initiale italique sur pastille chaude, aucune photo) ───────── */
 
 function hueFromName(name: string): number {
   let h = 0;
@@ -72,8 +74,8 @@ export function Avatar({ name, size = 48, className = "" }: { name: string; size
   return (
     <span
       aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-bold ${className}`}
-      style={{ ...style, background: `linear-gradient(135deg, hsl(${hue} 62% 38%), hsl(${(hue + 22) % 360} 58% 26%))`, color: "#fff1d6" }}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full italic ${className}`}
+      style={{ ...style, background: `linear-gradient(135deg, hsl(${hue} 52% 36%), hsl(${(hue + 18) % 360} 48% 24%))`, color: "#ffffff" }}
     >
       {initial}
     </span>
@@ -101,10 +103,10 @@ export function EmptyState({
 }) {
   return (
     <div className="a-fade mx-auto flex max-w-sm flex-col items-center px-6 py-12 text-center">
-      <span className="mb-5 flex size-14 items-center justify-center rounded-full border border-line text-flame">
+      <span className="mb-5 flex size-14 items-center justify-center rounded-[var(--r-lg)] bg-tint text-fg-strong">
         <Icon name={icon} size={28} />
       </span>
-      <h2 className="text-[26px] leading-[1.15] text-fg">{title}</h2>
+      <h2 className="text-[28px] leading-[1.15] text-fg-strong">{title}</h2>
       {children && <div className="mt-3 text-[17px] leading-relaxed text-muted">{children}</div>}
       {action && <div className="mt-6 w-full">{action}</div>}
     </div>
@@ -120,10 +122,10 @@ export function ErrorState({
 }) {
   return (
     <div role="alert" className="a-fade mx-auto flex max-w-sm flex-col items-center px-6 py-12 text-center">
-      <span className="mb-5 flex size-14 items-center justify-center rounded-full border border-line text-danger">
+      <span className="mb-5 flex size-14 items-center justify-center rounded-[var(--r-lg)] bg-danger-bg text-danger">
         <Icon name="alert" size={28} />
       </span>
-      <h2 className="text-[24px] leading-[1.15] text-fg">Petit souci</h2>
+      <h2 className="text-[24px] leading-[1.15] text-fg-strong">Petit souci</h2>
       <p className="mt-3 text-[17px] leading-relaxed text-muted">{message}</p>
       {onRetry && (
         <div className="mt-6">
@@ -136,7 +138,7 @@ export function ErrorState({
   );
 }
 
-/** En-tête d'écran : titre serif + sous-titre muet, action à droite (cf. capture « Sujets »). */
+/** En-tête d'écran : titre en Georgia + sous-titre atténué, action à droite. */
 export function ScreenHeader({
   title,
   subtitle,
@@ -151,7 +153,7 @@ export function ScreenHeader({
   return (
     <header className="flex items-start justify-between gap-3 px-4 pt-5 pb-3">
       <div className="min-w-0">
-        <Tag className="text-[32px] leading-[1.1] text-fg">{title}</Tag>
+        <Tag className="text-[34px] leading-[1.08] text-fg-strong">{title}</Tag>
         {subtitle && <p className="mt-1 text-[17px] text-muted">{subtitle}</p>}
       </div>
       {action && <div className="shrink-0 pt-1">{action}</div>}

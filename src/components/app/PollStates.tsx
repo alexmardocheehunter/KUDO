@@ -6,7 +6,8 @@ import type { InviteInfo, PromoPublic } from "@/lib/contracts/types";
 import { promoCounterCardUrl, siteUrl } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
 import { Card, EmptyState, ScreenHeader } from "@/components/ui/Display";
-import { FlameMark, Icon } from "@/components/ui/Icon";
+import { KudoMark } from "@/components/ui/Brand";
+import { Icon } from "@/components/ui/Icon";
 import { ScoreBar } from "@/components/ui/ScoreBar";
 import { useToast } from "@/components/ui/Toast";
 import { useAsync, useInterval, useNow } from "@/lib/ui/hooks";
@@ -52,12 +53,12 @@ export function LockedView({ promo, onPoll }: { promo: PromoPublic; onPoll: () =
       <NotifBanner />
       <div className="flex-1 px-4 pt-2">
         <Card className="relative overflow-hidden px-5 py-7 text-center">
-          <span aria-hidden="true" className="a-glow pointer-events-none absolute -top-10 left-1/2 size-48 -translate-x-1/2 rounded-full bg-flame/20 blur-3xl" />
+          <span aria-hidden="true" className="a-glow pointer-events-none absolute -top-10 left-1/2 size-48 -translate-x-1/2 rounded-full bg-dot/20 blur-3xl" />
           <div className="relative">
-            <span className="a-flicker mx-auto mb-2 inline-block">
-              <FlameMark size={56} />
+            <span className="mx-auto mb-2 inline-block text-fg-strong">
+              <KudoMark size={56} animate />
             </span>
-            <p key={promo.memberCount} className="a-count-pop fl-tabular font-serif text-[72px] leading-none font-medium text-fg">
+            <p key={promo.memberCount} className="a-count-pop fl-tabular text-[72px] leading-none text-fg-strong">
               {promo.memberCount}
               <span className="text-muted">/{promo.openThreshold}</span>
             </p>
@@ -121,14 +122,17 @@ export function PauseView({ resumeAt, invite, onPoll }: { resumeAt: string; invi
 
   return (
     <div className="a-fade flex min-h-[calc(100dvh-4rem)] flex-col">
-      <ScreenHeader title="Session terminée" subtitle="Bien joué : tes choix sont enregistrés." />
+      <ScreenHeader title="Séance terminée" subtitle="Tu fais sensation. Tes votes sont enregistrés." />
       <NotifBanner />
       <div className="flex-1 space-y-3 px-4 pt-2">
         <Card className="relative overflow-hidden py-7 text-center">
-          <span aria-hidden="true" className="a-glow pointer-events-none absolute -top-12 left-1/2 size-44 -translate-x-1/2 rounded-full bg-accent/15 blur-3xl" />
-          <p className="fl-label relative">Prochaine session dans</p>
+          <span aria-hidden="true" className="a-glow pointer-events-none absolute -top-12 left-1/2 size-44 -translate-x-1/2 rounded-full bg-dot/20 blur-3xl" />
+          <span className="relative mx-auto mb-3 inline-block text-fg-strong">
+            <KudoMark size={44} animate rings />
+          </span>
+          <p className="fl-label relative">Prochaine séance dans</p>
           <p
-            className="fl-tabular relative mt-2 font-serif text-[64px] leading-none font-medium text-fg"
+            className="fl-tabular relative mt-2 text-[64px] leading-none text-fg-strong"
             role="timer"
             aria-live="off"
             aria-label={remaining === null ? "Compte à rebours" : `Prochaine session dans ${formatCountdown(remaining)}`}
@@ -136,18 +140,18 @@ export function PauseView({ resumeAt, invite, onPoll }: { resumeAt: string; invi
             {remaining === null ? "--:--" : formatCountdown(remaining)}
           </p>
           <p className="relative mt-3 flex items-center justify-center gap-2 text-[15px] text-muted">
-            <Icon name="clock" size={16} /> {waiting ? "On vérifie que la session est prête…" : "Reviens ici à la fin du compte à rebours"}
+            <Icon name="clock" size={16} /> {waiting ? "On vérifie que la séance est prête…" : "Reviens ici à la fin du compte à rebours"}
           </p>
         </Card>
 
         <Card>
-          <h2 className="text-[22px] leading-tight text-fg">Invite des membres dans ta communauté</h2>
+          <h2 className="text-[22px] leading-[26px] text-fg-strong italic">Invite ta communauté</h2>
           <p className="mt-1 text-[15px] leading-snug text-muted">
             Plus ta communauté est active, plus il y a de Kudos à donner et à recevoir. Inviter ne raccourcit pas l&apos;attente.
           </p>
           {invite.joinedCount > 0 && (
             <p className="mt-3 flex items-center gap-2 text-[15px] font-medium text-fg">
-              <Icon name="users" size={18} className="text-flame" />
+              <Icon name="users" size={18} className="text-acc-text" />
               {invite.joinedCount} {plural(invite.joinedCount, "inscrit", "inscrits")} avec ton lien
             </p>
           )}
@@ -160,8 +164,8 @@ export function PauseView({ resumeAt, invite, onPoll }: { resumeAt: string; invi
 
         {me.flamesTotal > 0 && (
           <Link href="/flammes" className="fl-card flex min-h-14 items-center gap-3 px-4 py-3 transition-transform active:scale-[0.99]">
-            <span className="flex size-10 items-center justify-center rounded-full bg-flame/15 text-flame">
-              <Icon name="flame" size={22} filled />
+            <span className="flex size-10 items-center justify-center rounded-[var(--r)] bg-tint text-fg-strong">
+              <Icon name="flame" size={22} />
             </span>
             <span className="flex-1 text-[16px] font-medium text-fg">
               Voir mes Kudos{me.flamesUnread > 0 ? ` (${me.flamesUnread} ${plural(me.flamesUnread, "nouveau", "nouveaux")})` : ""}

@@ -6,7 +6,8 @@ import type { Me, PromoPublic } from "@/lib/contracts/types";
 import { friendlyError, getMe, getPromoByInvite, isApiError } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
 import { Card, ErrorState, Pill } from "@/components/ui/Display";
-import { FlameMark, Icon } from "@/components/ui/Icon";
+import { KudoLogo, KudoMark } from "@/components/ui/Brand";
+import { Icon } from "@/components/ui/Icon";
 import { ScoreBar } from "@/components/ui/ScoreBar";
 import { useAsync } from "@/lib/ui/hooks";
 import { plural } from "@/lib/ui/format";
@@ -52,15 +53,14 @@ export function InviteHero({ code, initialPromo }: { code: string; initialPromo:
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-[480px] flex-col px-5 pt-8 pb-6">
-      <div className="a-rise flex items-center gap-2">
-        <FlameMark size={30} />
-        <span className="font-serif text-[24px] font-medium text-fg">Kudo</span>
+      <div className="flex items-center">
+        <KudoLogo size={34} animate />
       </div>
 
       <div className="a-rise a-stagger mt-9" style={{ "--i": 1 } as CSSProperties}>
         <p className="fl-label">Tu es invité(e) dans</p>
-        <h1 className="mt-2 text-[36px] leading-[1.08] text-balance text-fg">
-          {promo.filiere} {promo.niveau}
+        <h1 className="mt-2 text-[40px] leading-[1.08] text-balance text-fg-strong">
+          {promo.filiere} <em>{promo.niveau}</em>
         </h1>
         <p className="mt-2 text-[17px] text-muted">
           {promo.etablissement} · {promo.annee}
@@ -68,7 +68,7 @@ export function InviteHero({ code, initialPromo }: { code: string; initialPromo:
         {promo.ambassadorName && (
           <p className="mt-3">
             <Pill tone="accent">
-              <Icon name="flame" size={14} filled /> Ambassadeur : {promo.ambassadorName}
+              <KudoMark size={14} ink="currentColor" /> Ambassadeur : {promo.ambassadorName}
             </Pill>
           </p>
         )}
@@ -77,7 +77,7 @@ export function InviteHero({ code, initialPromo }: { code: string; initialPromo:
       <Card className="a-rise a-stagger relative mt-8 overflow-hidden px-5 py-6" style={{ "--i": 2 } as CSSProperties}>
         {open ? (
           <div className="flex items-center gap-4">
-            <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-flame/15 text-flame">
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-[var(--r-lg)] bg-tint text-acc-text">
               <Icon name="users" size={28} />
             </span>
             <div>
@@ -92,8 +92,8 @@ export function InviteHero({ code, initialPromo }: { code: string; initialPromo:
                 {promo.memberCount}
                 <span className="text-muted">/{promo.openThreshold}</span>
               </p>
-              <span className="a-flicker mb-1">
-                <FlameMark size={40} />
+              <span className="mb-1 text-fg-strong">
+                <KudoMark size={40} rings animate />
               </span>
             </div>
             <div className="mt-4">
@@ -113,7 +113,7 @@ export function InviteHero({ code, initialPromo }: { code: string; initialPromo:
           ["user-plus", "Réservé aux 18 ans et plus"],
         ].map(([icon, label], i) => (
           <li key={label} className="a-rise a-stagger flex items-center gap-3 text-[16px] text-fg" style={{ "--i": i + 3 } as CSSProperties}>
-            <Icon name={icon as "shield" | "flame" | "user-plus"} size={20} className="shrink-0 text-flame" />
+            <Icon name={icon as "shield" | "flame" | "user-plus"} size={20} className={`shrink-0 ${icon === "flame" ? "" : "text-acc-text"}`} />
             {label}
           </li>
         ))}
@@ -152,7 +152,7 @@ export function InviteSkeleton() {
       <div className="fl-skeleton mt-10 h-5 w-40" />
       <div className="fl-skeleton mt-3 h-10 w-64" />
       <div className="fl-skeleton mt-3 h-5 w-52" />
-      <div className="fl-skeleton mt-8 h-40 w-full rounded-[18px]" />
+      <div className="fl-skeleton mt-8 h-40 w-full rounded-[var(--r-lg)]" />
       <div className="mt-auto pb-6 pt-8">
         <div className="fl-skeleton h-12 w-full rounded-full" />
       </div>

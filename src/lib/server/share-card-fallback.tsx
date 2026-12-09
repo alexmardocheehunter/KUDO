@@ -11,8 +11,9 @@ const W = 1080;
 const H = 1920;
 
 const COLORS = {
-  dark: { bg: "#0E0D0B", text: "#FAFAF2", muted: "#A9A697", accent: "#F6CB4E", onAccent: "#0E0D0B", flame: "#ED6636" },
-  light: { bg: "#F4EDE0", text: "#1A1814", muted: "#6B665A", accent: "#F6CB4E", onAccent: "#1A1814", flame: "#ED6636" },
+  // Marque « La Voix » : chocolat, point corail (voir src/lib/share-card/tokens.ts)
+  dark: { bg: "#1A110D", text: "#F7F1EC", muted: "#C9B6A8", accent: "#BD5034", onAccent: "#FFFFFF", flame: "#E0704F" },
+  light: { bg: "#FFFFFF", text: "#3B231A", muted: "#6E4A3A", accent: "#BD5034", onAccent: "#FFFFFF", flame: "#E0704F" },
 } as const;
 
 function Frame({ theme, children }: { theme: "dark" | "light"; children: React.ReactNode }) {

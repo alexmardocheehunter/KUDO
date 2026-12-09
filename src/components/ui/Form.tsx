@@ -24,7 +24,7 @@ export function Segmented<T extends string | number>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={`inline-flex max-w-full rounded-full border border-line bg-transparent p-1 ${className}`}
+      className={`inline-flex max-w-full rounded-full border border-line bg-surface p-[3px] ${className}`}
     >
       {options.map((o) => {
         const active = o.value === value;
@@ -36,9 +36,9 @@ export function Segmented<T extends string | number>({
             aria-checked={active}
             aria-label={o.ariaLabel}
             onClick={() => onChange(o.value)}
-            className={`flex-1 rounded-full px-4 font-medium whitespace-nowrap transition-colors duration-150 ${
+            className={`flex-1 rounded-full px-4 whitespace-nowrap transition-colors duration-[180ms] ${
               size === "md" ? "h-11 min-w-11 text-[15px]" : "h-11 text-[13px]"
-            } ${active ? "fl-accent-edge bg-accent text-on-accent" : "text-muted hover:text-fg"}`}
+            } ${active ? "bg-ink text-on-ink" : "text-muted hover:text-fg"}`}
           >
             {o.label}
           </button>
@@ -69,21 +69,14 @@ export function Switch({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors duration-200 before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] disabled:opacity-50 ${
-        checked ? "fl-accent-edge border-transparent bg-accent" : "border-line-strong bg-track"
+      className={`fl-switch relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors duration-[320ms] before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] disabled:opacity-50 ${
+        checked ? "border-transparent bg-acc" : "border-line-strong bg-track"
       }`}
-    >
-      <span
-        aria-hidden="true"
-        className={`absolute left-1 size-6 rounded-full transition-transform duration-200 ${
-          checked ? "translate-x-6 bg-on-accent" : "translate-x-0 bg-muted"
-        }`}
-      />
-    </button>
+    />
   );
 }
 
-/* ───────── Case à cocher (style capture : carré jaune + coche) ───────── */
+/* ───────── Case à cocher (carré arrondi, coche blanche sur l'accent du thème) ───────── */
 
 export function Checkbox({
   checked,
@@ -107,8 +100,8 @@ export function Checkbox({
       />
       <span
         aria-hidden="true"
-        className={`flex size-7 shrink-0 items-center justify-center rounded-lg border transition-colors peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--focus)] ${
-          checked ? "fl-accent-edge border-transparent bg-accent text-on-accent" : error ? "border-danger bg-transparent" : "border-line-strong bg-transparent"
+        className={`flex size-7 shrink-0 items-center justify-center rounded-[8px] border transition-colors duration-[180ms] peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--focus)] ${
+          checked ? "border-transparent bg-acc text-white" : error ? "border-danger bg-card" : "border-line-strong bg-card"
         }`}
       >
         {checked && <Icon name="check" size={18} strokeWidth={2.6} />}
@@ -131,15 +124,15 @@ export function TextField({
   const describedBy = error ? `${id}-err` : hint ? `${id}-hint` : undefined;
   return (
     <div className={className}>
-      <label htmlFor={id} className="fl-label mb-2 block">
+      <label htmlFor={id} className="mb-2 block text-[15px] text-fg-strong">
         {label}
       </label>
       <input
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={`h-12 w-full rounded-full border bg-transparent px-5 text-[17px] text-fg outline-none transition-colors placeholder:text-muted focus-visible:border-[var(--focus)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] ${
-          error ? "border-danger" : "border-line"
+        className={`h-[52px] w-full rounded-[var(--r)] border bg-card px-4 text-[17px] text-fg outline-none transition-[border-color,box-shadow] duration-[180ms] placeholder:text-muted/70 focus-visible:border-acc focus-visible:shadow-[0_0_0_4px_rgb(var(--acc-rgb)/0.18)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] ${
+          error ? "border-danger" : "border-faint"
         }`}
         {...rest}
       />

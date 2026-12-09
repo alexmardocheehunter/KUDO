@@ -22,7 +22,7 @@ export function AuthErrorNotice({ context = "player", className = "" }: { contex
   const { code, dismiss } = useAuthError();
   if (!code) return null;
   return (
-    <div role="alert" className={`fl-card flex items-start gap-3 rounded-2xl px-4 py-3 ${className}`}>
+    <div role="alert" className={`fl-card flex items-start gap-3 rounded-[var(--r-lg)] px-4 py-3 ${className}`}>
       <Icon name="alert" size={20} className="mt-0.5 shrink-0 text-danger" />
       <p className="min-w-0 flex-1 text-[15px] leading-snug text-fg">{authErrorMessage(code, context)}</p>
       <button

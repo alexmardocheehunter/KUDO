@@ -225,7 +225,7 @@ export function Dashboard() {
       ) : !kpis.data ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true" aria-label="Chargement">
           {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-52 rounded-[18px]" />
+            <Skeleton key={i} className="h-52 rounded-[var(--r-lg)]" />
           ))}
         </div>
       ) : (

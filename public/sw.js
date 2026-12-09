@@ -6,7 +6,7 @@
  *   On ne met JAMAIS en cache /api, /auth ni les pages (données personnelles, sessions).
  * Noms de caches conservés (préfixe « flamme- », identifiant technique) ; VERSION change pour rafraîchir la page hors connexion.
  */
-const VERSION = "v3";
+const VERSION = "v4";
 const SHELL_CACHE = `flamme-shell-${VERSION}`;
 const STATIC_CACHE = `flamme-static-${VERSION}`;
 const SHELL_FILES = ["/offline.html", "/icons/icon-192.png"];

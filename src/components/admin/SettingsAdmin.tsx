@@ -263,8 +263,8 @@ export function SettingsAdmin() {
         <ErrorState message={friendlyError(settings.error)} onRetry={settings.reload} />
       ) : !settings.data ? (
         <div className="space-y-3" aria-busy="true" aria-label="Chargement">
-          <Skeleton className="h-56 rounded-[18px]" />
-          <Skeleton className="h-56 rounded-[18px]" />
+          <Skeleton className="h-56 rounded-[var(--r-lg)]" />
+          <Skeleton className="h-56 rounded-[var(--r-lg)]" />
         </div>
       ) : (
         <SettingsForm key={JSON.stringify(settings.data)} initial={settings.data} onSaved={(s) => settings.mutate(() => s)} />

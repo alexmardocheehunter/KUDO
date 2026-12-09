@@ -30,7 +30,7 @@ export function SecureAccountCard({ primary = false, next = "/reglages" }: { pri
   if (!me.isAnonymous) {
     return (
       <div className="fl-card flex items-center gap-3 p-4">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-line text-success">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-[var(--r)] bg-success-bg text-success">
           <Icon name="shield" size={22} />
         </span>
         <div>
@@ -75,11 +75,11 @@ export function SecureAccountCard({ primary = false, next = "/reglages" }: { pri
   return (
     <section className="fl-card p-4" aria-labelledby="secure-title">
       <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-flame/15 text-flame">
-          <Icon name="flame" size={22} filled />
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-[var(--r)] bg-tint text-fg-strong">
+          <Icon name="flame" size={22} />
         </span>
         <div className="min-w-0">
-          <h2 id="secure-title" className="text-[22px] leading-tight text-fg">
+          <h2 id="secure-title" className="text-[22px] leading-[26px] text-fg-strong italic">
             Sécuriser mon compte
           </h2>
           <p className="mt-1 text-[15px] leading-snug text-muted">

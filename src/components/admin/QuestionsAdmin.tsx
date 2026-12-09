@@ -249,7 +249,7 @@ export function QuestionsAdmin() {
         ) : !list.data ? (
           <div className="space-y-2" aria-busy="true" aria-label="Chargement">
             {Array.from({ length: 5 }, (_, i) => (
-              <Skeleton key={i} className="h-16 rounded-[18px]" />
+              <Skeleton key={i} className="h-16 rounded-[var(--r-lg)]" />
             ))}
           </div>
         ) : visible.length === 0 ? (

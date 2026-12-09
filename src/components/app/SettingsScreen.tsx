@@ -15,12 +15,18 @@ import { memberStatus } from "@/lib/ui/member";
 import { hardNavigate } from "@/lib/ui/nav";
 import { usePlatform } from "@/lib/ui/platform";
 import { disablePush, useNotifPermission } from "@/lib/ui/pwa";
-import { useTheme, type ThemeMode } from "@/lib/ui/theme";
+import { useTheme, type AccentTheme, type ThemeMode } from "@/lib/ui/theme";
 import { useApp } from "./AppProvider";
 import { useMe } from "./AppShell";
 import { usePrompts } from "./PromptProvider";
 import { SecureAccountCard } from "./SecureAccountCard";
 import { useInviteShare } from "./useInviteShare";
+
+const ACCENT_CHOICES: Array<{ id: AccentTheme; label: string; dot: string }> = [
+  { id: "corail", label: "Corail", dot: "#e0704f" },
+  { id: "bleu", label: "Bleu", dot: "#3d78e0" },
+  { id: "rose", label: "Rose", dot: "#e0558a" },
+];
 
 function Row({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
   return (
@@ -51,7 +57,7 @@ export function SettingsScreen() {
   const permission = useNotifPermission();
   const { openInstall, openNotifs } = usePrompts();
   const { invite, share, copy, sharing } = useInviteShare();
-  const { mode, setMode } = useTheme();
+  const { mode, setMode, accent, setAccent } = useTheme();
 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -167,7 +173,7 @@ export function SettingsScreen() {
                 </>
               )}
             </p>
-            <p className="mt-3 truncate rounded-full border border-line px-4 py-2.5 text-[15px] font-medium text-fg">
+            <p className="mt-3 truncate rounded-[var(--r)] border border-line bg-surface px-4 py-2.5 text-[15px] text-fg">
               {invite ? prettyLink(invite.url) : "…"}
             </p>
             <div className="mt-3 grid grid-cols-2 gap-2">
@@ -188,12 +194,41 @@ export function SettingsScreen() {
             onChange={setMode}
             className="w-full"
             options={[
-              { value: "light", label: "Clair" },
-              { value: "dark", label: "Sombre" },
+              { value: "light", label: "Jour" },
+              { value: "dark", label: "Nuit" },
               { value: "system", label: "Auto" },
             ]}
           />
-          <p className="mt-2 text-[13px] leading-snug text-muted">Auto suit le réglage de ton téléphone (clair ou sombre).</p>
+          <p className="mt-2 text-[13px] leading-snug text-muted">Jour par défaut. Auto suit le réglage de ton téléphone.</p>
+
+          <p className="fl-label mt-5 mb-1">Couleur</p>
+          <div role="radiogroup" aria-label="Couleur de Kudo" className="flex gap-1">
+            {ACCENT_CHOICES.map((c) => {
+              const active = accent === c.id;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  aria-label={c.label}
+                  onClick={() => setAccent(c.id)}
+                  className="flex size-11 items-center justify-center rounded-full"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`flex size-[30px] items-center justify-center rounded-full border-2 border-[var(--bg)] transition-transform duration-[180ms] ${
+                      active ? "scale-110 outline-2 outline-offset-0 outline-solid outline-[var(--ink)]" : "outline-1 outline-solid outline-[var(--border-strong)]"
+                    }`}
+                    style={{ background: c.dot }}
+                  >
+                    {active && <Icon name="check" size={14} strokeWidth={3} className="text-white" />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1 text-[13px] leading-snug text-muted">Corail, bleu ou rose : à toi de choisir. Mémorisé sur cet appareil seulement.</p>
         </Section>
 
         <Section title="Signaler ou bloquer">
@@ -213,7 +248,7 @@ export function SettingsScreen() {
         {isStaff && (
           <Section title="Équipe">
             <Link href="/admin" className="fl-card flex min-h-14 items-center gap-3 px-4 py-3">
-              <Icon name="gauge" size={22} className="text-flame" />
+              <Icon name="gauge" size={22} className="text-acc-text" />
               <span className="flex-1 text-[16px] font-medium text-fg">Espace d&apos;administration</span>
               <Icon name="chevron-right" size={20} className="text-muted" />
             </Link>

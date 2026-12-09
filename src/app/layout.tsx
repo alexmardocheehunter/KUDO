@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource/inter/latin-400.css";
-import "@fontsource/inter/latin-500.css";
-import "@fontsource/inter/latin-700.css";
-import "@fontsource/source-serif-4/latin-500.css";
+import "@fontsource/gelasio/latin-400.css";
+import "@fontsource/gelasio/latin-400-italic.css";
+import "@fontsource/gelasio/latin-500.css";
+import "@fontsource/gelasio/latin-700.css";
 import "./globals.css";
 import { PwaBootstrap } from "@/components/app/PwaBootstrap";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -13,9 +13,9 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: "Kudo · les compliments de ta communauté", template: "%s · Kudo" },
+  title: { default: "Kudo · La hype se vote ici.", template: "%s · Kudo" },
   description:
-    "Vote anonymement pour les compliments de ta communauté, reçois des Kudos et partage-les en statut. Que du positif, entre personnes de 18 ans et plus.",
+    "La hype se vote ici. Vote anonymement pour les prénoms de ta communauté, reçois des Kudos et partage-les en statut. Que du positif, entre personnes de 18 ans et plus.",
   applicationName: "Kudo",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Kudo", statusBarStyle: "black-translucent" },
@@ -31,8 +31,8 @@ export const metadata: Metadata = {
     type: "website",
     siteName: "Kudo",
     locale: "fr_FR",
-    title: "Kudo · les compliments de ta communauté",
-    description: "Que du positif : choisis des prénoms, reçois des Kudos, partage-les en statut.",
+    title: "Kudo · La hype se vote ici.",
+    description: "Que du positif : vote pour des prénoms, reçois des Kudos, partage-les en statut.",
   },
   twitter: { card: "summary_large_image" },
   robots: { index: false, follow: false },
@@ -42,13 +42,13 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  // Thème clair par défaut ; le script inline puis la bascule de thème mettent la valeur à jour.
-  themeColor: "#F4EDE0",
+  // Jour par défaut (blanc) ; le script inline puis la bascule de thème mettent la valeur à jour.
+  themeColor: "#FFFFFF",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="fr" suppressHydrationWarning>
+    <html lang="fr" data-mode="jour" data-theme="corail" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
       </head>

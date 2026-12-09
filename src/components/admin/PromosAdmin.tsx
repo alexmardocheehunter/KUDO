@@ -227,7 +227,7 @@ function MyPromo() {
       {promos.error && !promos.data ? (
         <ErrorState message={friendlyError(promos.error)} onRetry={promos.reload} />
       ) : !promo ? (
-        <Skeleton className="h-40 rounded-[18px]" />
+        <Skeleton className="h-40 rounded-[var(--r-lg)]" />
       ) : (
         <Card>
           <p className="text-[17px] leading-snug font-bold text-fg">{promo.label}</p>
@@ -288,7 +288,7 @@ function AllPromos() {
         ) : !promos.data ? (
           <div className="space-y-2" aria-busy="true" aria-label="Chargement">
             {Array.from({ length: 4 }, (_, i) => (
-              <Skeleton key={i} className="h-24 rounded-[18px]" />
+              <Skeleton key={i} className="h-24 rounded-[var(--r-lg)]" />
             ))}
           </div>
         ) : promos.data.length === 0 ? (

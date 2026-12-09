@@ -41,7 +41,13 @@ export function FlamesScreen() {
       <ScreenHeader
         title="Mes Kudos"
         subtitle={
-          items ? (items.length > 0 ? `${items.length} ${plural(items.length, "compliment reçu", "compliments reçus")}` : "Ils arrivent ici") : "Chargement…"
+          items
+            ? items.length > 0
+              ? unread > 0
+                ? `Tu fais sensation : ${unread} ${plural(unread, "nouveau", "nouveaux")}`
+                : `${items.length} ${plural(items.length, "compliment reçu", "compliments reçus")}`
+              : "Ils arrivent ici"
+            : "Chargement…"
         }
       />
       {!items ? (
@@ -80,26 +86,28 @@ export function FlamesScreen() {
 function FlameItem({ flame, index, isNew, primary }: { flame: Flame; index: number; isNew: boolean; primary: boolean }) {
   const now = useNowCoarse();
   return (
+    // Un Kudo qu'on découvre se révèle : la carte se retourne (1000 ms) puis un reflet traverse la couverture (1400 ms). Une seule fois.
+    <div className={isNew ? "fl-flip-scene" : undefined}>
     <article
-      className="a-arrive a-stagger fl-card relative overflow-hidden p-4"
+      className={`${isNew ? "a-flip a-shine" : "a-rise"} a-stagger fl-card relative overflow-hidden p-4`}
       style={{ "--i": Math.min(index, 6) } as CSSProperties}
       aria-label={`Kudo : ${flame.question.text}`}
     >
-      {isNew && <span aria-hidden="true" className="a-glow pointer-events-none absolute -top-8 -right-8 size-28 rounded-full bg-flame/25 blur-2xl" />}
+      {isNew && <span aria-hidden="true" className="a-glow pointer-events-none absolute -top-8 -right-8 size-28 rounded-full bg-dot/25 blur-2xl" />}
       <div className="relative flex items-center justify-between">
         {isNew ? (
           <Pill tone="flame">
-            <Icon name="flame" size={13} filled className="text-flame" /> Nouvelle
+            <Icon name="flame" size={13} /> Nouveau
           </Pill>
         ) : (
-          <span className="flex items-center gap-1.5 text-[13px] text-muted">
-            <Icon name="flame" size={14} filled className="text-flame" /> Kudo
-          </span>
+          <Pill>
+            <Icon name="flame" size={13} /> Anonyme
+          </Pill>
         )}
         <span className="text-[13px] text-muted">{now === 0 ? "" : timeAgo(flame.receivedAt, now)}</span>
       </div>
 
-      <h2 className="relative mt-3 text-[23px] leading-[1.2] text-balance text-fg">« {flame.question.text} »</h2>
+      <h2 className="relative mt-3 text-[22px] leading-[26px] text-balance text-fg-strong italic">« {flame.question.text} »</h2>
 
       <p className="relative mt-3 flex items-center gap-2 text-[16px] text-muted">
         <Icon name="user-plus" size={18} className="shrink-0" />
@@ -118,6 +126,7 @@ function FlameItem({ flame, index, isNew, primary }: { flame: Flame; index: numb
         </Button>
       </div>
     </article>
+    </div>
   );
 }
 
@@ -129,7 +138,7 @@ function FlamesSkeleton() {
           <Skeleton className="h-4 w-24" />
           <Skeleton className="mt-4 h-7 w-4/5" />
           <Skeleton className="mt-3 h-4 w-3/5" />
-          <Skeleton className="mt-5 h-11 w-full rounded-full" />
+          <Skeleton className="mt-5 h-11 w-full rounded-[var(--r)]" />
         </Card>
       ))}
     </div>

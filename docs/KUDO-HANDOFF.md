@@ -191,6 +191,53 @@ Autres fichiers : `supabase/config.toml`, `supabase/seed/dev.sql` (garde + genre
 4. Le front compte sur `Me.membershipStatus` : si BACK ajoute un état, `memberStatus` (`src/lib/ui/member.ts`) le traitera comme actif.
 5. Captures du lot hors dépôt : à copier dans `docs/screenshots/` si l'équipe veut les versionner (hors de mon périmètre).
 
+## FRONT — marque (système « La Voix »)
+
+> Section tenue à jour par l'agent FRONT pendant la mission « marque KUDO » (branche `feat/kudo-branding`). État réel uniquement ; **aucun commit, aucun push, aucun `npm run build`, aucun smoke** lancés par FRONT. Détail de la marque : `docs/BRANDING.md` ; détail du front : `docs/FRONTEND.md`. Source : `docs/brand/KUDO-Systeme-de-marque.html`.
+
+### Avancement
+- [x] A. Tokens et logo : `src/app/globals.css` (palette chocolat jour / nuit, 3 thèmes corail / bleu / rose, rayons 8/14/20/28, espacements, courbes, durées 180/320/600 ms), `src/lib/ui/theme-boot.ts` + `theme.tsx` (`data-mode` jour / nuit et `data-theme` corail / bleu / rose posés avant le premier rendu), Gelasio (`layout.tsx`), `src/components/ui/Brand.tsx` (`KudoMark`, `KudoLogo`, ouverture ≤ 700 ms), manifeste.
+- [x] B. Composants : `Button` (chocolat « avancer », `vote` accent, ligne, ghost, désactivé), `Display` (badges Nouveau / Anonyme / Vote enregistré, états vides), `Form` (segmenté, bascule, case, champ 52 px), `Toast` (entre par le bas avec rebond), `TabBar`, `Icon`.
+- [x] C. Écrans et mouvements : accueil et accueil de communauté, inscription (prénom + 18+), séance (barre de 12, question 28/32, 4 noms en lignes, vague de vote + `navigator.vibrate`, transition gauche / droite 350 ms), pause (compte à rebours), Mes Kudos (retournement 1000 ms + reflet 1400 ms), partage, Réglages (Jour / Nuit / Auto + 3 couleurs), vérification de 24 h / accès retiré, pages légales, admin, 404 / erreur. Voix : tutoiement, « Tu fais sensation. », « La hype se vote ici. ».
+- [x] D. Icônes (`docs/brand/make-icons.cjs` → `public/icons/*`, `src/app/favicon.ico`), `public/offline.html`, `public/sw.js` (v4), cartes de partage (Gelasio, symbole K, sans photo, sans décompte) et aperçu d'invitation.
+- [x] E. Captures, docs (`BRANDING.md` réécrit, `FRONTEND.md` mis à jour), vérifications finales.
+
+### Fichiers modifiés (perimètre FRONT uniquement)
+- **Nouveaux** : `src/components/ui/Brand.tsx`, `src/lib/ui/motion.ts`, `docs/brand/make-icons.cjs`, 4 polices `src/lib/share-card/fonts/gelasio-latin-{400-normal,400-italic,500-normal,700-normal}.woff`.
+- **Supprimés** : `src/lib/share-card/fonts/{inter-latin-400,500,700-normal,source-serif-4-latin-500-normal}.woff` (plus référencés nulle part).
+- **Réécrits** : `src/app/globals.css` (tête, jetons, mouvements), `src/lib/ui/theme-boot.ts`, `src/lib/ui/theme.tsx`, `src/lib/share-card/{tokens,fonts,Parts,FlameCard,PromoCounterCard}.ts(x)`, `public/offline.html`, `docs/BRANDING.md`.
+- **Restylés** : `src/app/{layout,not-found,error}.tsx`, `src/app/j/[code]/opengraph-image.tsx`, `src/app/mock/share/*` (paramètre `accent`), `src/components/ui/*` (Button, Display, Form, Icon, ScoreBar, TabBar, Toast), `src/components/app/*` (PollScreen, PollStates, FlamesScreen, ShareCardScreen, SettingsScreen, ProfileForm, InviteHero, HomeLanding, PromptSheets, NotifBanner, SecureAccountCard, AppShell, AuthReturn), `src/components/admin/*`, `src/components/legal/*`, `public/{manifest.webmanifest,sw.js}`, `public/icons/*` (régénérés), `src/app/favicon.ico` (régénéré), `tests/e2e/screens.cjs`, `tests/e2e/screenshots/*` (9 captures), `docs/FRONTEND.md`.
+- **Non touchés** : `supabase/**`, `vercel.json`, `src/lib/server/**`, `src/lib/contracts/**`, `package.json` et `package-lock.json` (aucun paquet désinstallé).
+
+### Décisions et arbitrages (le fichier de marque contredit `docs/KUDO-PLAN.md` : non implémenté)
+- **Pas de classement** : ni carrousel « En tête », ni « Ça monte / Tendances », ni « ma cote +12 votes », ni « Les tops de la semaine ». L'accueil reste l'accueil existant (compteur de communauté, séance, Kudos reçus), habillé aux couleurs de la marque.
+- **Pas de nombre de votes** sur une carte partagée ni en public, pas de « titre gagné ».
+- **Pas de photo** : la couverture 9:16 est un modèle graphique (symbole, question, communauté, logotype, lien). **La photo locale facultative est reportée après le pilote** (notée dans `docs/FRONTEND.md`).
+- **Thème de couleur non lié au genre** (non collecté) : corail par défaut, choix libre en Réglages (3 pastilles), stocké sur l'appareil (`fl_accent`, `fl_theme`), aucun champ serveur. Jour par défaut même si le téléphone est en sombre ; « Auto » est le seul réglage qui suit le téléphone.
+- **Cartes de partage** : toujours anonymes (jamais le nom du votant, jamais un décompte ; `flameCount` ignoré). Exports et `FlameCardProps` inchangés (BACK importe `FlameCard`, `PromoCounterCard`, `loadShareCardFonts`, `CARD_WIDTH`, `CARD_HEIGHT`). `accent` est un paramètre **facultatif local** de la carte (le serveur n'en passe pas : carte corail).
+- Noms techniques conservés : routes `/flammes`, clés `fl_`, variable `--flame` (= le point du thème), `FlameMark` (alias de `KudoMark`), `FlameCard`.
+- `.a-flicker` (boucle de flamme) neutralisé : plus aucune animation en boucle dans l'interface (seul le squelette de chargement `fl-shimmer` boucle, comme avant).
+
+### Commandes lancées et résultats réels
+- `node docs/brand/make-icons.cjs` : 7 fichiers écrits (`icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`, `badge-96.png`, `src/app/favicon.ico`) ; `icon-512.png` contrôlé à l'œil.
+- `npx tsc --noEmit` : **0 erreur** (dernière exécution après tous les changements de code).
+- `npx eslint src tests/contract docs/brand/make-icons.cjs tests/e2e/screens.cjs` : **0 problème** (code de sortie 0).
+- `npx vitest run --config tests/contract/vitest.config.ts` : **2 tests passés** (le simulé respecte les schémas v2).
+- `npx vitest run --config tests/backend/vitest.config.ts tests/backend/qa-anonymity.test.ts` : **31 tests passés** (dont le test qui rend `FlameCard` et vérifie : aucun décompte, aucun « votant »). Suite backend complète non relancée.
+- `BASE=http://localhost:3147 node tests/e2e/screens.cjs` (serveur `NEXT_PUBLIC_API_MOCKS=1 next dev -p 3147`) : **OK** — aucun « Flamme » visible, aucun décompte de Kudos reçus, aucun défilement horizontal sur les 14 contrôles (accueil, inscription, séance, nuit, bleu, pause, Kudos, carte, réglages, conditions, confidentialité, suppression, hors-ligne, manifeste). Seules erreurs console : « Could not validate that a segment in your UI has instant navigation » (mode développement de Next 16, déjà présent avant ce lot).
+- Contrôles Playwright complémentaires : 390 / 768 / 1280 px en jour, 390 px en nuit et en bleu, admin (tableau de bord, questions, communautés, signalements, réglages, journal) et pages légales à 390 px : **aucun défilement horizontal**, aucune cible < 44 px sauf un lien dans un paragraphe de `/confidentialite` (« Suppression des données », 178 × 20, lien de texte). Téléphone en sombre sans réglage : `data-mode="jour"`, `data-theme="corail"`, `theme-color #FFFFFF` ; `fl_theme=system` + téléphone sombre : nuit. `prefers-reduced-motion` : `animation-name: none` sur le point, le fût, les branches et les lettres du logo. Focus clavier : contour plein 2 px couleur d'action.
+- Captures versionnées (`tests/e2e/screenshots/`, 390 px) : `01-accueil`, `02-inscription`, `03-seance`, `04-pause`, `05-kudos`, `06-carte-partage`, `06b-carte-image` (1080×1920), `07-nuit-seance`, `08-theme-bleu-seance` (anciennes `04-kudos` et `05-carte-partage` remplacées).
+- Serveur de développement arrêté en fin de mission.
+
+### Points ouverts
+1. **`package.json`** : `@fontsource/inter` (`^5.3.1`) et `@fontsource/source-serif-4` (`^5.3.2`) ne sont plus importés ; à retirer (et le lockfile) par l'orchestrateur. Rien n'a été désinstallé par FRONT.
+2. **`src/lib/server/share-card-fallback.tsx` (BACK)** : la carte de secours (rendue seulement si la carte principale échoue) garde l'ancienne palette beige / jaune (`#F4EDE0`, `#F6CB4E`, `#ED6636`) et sans police. À aligner sur `src/lib/share-card/tokens.ts` si BACK veut une carte de secours à la marque. Le commentaire de `src/lib/server/share-card.tsx` parle encore de « fond beige ».
+3. **Couleur de la carte** : le serveur ne connaît pas `fl_accent`, la carte téléchargée est toujours corail. Pour la suivre, il faudrait un paramètre `accent` (liste blanche) sur `/api/share/*` : proposition, non faite (hors périmètre).
+4. **Photo locale** (couverture avec photo) : reportée après le pilote.
+5. Lien « Suppression des données » de `/confidentialite` : lien dans un paragraphe, hauteur 20 px (exception admise pour un lien de texte).
+6. Carte de partage : au-delà de 40 caractères, le libellé de communauté passe de 36 à 30 px ; au-delà de ~55 caractères il irait à la ligne dans la pastille (largeur maximale 900 px). À revoir si des libellés dépassent cette longueur.
+7. Non vérifié : rendu sur de vrais appareils (Android d'entrée de gamme), police Georgia native iOS / macOS contre Gelasio, `npm run build`, aperçu OpenGraph réel dans WhatsApp / TikTok.
+
 ## QA (Quality & Security Testing)
 
 > Section tenue par l'agent QA. État réel uniquement : ce qui est dit « passé » a été lancé, avec le résultat indiqué. Aucun commit, aucun `npm run build`, aucun `npm run smoke`. Aucun fichier d'un autre périmètre n'a été modifié (`git status` : seuls `tests/backend/qa-*.test.ts` et `tests/e2e/` sont nouveaux).

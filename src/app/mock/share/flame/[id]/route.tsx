@@ -8,10 +8,12 @@ export async function GET(request: Request) {
   if (!API_MOCKS) notFound();
   const q = new URL(request.url).searchParams;
   const theme = q.get("theme") === "dark" ? "dark" : "light";
+  const accent = q.get("accent") === "bleu" || q.get("accent") === "rose" ? (q.get("accent") as "bleu" | "rose") : "corail";
   return new ImageResponse(
     (
       <FlameCard
         theme={theme}
+        accent={accent}
         question={q.get("q") ?? "Qui a le meilleur style ?"}
         promoLabel={q.get("label") ?? "FHB · Droit · L3"}
         flameCount={Number(q.get("n") ?? 3)}

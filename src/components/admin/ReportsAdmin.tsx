@@ -157,7 +157,7 @@ function ReportsContent() {
       ) : !reports.data ? (
         <div className="space-y-2" aria-busy="true" aria-label="Chargement">
           {Array.from({ length: 3 }, (_, i) => (
-            <Skeleton key={i} className="h-20 rounded-[18px]" />
+            <Skeleton key={i} className="h-20 rounded-[var(--r-lg)]" />
           ))}
         </div>
       ) : reports.data.length === 0 ? (
