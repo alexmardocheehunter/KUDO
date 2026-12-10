@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { KudoLogo } from "@/components/ui/Brand";
-import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Display";
 import { PublicTracking } from "@/components/public/PublicTracking";
+import { PublicIntentButton } from "@/components/public/PublicIntentButton";
 
 export const metadata: Metadata = {
   title: "Découvrir Kudo",
@@ -49,8 +49,8 @@ export default function DiscoverPage() {
               Découvre ce que ta promo pense de toi sur Kudo.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Button href="/rejoindre" variant="primary" size="lg" onClick={() => import("@/lib/ui/public-track").then(({ trackPublic }) => trackPublic("promo_join_intent"))}>Rejoindre ma promotion</Button>
-              <Button href="/creer-promotion" variant="secondary" size="lg" onClick={() => import("@/lib/ui/public-track").then(({ trackPublic }) => trackPublic("promo_create_intent"))}>Créer ma promotion</Button>
+              <PublicIntentButton intent="join" />
+              <PublicIntentButton intent="create" />
             </div>
           </div>
 
@@ -87,14 +87,14 @@ export default function DiscoverPage() {
               <h2 className="text-[25px] text-fg-strong">Ta promotion est déjà sur Kudo ?</h2>
               <p className="mt-2 text-[16px] leading-6 text-muted">Retrouve-la et rejoins tes camarades.</p>
             </div>
-            <Button href="/rejoindre" variant="primary" size="lg" onClick={() => import("@/lib/ui/public-track").then(({ trackPublic }) => trackPublic("promo_join_intent"))}>Rejoindre ma promotion</Button>
+            <PublicIntentButton intent="join" />
           </Card>
           <Card className="flex flex-col justify-between gap-5 p-6">
             <div>
               <h2 className="text-[25px] text-fg-strong">Elle n&apos;y est pas encore ?</h2>
               <p className="mt-2 text-[16px] leading-6 text-muted">Lance sa création et invite tes camarades.</p>
             </div>
-            <Button href="/creer-promotion" variant="secondary" size="lg" onClick={() => import("@/lib/ui/public-track").then(({ trackPublic }) => trackPublic("promo_create_intent"))}>Créer ma promotion</Button>
+            <PublicIntentButton intent="create" />
           </Card>
         </section>
 

@@ -3,8 +3,6 @@ import { requireUser, route } from "@/lib/server/http";
 import { discoveryReferralUrl, inviteUrl } from "@/lib/server/mappers";
 import { newVisitorId, readVisitorId, visitorSetCookie } from "@/lib/server/visitor";
 
-export const dynamic = "force-dynamic";
-
 /** Le QR personnel est généré localement à partir du même lien que le bouton de partage. */
 export const GET = route(async (req, _ctx, deps) => {
   const user = await requireUser(req, deps);
