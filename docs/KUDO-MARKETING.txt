@@ -1,0 +1,184 @@
+KUDO — FICHE MARKETING ET FONCTIONNEMENT
+Mise à jour : 10 décembre 2026
+Usage : tout ce qu'il faut savoir pour parler de Kudo (posts, statuts WhatsApp, TikTok, messages aux ambassadeurs).
+Les points marqués [À CONFIRMER] ne sont pas encore prouvés : ne les promettez pas publiquement avant vérification.
+
+======================================================================
+1. L'IDÉE EN UNE PHRASE
+======================================================================
+Kudo, c'est des sondages de compliments anonymes entre membres d'une même communauté :
+« Qui est le plus drôle ? Qui va réussir en premier ? Qui met l'ambiance ? »
+On vote pour les autres, et on découvre les Kudos qu'on reçoit. Que du positif, tout est anonyme.
+
+Signature de la marque : « La hype se vote ici. »
+
+Pourquoi ça marche (le moteur) :
+- Voter prend 2 minutes et c'est ludique.
+- Recevoir un Kudo donne envie de le montrer : on partage sa carte en statut.
+- Chaque carte partagée est une invitation pour toute la communauté.
+
+======================================================================
+2. POUR QUI (PILOTE)
+======================================================================
+- Communautés fermées : au départ, des promos universitaires (filière + niveau + année).
+- Âge : 18 ans et plus uniquement (case « J'ai 18 ans ou plus » obligatoire à l'inscription).
+- Zone de départ : Abidjan / Côte d'Ivoire. Heure de référence : Africa/Abidjan.
+- Support : application web installable sur le téléphone (PWA), pas de téléchargement sur un store.
+- Langue : français.
+
+======================================================================
+3. COMMENT ÇA SE PASSE POUR L'UTILISATEUR
+======================================================================
+1) Il reçoit un lien d'invitation (WhatsApp, TikTok, statut).
+2) Il ouvre le lien : il voit sa communauté et le bouton « Rejoindre ma communauté ».
+3) Inscription en 10 secondes : un prénom + la case « J'ai 18 ans ou plus ». Ni mot de passe, ni numéro de téléphone.
+4) Il vote : une séance = 12 questions. Pour chaque question, 4 prénoms de sa communauté, il en choisit un.
+5) Après la séance : une pause de 60 minutes (compte à rebours). Cette pause ne peut pas être contournée, même en invitant des amis.
+6) Il découvre ses Kudos : les compliments reçus arrivent par lots, avec un petit délai (pas en direct), pour garder le suspense.
+7) Il partage sa carte Kudo (image 1080x1920 pensée pour les statuts) avec un lien d'invitation personnel.
+8) Plus tard, il peut sécuriser son compte avec Google : ses Kudos et ses votes sont conservés.
+
+Notification facultative « Nouveau Kudo » (si l'utilisateur l'accepte) : texte générique, 2 par jour au maximum,
+aucune notification entre 22h et 7h (heure d'Abidjan).
+
+======================================================================
+4. LES COMMUNAUTÉS
+======================================================================
+- Une communauté s'ouvre quand elle atteint 20 membres éligibles (seuil modifiable). Une fois ouverte, elle le reste.
+- Avant ouverture : l'utilisateur voit une progression (par exemple « 17 / 20 »). C'est un levier d'invitation : « il manque 3 personnes ».
+- Communauté sous le seuil depuis plus de 7 jours : l'ambassadeur peut élargir à la filière ou à l'établissement.
+- Ambassadeur : un membre relais, désigné par l'équipe, qui anime sa communauté. Il a un lien de communauté à partager.
+  Il ne voit pas les signalements et ne peut rien modérer.
+- Deux sortes de liens :
+  * Lien personnel (un par membre) : « viens voter avec moi ».
+  * Lien de communauté : pour l'ambassadeur, les groupes WhatsApp de promo, l'équipe.
+
+======================================================================
+5. LE CONTENU : LES QUESTIONS
+======================================================================
+- Questions toujours positives, formulées de façon neutre (pas de question sur le genre), sans texte libre : on ne peut ni insulter ni écrire de message.
+- Thèmes : Style, Humour, Ambiance, Ambition, Entraide.
+- Exemples : « Qui va devenir boss en premier ? », « Qui est le plus enjaillé de l'amphi ? », « Avec qui tu montes un business ? »
+- 100 questions candidates sont prêtes mais inactives : elles sont activées à la main par l'équipe.
+- À prévoir : ajouter 50 questions validées avant la semaine 2. Un joueur très actif voit environ 36 questions par jour : les répétitions arrivent vers J+3 si le stock est trop petit.
+
+======================================================================
+6. ANONYMAT ET SÉCURITÉ (À MONTRER, C'EST UN ARGUMENT)
+======================================================================
+Ce qui est vrai dans le produit :
+- Personne ne sait qui a voté pour qui : ni les autres membres, ni les ambassadeurs, ni les cartes de partage, ni les notifications.
+- Pas de classement public, pas de « Top 3 », pas de compteur public de votes : on ne compare pas les gens.
+- Pas de photo de profil pendant le pilote : pas de moquerie sur l'apparence.
+- Pas de texte libre : pas de harcèlement possible.
+- Tous les votes comptent, y compris ceux des nouveaux comptes.
+- Les signalements : si plusieurs personnes différentes (comptes de plus de 48 h) signalent un profil, il est mis « en vérification » pendant 24 h.
+  Rien n'est supprimé automatiquement : un humain de l'équipe décide, et chaque décision est inscrite dans un journal.
+- Inscription protégée contre les faux comptes en masse (captcha Cloudflare Turnstile, limites d'inscriptions) [À CONFIRMER : activé en production].
+
+À ne PAS dire :
+- « 100 % anonyme et légalement conforme » : la validation juridique (ARTCI, pages confidentialité et conditions) n'est pas faite.
+  Dites plutôt : « les votes sont anonymes pour les autres membres ».
+- Les votes déjà émis ne sont pas supprimés quand quelqu'un efface son compte : ils sont anonymisés (texte à faire valider juridiquement).
+
+======================================================================
+7. IDENTITÉ DE MARQUE
+======================================================================
+- Nom : Kudo (pluriel : les Kudos). Ancien nom interne « Flamme » : ne plus l'utiliser en public.
+- Univers « La Voix » : palette chocolat, fond crème, accent corail (thèmes au choix : corail, bleu, rose), mode jour et mode nuit.
+- Typographie : Georgia / Gelasio (serif).
+- Logo : le K de Kudo.
+- Ton : chaleureux, complice, en français courant. Pas de moquerie.
+- Fichier de référence : docs/brand/KUDO-Systeme-de-marque.html
+
+======================================================================
+8. ARGUMENTS DE PROMO (IDÉES DE MESSAGES)
+======================================================================
+Accroches :
+- « Qui dans ta promo va devenir boss en premier ? Réponse ici. »
+- « Tes camarades ont dit des choses sur toi. En bien. »
+- « La hype se vote ici. »
+- « 20 personnes pour ouvrir notre promo : il en manque X. »
+- « Un compliment anonyme t'attend. »
+
+Formats qui collent au produit :
+- Statut WhatsApp : la carte Kudo (1080x1920) + lien personnel.
+- TikTok : réaction à un Kudo reçu, compte à rebours « il manque 5 personnes pour ouvrir la promo ».
+- Groupes WhatsApp de promo : message de l'ambassadeur avec le lien de communauté.
+
+Moments forts de la boucle virale :
+1. Ouverture d'une communauté (seuil des 20).
+2. Réception des Kudos après la séance.
+3. Partage de la carte.
+
+======================================================================
+9. PLAN PILOTE (4 SEMAINES)
+======================================================================
+Objectif : prouver la viralité organique (les gens invitent d'eux-mêmes).
+
+Mesures suivies dans l'admin (tableau de bord) :
+- Utilisateurs activés / utilisateurs actifs : un utilisateur est « activé » quand son inscription vient d'un lien et qu'il termine sa première session.
+- Liens personnels : visites, inscrits, activés. Lien de communauté : visites, inscrits, activés.
+- Rétention D7 strict (revenu exactement le 7e jour) et D7 à D13 (revenu entre le 7e et le 13e jour inclus), jours civils, heure d'Abidjan.
+- Parcours : du clic sur le lien jusqu'à la première session.
+
+Rythme conseillé :
+- Semaine 1 : 2 à 3 communautés, ambassadeurs motivés, objectif ouverture à 20 membres.
+- Semaine 2 : ajouter 50 questions, relancer par la carte de partage.
+- Semaines 3 et 4 : mesurer la rétention et la part d'inscrits venus par lien personnel.
+
+======================================================================
+10. CE QUI N'EST PAS DANS LE PRODUIT (ÉVITER LES PROMESSES)
+======================================================================
+- Pas de photos de profil (désactivées pendant le pilote).
+- Pas de classements, pas de tops, pas de nombre de votes affiché.
+- Pas de crédits d'invitation ni de moyen de sauter la pause de 60 minutes.
+- Pas de collecte du genre.
+- Pas d'application sur App Store / Play Store : c'est une application web installable.
+- Notifications : ne pas promettre de notification instantanée (les Kudos arrivent par lots, avec délai).
+
+======================================================================
+11. ÉTAT TECHNIQUE AU MOMENT DE LA PROMO (HONNÊTETÉ INTERNE)
+======================================================================
+- Site en ligne : https://kudo-flame.vercel.app [À CONFIRMER : adresse définitive et déploiement vérifié].
+- Connexion Google : en cours de réparation (le secret client Google était invalide). À tester de bout en bout avant toute promo.
+- À tester sur vrais appareils avant d'annoncer : iPhone (application installée), Android Chrome, notifications, aperçu du lien sur WhatsApp et TikTok.
+- Côté ressources : la région d'hébergement (Francfort) et la validation juridique sont reportées à l'arrivée des premiers utilisateurs (décision du fondateur).
+- Le projet est un pilote : il peut ne pas fonctionner. Annoncer « version bêta » est honnête et protège la marque.
+
+Conseil : ne lancez la promo publique qu'après un parcours complet réussi sur 2 vrais téléphones :
+lien d'invitation > inscription > une séance de vote > pause > carte de partage > lien partagé qui ouvre bien la communauté.
+
+======================================================================
+12. FAQ RAPIDE POUR LES COMMUNITY MANAGERS
+======================================================================
+Q : Est-ce que quelqu'un peut voir qui a voté pour moi ?
+R : Non. Ni les membres, ni les ambassadeurs.
+
+Q : Je peux écrire un message à quelqu'un ?
+R : Non, il n'y a pas de texte libre. Uniquement des questions positives.
+
+Q : Pourquoi je dois attendre 60 minutes ?
+R : Pour garder le jeu rare et plaisant. Tout le monde attend pareil, inviter ne change rien.
+
+Q : Pourquoi mes Kudos arrivent avec du retard ?
+R : Ils tombent par lots, pour garder le suspense.
+
+Q : Je n'ai pas 18 ans.
+R : Kudo est réservé aux 18 ans et plus.
+
+Q : Ma communauté n'est pas ouverte.
+R : Il faut 20 membres. Invite tes camarades avec ton lien.
+
+Q : Quelqu'un fait n'importe quoi / faux profil.
+R : Le signaler. Plusieurs signalements distincts déclenchent une vérification de 24 h par l'équipe.
+
+Q : Je veux supprimer mon compte.
+R : Page « Suppression des données » dans l'application.
+
+======================================================================
+13. LIENS UTILES
+======================================================================
+- Site : https://kudo-flame.vercel.app [À CONFIRMER]
+- Admin : https://kudo-flame.vercel.app/admin (réservé à l'équipe)
+- Dépôt de code : https://github.com/alexmardocheehunter/KUDO
+- Documents internes : docs/BRANDING.md, docs/FRONTEND.md, docs/KUDO-PLAN.md, docs/QUESTIONS-PROCESS.md, docs/brand/KUDO-Systeme-de-marque.html
