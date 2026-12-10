@@ -353,3 +353,29 @@ Défauts de la section QA traités après sa livraison (PR #1) ; `npm test` : 35
 | Q-6 | Ouvert (à observer) | Aperçus de lien rendus côté serveur : surveiller les 429 de `by-invite` après déploiement. |
 | Q-8 | Ouvert (cosmétique) | Débordement transitoire (~300 ms) à l'entrée de `/sondage`. |
 | Q-9 | Ouvert (info) | `fl_flame_card_data` renvoie encore `flameCount` (jamais affiché ; carte de secours corrigée). |
+
+---
+
+## Admin — vérification en navigateur (orchestrateur, 10 déc. 2026)
+
+**Ce qui a été fait** : l'admin n'avait été vérifié que par les tests d'API. Il a été ouvert dans Chromium en mode simulé (`NEXT_PUBLIC_API_MOCKS=1`),
+sur bureau (1280 px) et mobile (390 px), avec les rôles administrateur, ambassadeur et joueur.
+
+- `tests/e2e/admin.cjs` : 6 pages × 3 rôles (rendu, erreurs console/HTTP, débordement horizontal, mot « Flamme », refus d'accès). Admin : 6 pages affichées ;
+  ambassadeur : redirigé vers « Ma communauté » (une seule entrée de menu) ; joueur : « Accès réservé » sur les 6 pages.
+- `tests/e2e/admin-actions.cjs` (40 contrôles) : navigation du menu, période du tableau de bord, signalements (classer sans suite, retirer avec confirmation et annulation,
+  lever la vérification, onglets), questions (ajout, import en lot, activation, suppression avec confirmation), communautés (création, « Gérer »),
+  réglages (enregistrement, persistance après rechargement, planchers), journal (chaque action est inscrite, aucune identité de votant ou de signaleur).
+- Captures : `tests/e2e/screenshots/admin-*.png`.
+
+**Défauts trouvés et corrigés**
+1. Réglages : le formulaire acceptait un délai minimum de livraison à 0 h et une grille de lots à 1 min (le serveur refuse : plancher 1 h et 15 min), puis affichait une erreur
+   après coup. Les bornes du formulaire reprennent maintenant celles du serveur (`settingsPatchSchema`), « Enregistrer » est bloqué avec un message, et « délai maximum < minimum » aussi.
+2. Mode simulé : il acceptait ces valeurs et les doublons de questions, contrairement au vrai serveur. Il applique désormais les mêmes bornes et refuse les doublons.
+
+**Non vérifié (limites assumées)** : connexion Google admin réelle (`ADMIN_EMAILS`), RLS et privilèges sur la vraie base, données réelles, appareils réels.
+L'avertissement console « Could not validate that a segment in your UI has instant navigation » est un message de développement de Next (validation non bloquante,
+absent du build) ; il apparaît aussi sur les écrans joueur, car les pages s'affichent côté client après lecture de la session. Les scripts le filtrent.
+
+**Observation à décider** : « Signaleurs distincts avant vérification » accepte une valeur de 1 ou 2 (serveur et base : minimum 1). Le défaut est 3 (spec F1) ; descendre en dessous
+affaiblit la protection contre les signalements abusifs. À verrouiller à 3 si vous le souhaitez.

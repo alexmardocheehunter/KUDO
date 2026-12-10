@@ -609,14 +609,21 @@ route("POST", /^\/api\/admin\/questions$/, ({ db, body }) => {
     id: `q${Date.now()}${i}`,
     createdAt: iso(Date.now()),
   });
+  // Comme le serveur : les doublons (texte identique, casse et espaces ignorés) sont ignorés ; une question seule en doublon → conflit.
+  const norm = (t: string) => t.trim().replace(/\s+/g, " ").toLowerCase();
+  const known = new Set(db.admin.questions.map((q) => norm(q.text)));
+  const fresh = (items: Array<Omit<AdminQuestion, "id" | "createdAt">>) =>
+    items.filter((x) => (known.has(norm(x.text)) ? false : (known.add(norm(x.text)), true)));
   if (Array.isArray(b.items)) {
-    const created = b.items.map(mk);
+    const created = fresh(b.items).map(mk);
     db.admin.questions.unshift(...created);
     audit(db, "question_create", { details: { count: created.length } });
     save(db);
     return created;
   }
-  const one = mk(b);
+  const [only] = fresh([b]);
+  if (!only) throw new ApiError(409, "conflict", "Cette question existe déjà.");
+  const one = mk(only);
   db.admin.questions.unshift(one);
   audit(db, "question_create", { details: { count: 1 } });
   save(db);
@@ -738,8 +745,31 @@ route("GET", /^\/api\/admin\/settings$/, ({ db }) => {
   db.admin.settings = { ...D.DEFAULT_SETTINGS, ...db.admin.settings };
   return db.admin.settings;
 });
+/** Mêmes bornes que `settingsPatchSchema` côté serveur (src/lib/server/schemas.ts) : le mode simulé refuse comme le vrai serveur. */
+const SETTINGS_BOUNDS: Record<string, [number, number]> = {
+  openThreshold: [2, 10000],
+  questionsPerSession: [1, 50],
+  pauseMinutes: [0, 10080],
+  reportsBeforeRemoval: [1, 50],
+  flameDeliveryDelayHoursMin: [1, 72],
+  flameDeliveryDelayHoursMax: [1, 72],
+  flameBatchMinutes: [15, 1440],
+  minDrawsPerWeek: [0, 500],
+  widenAfterDays: [1, 365],
+  pushQuietStartHour: [0, 23],
+  pushQuietEndHour: [0, 23],
+};
+function checkSettingsPatch(next: Record<string, unknown>, patch: Record<string, unknown>) {
+  for (const [k, v] of Object.entries(patch)) {
+    const b = SETTINGS_BOUNDS[k];
+    if (b && (typeof v !== "number" || !Number.isFinite(v) || v < b[0] || v > b[1])) throw new ApiError(400, "validation", "Valeur hors des limites autorisées.");
+  }
+  if (Number(next.flameDeliveryDelayHoursMax) < Number(next.flameDeliveryDelayHoursMin)) throw new ApiError(400, "validation", "Le délai maximal doit être supérieur ou égal au délai minimal.");
+}
 route("PATCH", /^\/api\/admin\/settings$/, ({ db, body }) => {
-  db.admin.settings = { ...D.DEFAULT_SETTINGS, ...db.admin.settings, ...(body as Partial<AdminSettings>) };
+  const next = { ...D.DEFAULT_SETTINGS, ...db.admin.settings, ...(body as Partial<AdminSettings>) };
+  checkSettingsPatch(next as unknown as Record<string, unknown>, body as Record<string, unknown>);
+  db.admin.settings = next;
   audit(db, "settings_update", { details: { patch: body as Record<string, unknown> } });
   save(db);
   return db.admin.settings;

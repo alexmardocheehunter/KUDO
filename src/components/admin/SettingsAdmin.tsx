@@ -37,10 +37,10 @@ const GROUPS: Array<{ title: string; nums: NumDef[]; bools: BoolDef[] }> = [
   {
     title: "Ouverture et sessions",
     nums: [
-      { key: "openThreshold", label: "Seuil d'ouverture par défaut", hint: "Membres actifs requis pour ouvrir une communauté.", suffix: "membres", min: 1 },
-      { key: "questionsPerSession", label: "Questions par session", hint: "Nombre de questions avant la pause.", suffix: "questions", min: 1 },
-      { key: "pauseMinutes", label: "Durée de la pause", hint: "Attente avant la session suivante. Inviter ne la raccourcit pas.", suffix: "min" },
-      { key: "widenAfterDays", label: "Proposer d'élargir après", hint: "Jours sous le seuil avant de proposer d'élargir la communauté.", suffix: "jours" },
+      { key: "openThreshold", label: "Seuil d'ouverture par défaut", hint: "Membres actifs requis pour ouvrir une communauté.", suffix: "membres", min: 2, max: 10000 },
+      { key: "questionsPerSession", label: "Questions par session", hint: "Nombre de questions avant la pause.", suffix: "questions", min: 1, max: 50 },
+      { key: "pauseMinutes", label: "Durée de la pause", hint: "Attente avant la session suivante. Inviter ne la raccourcit pas.", suffix: "min", min: 0, max: 10080 },
+      { key: "widenAfterDays", label: "Proposer d'élargir après", hint: "Jours sous le seuil avant de proposer d'élargir la communauté.", suffix: "jours", min: 1, max: 365 },
     ],
     bools: [],
   },
@@ -52,6 +52,7 @@ const GROUPS: Array<{ title: string; nums: NumDef[]; bools: BoolDef[] }> = [
         label: "Signaleurs distincts avant vérification",
         hint: "Comptes de 48 h ou plus. Le profil est mis en vérification pendant 24 h, sans suppression.",
         min: 1,
+        max: 50,
       },
     ],
     bools: [],
@@ -59,10 +60,10 @@ const GROUPS: Array<{ title: string; nums: NumDef[]; bools: BoolDef[] }> = [
   {
     title: "Livraison des Kudos",
     nums: [
-      { key: "flameDeliveryDelayHoursMin", label: "Délai minimum", hint: "Les Kudos arrivent par lots, pas en direct.", suffix: "h" },
-      { key: "flameDeliveryDelayHoursMax", label: "Délai maximum", hint: "Après ce délai, le Kudo est livré.", suffix: "h" },
-      { key: "flameBatchMinutes", label: "Grille de lots", hint: "Les Kudos tombent sur des créneaux communs.", suffix: "min", min: 1 },
-      { key: "minDrawsPerWeek", label: "Apparitions minimales par semaine", hint: "Équité des tirages par membre actif.", suffix: "tirages" },
+      { key: "flameDeliveryDelayHoursMin", label: "Délai minimum", hint: "Les Kudos arrivent par lots, pas en direct. Au moins 1 h : jamais en direct.", suffix: "h", min: 1, max: 72 },
+      { key: "flameDeliveryDelayHoursMax", label: "Délai maximum", hint: "Après ce délai, le Kudo est livré. Au moins le délai minimum.", suffix: "h", min: 1, max: 72 },
+      { key: "flameBatchMinutes", label: "Grille de lots", hint: "Les Kudos tombent sur des créneaux communs. Au moins 15 min.", suffix: "min", min: 15, max: 1440 },
+      { key: "minDrawsPerWeek", label: "Apparitions minimales par semaine", hint: "Équité des tirages par membre actif.", suffix: "tirages", min: 0, max: 500 },
     ],
     bools: [{ key: "welcomeFlameEnabled", label: "Kudo de bienvenue", hint: "Un compliment de l'équipe à l'inscription." }],
   },
@@ -94,7 +95,11 @@ function SettingsForm({ initial, onSaved }: { initial: AdminSettings; onSaved: (
     const v = draft[n.key];
     return typeof v === "number" && Number.isFinite(v) && ((n.min !== undefined && v < n.min) || (n.max !== undefined && v > n.max));
   });
-  const invalid = outOfRange || changed.some((k) => typeof draft[k] === "number" && !Number.isFinite(draft[k] as number));
+  const delayOrder =
+    typeof draft.flameDeliveryDelayHoursMin === "number" &&
+    typeof draft.flameDeliveryDelayHoursMax === "number" &&
+    draft.flameDeliveryDelayHoursMax < draft.flameDeliveryDelayHoursMin;
+  const invalid = outOfRange || delayOrder || changed.some((k) => typeof draft[k] === "number" && !Number.isFinite(draft[k] as number));
   // Champs présents dans la réponse du back mais inconnus de cet écran : on les expose quand même (rien n'est caché).
   const extraKeys = (Object.keys(draft) as Array<keyof AdminSettings>).filter(
     (k) => !KNOWN.has(k) && (typeof draft[k] === "number" || typeof draft[k] === "boolean"),
@@ -185,8 +190,14 @@ function SettingsForm({ initial, onSaved }: { initial: AdminSettings; onSaved: (
             Annuler les changements
           </Button>
         )}
-        <span className="text-[14px] text-muted" aria-live="polite">
-          {changed.length > 0 ? `${changed.length} modification${changed.length > 1 ? "s" : ""}` : ""}
+        <span className={`text-[14px] ${invalid ? "text-danger" : "text-muted"}`} aria-live="polite">
+          {invalid
+            ? delayOrder
+              ? "Le délai maximum doit être au moins égal au délai minimum."
+              : "Une valeur est hors des limites autorisées."
+            : changed.length > 0
+              ? `${changed.length} modification${changed.length > 1 ? "s" : ""}`
+              : ""}
         </span>
       </div>
     </>
