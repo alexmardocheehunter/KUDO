@@ -3,11 +3,13 @@ import type {
   AdminForbiddenName,
   AdminMember,
   AdminPromoCreate,
+  AdminPhoto,
   AdminPromoRow,
   AdminQuestion,
   AdminReport,
   AdminSettings,
   Kpis,
+  PhotoReviewAction,
   PromoScope,
   ReportResolveAction,
 } from "@/lib/contracts/types";
@@ -47,6 +49,11 @@ export const adminReports = (status: "open" | "dismissed" | "actioned" = "open")
   api<AdminReport[]>("GET", `/api/admin/reports?status=${status}`);
 export const adminResolveReport = (id: string, action: ReportResolveAction) =>
   api<void>("POST", `/api/admin/reports/${encodeURIComponent(id)}/resolve`, { action });
+
+export const adminPhotos = (status: "unchecked" | "approved" = "unchecked") =>
+  api<AdminPhoto[]>("GET", `/api/admin/photos?status=${status}`);
+export const adminReviewPhoto = (userId: string, action: PhotoReviewAction) =>
+  api<void>("POST", `/api/admin/photos/${encodeURIComponent(userId)}/review`, { action });
 
 export const adminGetSettings = () => api<AdminSettings>("GET", "/api/admin/settings");
 export const adminPatchSettings = (patch: Partial<AdminSettings>) => api<AdminSettings>("PATCH", "/api/admin/settings", patch);

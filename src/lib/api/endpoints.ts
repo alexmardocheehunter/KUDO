@@ -39,6 +39,14 @@ export const patchMe = (body: PatchMeBody) => api<Me>("PATCH", "/api/me", body);
 
 export const deleteMe = () => api<void>("DELETE", "/api/me");
 
+/** Photo de profil : multipart (champ `file`), JPEG recadré côté appareil. Réponse : l'URL versionnée de la photo. */
+export function uploadPhoto(blob: Blob) {
+  const form = new FormData();
+  form.append("file", blob, "photo.jpg");
+  return api<{ photoUrl: string }>("POST", "/api/me/photo", undefined, { formData: form });
+}
+export const deletePhoto = () => api<void>("DELETE", "/api/me/photo");
+
 export interface PushSubscriptionBody {
   endpoint: string;
   keys: { p256dh: string; auth: string };

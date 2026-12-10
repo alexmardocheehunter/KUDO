@@ -48,7 +48,7 @@ function Members({ promo, onChanged }: { promo: AdminPromoRow; onChanged: () => 
     <ul className="divide-y divide-line rounded-[14px] border border-line">
       {members.data.map((m) => (
         <li key={m.userId} className="flex items-center gap-3 px-3 py-2">
-          <Avatar name={m.displayName} size={36} />
+          <Avatar name={m.displayName} photoUrl={m.photoUrl} size={36} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[15px] font-medium text-fg">
               {m.displayName}

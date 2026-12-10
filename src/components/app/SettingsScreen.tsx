@@ -17,6 +17,7 @@ import { usePlatform } from "@/lib/ui/platform";
 import { disablePush, useNotifPermission } from "@/lib/ui/pwa";
 import { useTheme, type AccentTheme, type ThemeMode } from "@/lib/ui/theme";
 import { useApp } from "./AppProvider";
+import { PhotoEditor } from "./PhotoEditor";
 import { useMe } from "./AppShell";
 import { usePrompts } from "./PromptProvider";
 import { SecureAccountCard } from "./SecureAccountCard";
@@ -59,6 +60,7 @@ export function SettingsScreen() {
   const { invite, share, copy, sharing } = useInviteShare();
   const { mode, setMode, accent, setAccent } = useTheme();
 
+  const [photoOpen, setPhotoOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -105,13 +107,30 @@ export function SettingsScreen() {
   return (
     <div className="pb-8">
       <ScreenHeader title="Réglages" />
+      <PhotoEditor open={photoOpen} onClose={() => setPhotoOpen(false)} hasPhoto={!!me.photoUrl} />
 
       <div className="px-4">
         <Card className="flex items-center gap-4">
-          <Avatar name={me.displayName} size={72} />
+          <button
+            type="button"
+            onClick={() => setPhotoOpen(true)}
+            aria-label={me.photoUrl ? "Modifier ma photo" : "Ajouter ma photo"}
+            className="relative shrink-0 rounded-full outline-offset-4"
+          >
+            <Avatar name={me.displayName} photoUrl={me.photoUrl} size={80} />
+            <span
+              aria-hidden="true"
+              className="absolute -right-1 -bottom-1 flex size-7 items-center justify-center rounded-full border-2 border-bg bg-ink text-[15px] leading-none text-on-ink"
+            >
+              +
+            </span>
+          </button>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[22px] leading-tight font-bold text-fg">{me.displayName}</p>
             <p className="mt-0.5 truncate text-[14px] text-muted">{me.promo?.label ?? "Pas de communauté"}</p>
+            <button type="button" onClick={() => setPhotoOpen(true)} className="mt-1 inline-flex min-h-11 items-center text-[15px] font-medium text-acc underline underline-offset-4">
+              {me.photoUrl ? "Modifier ma photo" : "Ajouter ma photo"}
+            </button>
             {(me.role === "ambassador" || status.state !== "active") && (
               <p className="mt-2 flex flex-wrap gap-2">
                 {me.role === "ambassador" && <Pill tone="accent">Ambassadeur</Pill>}

@@ -1,5 +1,6 @@
 import type { CSSProperties, ElementType, ReactNode } from "react";
 import { Button } from "./Button";
+import { Avatar } from "./Avatar";
 import { ScoreBar } from "./ScoreBar";
 import { Icon, type IconName } from "./Icon";
 
@@ -58,29 +59,9 @@ export function SectionLabel({ children, className = "" }: { children: ReactNode
 
 export { ScoreBar };
 
-/* ───────── Avatar graphique (initiale italique sur pastille chaude, aucune photo) ───────── */
+/* ───────── Avatar (photo de profil, sinon initiale) : voir Avatar.tsx ───────── */
 
-function hueFromName(name: string): number {
-  let h = 0;
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
-  return h % 60; // teintes chaudes (0–60°)
-}
-
-/** Aucune photo dans Kudo : l'avatar est toujours graphique (initiale + teinte dérivée du prénom). */
-export function Avatar({ name, size = 48, className = "" }: { name: string; size?: number; className?: string }) {
-  const initial = name.trim().charAt(0).toUpperCase() || "?";
-  const hue = hueFromName(name);
-  const style: CSSProperties = { width: size, height: size, fontSize: size * 0.42 };
-  return (
-    <span
-      aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center rounded-full italic ${className}`}
-      style={{ ...style, background: `linear-gradient(135deg, hsl(${hue} 52% 36%), hsl(${(hue + 18) % 360} 48% 24%))`, color: "#ffffff" }}
-    >
-      {initial}
-    </span>
-  );
-}
+export { Avatar };
 
 /* ───────── Squelette de chargement ───────── */
 

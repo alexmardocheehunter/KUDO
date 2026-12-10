@@ -282,7 +282,7 @@ function CandidateRow({
           state === "faded" ? "opacity-50" : ""
         }`}
       >
-        <Avatar name={candidate.displayName} size={34} />
+        <Avatar name={candidate.displayName} photoUrl={candidate.photoUrl} size={40} />
         <span className="min-w-0 flex-1 truncate">{candidate.displayName}</span>
         <span aria-hidden="true" className="fl-opt-chk flex size-6 shrink-0 items-center justify-center rounded-full bg-acc text-white">
           <Icon name="check" size={14} strokeWidth={2.8} />
@@ -317,6 +317,7 @@ function CandidateRow({
 const REPORTS: Array<{ kind: ReportKind; label: string }> = [
   { kind: "not_in_promo", label: "Cette personne n'est pas de ma communauté" },
   { kind: "fake_profile", label: "Faux profil" },
+  { kind: "inappropriate_photo", label: "Photo inappropriée" },
   // La vraie personne peut réclamer son nom (usurpation) : motif enregistré et lu par l'équipe.
   { kind: "claim_name", label: "Ce profil utilise mon nom, ce n'est pas moi" },
 ];
@@ -359,7 +360,7 @@ function CandidateSheet({
       {candidate && (
         <div className="px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <div className="flex items-center gap-3">
-            <Avatar name={candidate.displayName} size={52} />
+            <Avatar name={candidate.displayName} photoUrl={candidate.photoUrl} size={64} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-[20px] font-bold text-fg">{candidate.displayName}</p>
             </div>

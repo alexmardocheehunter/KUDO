@@ -68,7 +68,7 @@ aucune notification entre 22h et 7h (heure d'Abidjan).
 Ce qui est vrai dans le produit :
 - Personne ne sait qui a voté pour qui : ni les autres membres, ni les ambassadeurs, ni les cartes de partage, ni les notifications.
 - Pas de classement public, pas de « Top 3 », pas de compteur public de votes : on ne compare pas les gens.
-- Pas de photo de profil pendant le pilote : pas de moquerie sur l'apparence.
+- Photo de profil facultative, visible uniquement par sa communauté ; l'équipe peut la retirer et la communauté peut la signaler (3 signalements la masquent).
 - Pas de texte libre : pas de harcèlement possible.
 - Tous les votes comptent, y compris ceux des nouveaux comptes.
 - Les signalements : si plusieurs personnes différentes (comptes de plus de 48 h) signalent un profil, il est mis « en vérification » pendant 24 h.
@@ -129,7 +129,7 @@ Rythme conseillé :
 ======================================================================
 10. CE QUI N'EST PAS DANS LE PRODUIT (ÉVITER LES PROMESSES)
 ======================================================================
-- Pas de photos de profil (désactivées pendant le pilote).
+- Pas de photo de profil obligatoire : elle est facultative (ajout, recadrage et suppression dans Réglages). Seuls les membres de la communauté la voient.
 - Pas de classements, pas de tops, pas de nombre de votes affiché.
 - Pas de crédits d'invitation ni de moyen de sauter la pause de 60 minutes.
 - Pas de collecte du genre.

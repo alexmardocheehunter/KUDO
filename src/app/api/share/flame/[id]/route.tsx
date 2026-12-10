@@ -17,5 +17,16 @@ export const GET = route<{ params: Promise<{ id: string }> }>(async (req, { para
     p_user: user.id,
     p_flame: parseParam(idSchema, id, "id"),
   });
-  return renderFlameCard(data, deps.config.siteUrl, parseTheme(new URL(req.url).searchParams.get("theme")));
+  // La carte appartient à la personne choisie : on y met SA photo (si elle en a une et qu'elle n'a pas été retirée), jamais celle d'un autre.
+  let photoDataUrl: string | null = null;
+  if (deps.config.photosEnabled) {
+    try {
+      const info = await deps.db.rpc<{ path: string }>("fl_photo_info", { p_viewer: user.id, p_target: user.id, p_is_admin: false });
+      const obj = await deps.storage.get(info.path);
+      if (obj && obj.mime.startsWith("image/")) photoDataUrl = `data:${obj.mime};base64,${Buffer.from(obj.bytes).toString("base64")}`;
+    } catch {
+      photoDataUrl = null; // pas de photo, photo masquée ou stockage indisponible : la carte garde le symbole KUDO
+    }
+  }
+  return renderFlameCard(data, deps.config.siteUrl, parseTheme(new URL(req.url).searchParams.get("theme")), photoDataUrl);
 });

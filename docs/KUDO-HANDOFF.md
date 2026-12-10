@@ -379,3 +379,20 @@ absent du build) ; il apparaît aussi sur les écrans joueur, car les pages s'af
 
 **Observation à décider** : « Signaleurs distincts avant vérification » accepte une valeur de 1 ou 2 (serveur et base : minimum 1). Le défaut est 3 (spec F1) ; descendre en dessous
 affaiblit la protection contre les signalements abusifs. À verrouiller à 3 si vous le souhaitez.
+
+---
+
+## Photos de profil (réactivées à la demande du fondateur, 10 déc. 2026)
+
+Décision : les photos sont réactivées (elles étaient désactivées pour le pilote). Le serveur existait déjà (`POST/DELETE /api/me/photo`, `GET /api/photos/{id}`,
+bucket privé `avatars`, validation sur les octets, EXIF retiré, revue admin) ; il manquait tout l'écran.
+
+- **Choix, recadrage, envoi** : `src/components/app/PhotoEditor.tsx` (Réglages → « Ajouter / Modifier ma photo »). Recadrage carré au doigt (glisser, pincer, zoom, flèches du clavier), masque rond, export JPEG 512 px
+  vers ~150 Ko (EXIF/GPS perdus par construction), orientation EXIF respectée, fichier non image refusé, suppression possible.
+- **Affichage** : `src/components/ui/Avatar.tsx` (photo, sinon initiale ; repli sur l'initiale si la photo ne charge pas) dans le sondage, les réglages et l'admin.
+- **Carte de partage** : la personne choisie voit SA photo au centre de sa carte (`/api/share/flame/{id}`) ; jamais la photo d'une autre personne, et jamais sur l'aperçu public du lien d'invitation.
+- **Modération** (sans fournisseur tiers, comme décidé) : photo visible tout de suite par la communauté, page `/admin/photos` (valider / retirer), signalement « Photo inappropriée » (3 signalements distincts masquent la photo), journal d'audit.
+- **À activer** : variable `PHOTOS_ENABLED=1` (Vercel). Absente : les routes photo répondent 410 et les écrans restent sur les initiales.
+- **Vérifié** : `tests/e2e/photo.cjs` (mode simulé, 12 contrôles) ; captures `tests/e2e/screenshots/photo-*.png`.
+- **Non vérifié** : envoi réel vers le stockage Supabase (bucket `avatars`), appareils réels (appareil photo, mémoire sur Android bas de gamme), affichage de la carte sur WhatsApp.
+- **Risque assumé** : sans modération automatique, une photo inappropriée peut être vue par la communauté avant retrait. Le pilote est limité à des communautés de 18 ans et plus avec ambassadeurs.

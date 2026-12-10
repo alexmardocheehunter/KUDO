@@ -3,13 +3,21 @@ import { AccentText, Backdrop, KudoSymbol, LinkButton, PromoPill, Wordmark, pale
 import { CARD_HEIGHT, CARD_WIDTH, SAFE_BOTTOM, SAFE_TOP, SERIF, type CardAccent } from "./tokens";
 
 /**
- * Carte « Kudo » 1080×1920 (statut WhatsApp / TikTok) : modèle graphique de la marque « La Voix », sans photo
- * (la photo locale facultative est reportée après le pilote, voir docs/FRONTEND.md).
+ * Carte « Kudo » 1080×1920 (statut WhatsApp / TikTok) : modèle graphique de la marque « La Voix ».
+ * La carte est générée pour la personne choisie, et seulement pour elle : si elle a une photo de profil, elle apparaît au centre
+ * (passée en data URL par le serveur, `photoDataUrl`) ; sinon c'est le symbole KUDO. Jamais la photo d'une autre personne.
  * Anonymat : jamais le nom du votant. On montre la question et la communauté, JAMAIS un décompte de Kudos reçus
  * (pas d'affichage public des votes) : `flameCount` du contrat est volontairement ignoré.
  * `accent` (corail par défaut) n'est pas dans le contrat : le serveur n'en passe pas, la carte reste corail.
  */
-export function FlameCard({ question, promoLabel, inviteLink, theme, accent }: FlameCardProps & { accent?: CardAccent }) {
+export function FlameCard({
+  question,
+  promoLabel,
+  inviteLink,
+  theme,
+  accent,
+  photoDataUrl,
+}: FlameCardProps & { accent?: CardAccent; photoDataUrl?: string | null }) {
   const p = palette(theme, accent);
 
   return (
@@ -37,7 +45,24 @@ export function FlameCard({ question, promoLabel, inviteLink, theme, accent }: F
       </div>
 
       <div style={{ display: "flex", flex: 1, flexDirection: "column", alignItems: "center", justifyContent: "center", width: "100%" }}>
-        <KudoSymbol size={250} p={p} rings />
+        {photoDataUrl ? (
+          <div
+            style={{
+              display: "flex",
+              width: 380,
+              height: 380,
+              borderRadius: 190,
+              padding: 12,
+              border: `8px solid ${p.dot}`,
+              backgroundColor: p.bg,
+            }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- rendu satori (next/og) : <img> obligatoire */}
+            <img src={photoDataUrl} width={332} height={332} alt="" style={{ width: 332, height: 332, borderRadius: 166, objectFit: "cover" }} />
+          </div>
+        ) : (
+          <KudoSymbol size={250} p={p} rings />
+        )}
 
         <div
           style={{

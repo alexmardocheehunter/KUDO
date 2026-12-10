@@ -44,6 +44,10 @@ interface MockMe {
   appInstalled: boolean;
   hiddenFromPolls: boolean;
   promoCode: string;
+  /** Photo de profil simulée (data URL du JPEG recadré envoyé par l'écran). */
+  photoUrl?: string;
+  /** État de vérification de la photo par l'équipe (simulé). */
+  photoStatus?: "unchecked" | "approved";
   /** Fin de la vérification de 24 h (ms), posée à la première lecture en état simulé « quarantined ». */
   quarantinedUntil?: number;
 }
@@ -234,7 +238,7 @@ function composeMe(db: Db): Me {
   return {
     id: m.id,
     displayName: m.displayName,
-    photoUrl: null,
+    photoUrl: m.photoUrl ?? null,
     classNickname: null,
     isAnonymous: m.isAnonymous,
     notificationsEnabled: m.notificationsEnabled,
@@ -465,6 +469,31 @@ route("PATCH", /^\/api\/me$/, ({ db, body }) => {
   if (b.notificationsEnabled !== undefined) m.notificationsEnabled = b.notificationsEnabled;
   save(db);
   return composeMe(db);
+});
+
+/** Photo de profil (simulée) : mêmes contrôles de poids et de type que le serveur, stockée en data URL dans le navigateur. */
+route("POST", /^\/api\/me\/photo$/, async ({ db, body }) => {
+  const m = requireMe(db);
+  const file = body instanceof FormData ? body.get("file") : null;
+  if (!(file instanceof Blob)) throw new ApiError(400, "validation", "Champ « file » manquant.");
+  if (file.size > 300 * 1024) throw new ApiError(400, "photo_rejected", "Photo trop lourde (300 Ko maximum).");
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new ApiError(400, "photo_rejected", "Format non accepté (JPEG, PNG ou WebP).");
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(new ApiError(400, "photo_rejected", "Fichier image invalide."));
+    r.readAsDataURL(file);
+  });
+  m.photoUrl = dataUrl;
+  m.photoStatus = "unchecked";
+  save(db);
+  return { photoUrl: dataUrl };
+});
+route("DELETE", /^\/api\/me\/photo$/, ({ db }) => {
+  const m = requireMe(db);
+  delete m.photoUrl;
+  delete m.photoStatus;
+  save(db);
 });
 
 route("DELETE", /^\/api\/me$/, () => {
@@ -773,6 +802,28 @@ route("PATCH", /^\/api\/admin\/settings$/, ({ db, body }) => {
   audit(db, "settings_update", { details: { patch: body as Record<string, unknown> } });
   save(db);
   return db.admin.settings;
+});
+
+route("GET", /^\/api\/admin\/photos$/, ({ db, query }) => {
+  requireAdmin();
+  const status = query.get("status") === "approved" ? "approved" : "unchecked";
+  const m = db.me;
+  if (!m?.photoUrl || (m.photoStatus ?? "unchecked") !== status) return [];
+  return [{ userId: m.id, displayName: m.displayName, photoUrl: m.photoUrl, promoId: db.admin.promos[0]?.id ?? "p", promoLabel: myPromo(db)?.label, createdAt: iso(Date.now()) }];
+});
+route("POST", /^\/api\/admin\/photos\/([^/]+)\/review$/, ({ db, params, body }) => {
+  requireAdmin();
+  const m = db.me;
+  if (!m || m.id !== params[0] || !m.photoUrl) throw new ApiError(404, "not_found", "Photo introuvable.");
+  if ((body as { action?: string }).action === "approve") {
+    m.photoStatus = "approved";
+    audit(db, "photo_approve", { targetUserId: m.id });
+  } else {
+    delete m.photoUrl;
+    delete m.photoStatus;
+    audit(db, "photo_reject", { targetUserId: m.id });
+  }
+  save(db);
 });
 
 route("GET", /^\/api\/admin\/forbidden-names$/, ({ db }) => db.admin.forbidden);

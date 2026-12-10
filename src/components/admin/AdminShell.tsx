@@ -33,6 +33,7 @@ const NAV: Array<{ href: string; label: string; icon: IconName; adminOnly: boole
   { href: "/admin/questions", label: "Questions", icon: "list", adminOnly: true },
   { href: "/admin/promos", label: "Communautés", icon: "building", adminOnly: false, ambassadorLabel: "Ma communauté" },
   { href: "/admin/signalements", label: "Signalements", icon: "flag", adminOnly: true },
+  { href: "/admin/photos", label: "Photos", icon: "users", adminOnly: true },
   { href: "/admin/journal", label: "Journal", icon: "list", adminOnly: true },
   { href: "/admin/reglages", label: "Réglages", icon: "sliders", adminOnly: true },
 ];

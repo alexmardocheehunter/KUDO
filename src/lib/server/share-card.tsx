@@ -69,10 +69,10 @@ export function buildPromoCounterCardProps(data: PromoCardData, siteUrl: string,
   };
 }
 
-export function renderFlameCard(data: FlameCardData, siteUrl: string, theme: CardTheme): Promise<Response> {
+export function renderFlameCard(data: FlameCardData, siteUrl: string, theme: CardTheme, photoDataUrl: string | null = null): Promise<Response> {
   const props = buildFlameCardProps(data, siteUrl, theme);
   return renderWithFallback(
-    () => <FlameCard {...props} />,
+    () => <FlameCard {...props} photoDataUrl={photoDataUrl} />,
     () => <FallbackFlameCard {...props} />,
   );
 }

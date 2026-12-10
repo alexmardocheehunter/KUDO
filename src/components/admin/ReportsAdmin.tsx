@@ -19,7 +19,7 @@ const KIND_LABEL: Record<ReportKind, string> = {
   fake_profile: "Faux profil",
   not_in_promo: "Pas de la communauté",
   claim_name: "Réclame son nom",
-  inappropriate_photo: "Ancien motif : photo",
+  inappropriate_photo: "Photo inappropriée",
 };
 
 /** Seuls ces motifs comptent pour la mise en vérification automatique (règle côté serveur, affichée ici à titre d'information). */
@@ -52,7 +52,7 @@ function ReportRow({ r, onResolve, busy }: { r: AdminReport; onResolve: (a: Repo
   return (
     <li>
       <Card className="flex flex-wrap items-start gap-x-4 gap-y-3">
-        <Avatar name={name} size={48} />
+        <Avatar name={name} photoUrl={r.targetPhotoUrl} size={48} />
         <div className="min-w-0 flex-1 basis-56">
           <p className="truncate text-[17px] font-bold text-fg">{name}</p>
           <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
@@ -72,7 +72,9 @@ function ReportRow({ r, onResolve, busy }: { r: AdminReport; onResolve: (a: Repo
             <span aria-hidden="true">·</span>
             <span>{shortDateTime(r.createdAt)}</span>
           </p>
-          {!COUNTS_FOR_REVIEW.has(r.kind) && (
+          {r.kind === "inappropriate_photo" ? (
+            <p className="mt-1 text-[13px] text-muted">Quand assez de personnes différentes la signalent, la photo est masquée (le profil reste actif).</p>
+          ) : !COUNTS_FOR_REVIEW.has(r.kind) && (
             <p className="mt-1 text-[13px] text-muted">Ce motif ne déclenche pas de mise en vérification automatique.</p>
           )}
         </div>

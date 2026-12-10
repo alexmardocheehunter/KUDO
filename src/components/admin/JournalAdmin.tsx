@@ -33,8 +33,8 @@ const ACTION_LABEL: Record<string, string> = {
   invite_link_rotate: "Lien d'invitation renouvelé",
   settings_update: "Réglages modifiés",
   forbidden_add: "Mot interdit ajouté",
-  photo_approve: "Ancienne action : photo approuvée",
-  photo_reject: "Ancienne action : photo refusée",
+  photo_approve: "Photo validée",
+  photo_reject: "Photo retirée",
 };
 
 function short(id: string | null): string {

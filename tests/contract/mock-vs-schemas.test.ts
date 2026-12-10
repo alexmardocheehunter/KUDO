@@ -69,7 +69,7 @@ describe("données simulées du front = schémas du contrat", () => {
     await mockRequest("POST", `/api/admin/reports/${quarantined.id}/resolve`, { action: "restore_member" });
     const after = await check("GET /api/admin/audit", "/api/admin/audit?limit=1");
     expect(after[0].action).toBe("report_restore_member");
-    // Les photos n'existent plus dans le faux serveur.
-    await expect(mockRequest("GET", "/api/admin/photos?status=unchecked")).rejects.toMatchObject({ status: 404 });
+    // Photos de profil (réactivées) : la file de revue existe dans le faux serveur et est vide tant que personne n'a envoyé de photo.
+    expect(await mockRequest("GET", "/api/admin/photos?status=unchecked")).toEqual([]);
   });
 });
