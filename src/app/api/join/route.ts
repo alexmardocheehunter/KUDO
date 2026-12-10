@@ -25,13 +25,16 @@ export const POST = route(async (req, _ctx, deps) => {
   const issueCookie = !visitor;
   if (!visitor) visitor = newVisitorId();
 
+  const personalReferralCode = readPersonalReferralCode(req);
   await deps.db.rpc("fl_join", {
     p_user: user.id,
     p_invite_code: body.inviteCode,
     p_display_name: body.displayName,
     p_class_nickname: body.classNickname ? body.classNickname : null,
     p_visitor_id: deps.config.singleAccountPerBrowser ? visitor : null,
-    p_discovery_referral_code: readPersonalReferralCode(req),
+    // Keep normal promo invitations compatible while the optional discovery-referral
+    // schema is rolling out; pass the new named argument only for /r/ referrals.
+    ...(personalReferralCode ? { p_discovery_referral_code: personalReferralCode } : {}),
   });
   const me = await buildMe(deps, user, false);
   return json({ me }, 201, issueCookie ? { "Set-Cookie": visitorSetCookie(visitor, deps.config) } : {});
