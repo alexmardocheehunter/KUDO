@@ -2,19 +2,21 @@ import Link from "next/link";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+/** primary = chocolat (avancer) ; vote = accent du thème (voter) ; secondary = ligne ; ghost = discret ; danger = ligne rouge. */
+type Variant = "primary" | "vote" | "secondary" | "ghost" | "danger";
 type Size = "lg" | "md" | "sm";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-accent text-on-accent border border-transparent font-medium",
-  secondary: "bg-transparent text-fg border border-line hover:bg-surface font-medium",
-  ghost: "bg-transparent text-muted border border-transparent hover:text-fg font-medium",
-  danger: "bg-transparent text-danger border border-line font-medium",
+  primary: "bg-ink text-on-ink border border-transparent hover:shadow-[0_8px_24px_rgb(74_44_33/0.22)]",
+  vote: "bg-acc text-white border border-transparent hover:shadow-[0_8px_24px_rgb(var(--acc-rgb)/0.38)]",
+  secondary: "bg-transparent text-fg border border-line hover:border-muted",
+  ghost: "bg-transparent text-muted border border-transparent hover:text-fg",
+  danger: "bg-transparent text-danger border border-line hover:border-danger",
 };
 
 /** Hauteurs : lg/md ≥ 44 px (cible tactile des actions principales), sm = actions secondaires denses. */
 const SIZES: Record<Size, string> = {
-  lg: "h-12 px-6 text-[17px]",
+  lg: "h-[52px] px-6 text-[17px]",
   md: "h-11 px-5 text-[16px]",
   // 36 px visibles, zone tactile portée à 44 px par le pseudo-élément (cible ≥ 44 px sans alourdir l'interface).
   sm: "relative h-9 px-4 text-[14px] before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']",
@@ -48,9 +50,10 @@ export type LinkButtonProps = CommonProps & {
 
 function classes({ variant = "secondary", size = "md", fullWidth, className = "" }: CommonProps) {
   return [
-    "inline-flex select-none items-center justify-center gap-2 rounded-full whitespace-nowrap",
-    "transition-[transform,background-color,opacity] duration-150 active:scale-[0.98]",
-    "disabled:opacity-50 disabled:active:scale-100",
+    "inline-flex select-none items-center justify-center gap-2.5 rounded-[var(--r)] whitespace-nowrap",
+    "transition-[transform,background-color,box-shadow,opacity] duration-[180ms] ease-[var(--ease)] active:scale-[0.97]",
+    // Désactivé : surface crème, texte atténué, contour (jamais un simple voile d'opacité).
+    "disabled:cursor-not-allowed disabled:border-line disabled:bg-surface disabled:text-faint disabled:shadow-none disabled:active:scale-100",
     VARIANTS[variant],
     SIZES[size],
     fullWidth ? "w-full" : "",

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
 
 export const metadata: Metadata = {
-  title: { default: "Admin", template: "%s · Admin Flamme" },
+  title: { default: "Admin", template: "%s · Admin Kudo" },
   robots: { index: false, follow: false },
 };
 

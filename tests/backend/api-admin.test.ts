@@ -67,7 +67,22 @@ describe("GET /api/admin/kpis", () => {
       viralCoefficient: { target: 0.5, stopBelow: 0.1 },
       medianSecondsClickToFirstVote: { target: 60, stopAbove: 180 },
     });
-    expect(Object.keys(r.body.funnel)).toHaveLength(11);
+    // ADAPTÉ (v2) : l'entonnoir compte 16 événements (anciens + share_intent, referral_visit, signup_attributed, session_completed, referral_qualified)
+    expect(Object.keys(r.body.funnel).sort()).toEqual(
+      ["account_secured", "first_vote", "install_accepted", "install_prompt_shown", "invite_click", "join", "notif_accepted", "notif_prompt_shown",
+        "referral_qualified", "referral_visit", "return_d7", "session_completed", "share_clicked", "share_completed", "share_intent", "signup_attributed"].sort(),
+    );
+    // v2 : KPI principal de croissance + rétention stricte J7 / large J7–J13 (fuseau Africa/Abidjan)
+    expect(r.body.growth).toMatchObject({
+      activeUsers: expect.any(Number), activatedReferrals: expect.any(Number), activationRate: expect.any(Number), shareIntents: expect.any(Number),
+      personal: { visits: expect.any(Number), signupsAttributed: expect.any(Number), activated: expect.any(Number) },
+      community: { visits: expect.any(Number), signupsAttributed: expect.any(Number), activated: expect.any(Number) },
+    });
+    expect(r.body.retention).toMatchObject({
+      timezone: "Africa/Abidjan",
+      d7Strict: { cohort: expect.any(Number), retained: expect.any(Number), rate: expect.any(Number) },
+      d7to13: { cohort: expect.any(Number), retained: expect.any(Number), rate: expect.any(Number) },
+    });
     expect(typeof r.body.promosOpen.value).toBe("number");
     expect((await call<Kpis>(getKpis, "GET", "/api/admin/kpis", { user: admin })).body.windowDays).toBe(28);
     for (const days of ["0", "abc", "1000"]) {
@@ -79,10 +94,15 @@ describe("GET /api/admin/kpis", () => {
 describe("questions", () => {
   it("création unitaire, lot, doublons ignorés, modification, archivage/suppression", async () => {
     const one = await call<AdminQuestion>(createQuestions, "POST", "/api/admin/questions", {
-      user: admin, body: { text: "Qui a le plus de swag en cours ?", theme: "style", audience: "boys" },
+      user: admin, body: { text: "Qui a le plus de swag en cours ?", theme: "style" }, // ADAPTÉ (v2) : plus de champ `audience`
     });
     expect(one.status).toBe(201);
-    expect(one.body).toMatchObject({ theme: "style", audience: "boys", active: false, createdAt: expect.any(String) });
+    expect(one.body).toMatchObject({ theme: "style", active: false, createdAt: expect.any(String) });
+    expect(one.body).not.toHaveProperty("audience");
+    // v2 : un ancien client qui enverrait encore `audience` n'est pas refusé, mais le champ est ignoré (ni stocké, ni renvoyé)
+    const stale = await call<AdminQuestion>(createQuestions, "POST", "/api/admin/questions", { user: admin, body: { text: "Qui garde toujours le sourire ?", theme: "humour", audience: "boys" } });
+    expect(stale.status).toBe(201);
+    expect(stale.body).not.toHaveProperty("audience");
     // même texte : conflit explicite
     const dup = await call(createQuestions, "POST", "/api/admin/questions", { user: admin, body: { text: "Qui a le plus de swag en cours ?", theme: "style" } });
     expect(dup.status).toBe(409);
@@ -98,13 +118,16 @@ describe("questions", () => {
     expect(batch.status).toBe(201);
     expect(batch.body.length).toBeGreaterThanOrEqual(2);
 
-    for (const bad of [{ text: "x", theme: "style" }, { text: "Question valide ?", theme: "amour" }, { text: "Question valide ?", theme: "style", audience: "autres" }, { items: [] }]) {
+    for (const bad of [{ text: "x", theme: "style" }, { text: "Question valide ?", theme: "amour" }, { items: [] }]) {
       expect((await call(createQuestions, "POST", "/api/admin/questions", { user: admin, body: bad })).status, JSON.stringify(bad)).toBe(422);
     }
 
-    const patched = await call<AdminQuestion>(patchQuestion, "PATCH", `/api/admin/questions/${one.body.id}`, { user: admin, params: { id: one.body.id }, body: { active: true, audience: "all" } });
+    const patched = await call<AdminQuestion>(patchQuestion, "PATCH", `/api/admin/questions/${one.body.id}`, { user: admin, params: { id: one.body.id }, body: { active: true } });
     expect(patched.status).toBe(200);
-    expect(patched.body).toMatchObject({ id: one.body.id, active: true, audience: "all" });
+    expect(patched.body).toMatchObject({ id: one.body.id, active: true });
+    expect(patched.body).not.toHaveProperty("audience");
+    // v2 : le ciblage par genre n'existe plus
+    expect((await call(patchQuestion, "PATCH", `/api/admin/questions/${one.body.id}`, { user: admin, params: { id: one.body.id }, body: { audience: "girls" } })).status).toBe(422);
     expect((await call(patchQuestion, "PATCH", `/api/admin/questions/${one.body.id}`, { user: admin, params: { id: one.body.id }, body: {} })).status).toBe(422);
     expect((await call(patchQuestion, "PATCH", `/api/admin/questions/${crypto.randomUUID()}`, { user: admin, params: { id: crypto.randomUUID() }, body: { active: false } })).status).toBe(404);
 
@@ -241,13 +264,16 @@ describe("réglages", () => {
   it("lecture, modification partielle, validation des bornes, effet immédiat sur la logique", async () => {
     const before = await call<AdminSettings>(getSettings, "GET", "/api/admin/settings", { user: admin });
     expect(before.body).toMatchObject({
-      openThreshold: 20, questionsPerSession: 12, pauseMinutes: 60, minHintGroupSize: 10, reportsBeforeRemoval: 3,
-      newAccountVoteDelayHours: 48, hintRequiresNotifications: false,
+      openThreshold: 20, questionsPerSession: 12, pauseMinutes: 60, reportsBeforeRemoval: 3,
     });
+    expect(before.body).not.toHaveProperty("newAccountVoteDelayHours"); // ADAPTÉ (v2) : l'ancienneté de 48 h est une règle fixe de la base, plus un réglage
+    // ADAPTÉ (v2) : les réglages d'indices (minHintGroupSize, hintRequiresNotifications) n'existent plus
+    expect(before.body).not.toHaveProperty("minHintGroupSize");
+    expect(before.body).not.toHaveProperty("hintRequiresNotifications");
     const r = await call<AdminSettings>(patchSettings, "PATCH", "/api/admin/settings", { user: admin, body: { questionsPerSession: 8, pauseMinutes: 30 } });
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ questionsPerSession: 8, pauseMinutes: 30, openThreshold: 20 });
-    for (const bad of [{}, { openThreshold: 1 }, { questionsPerSession: 0 }, { pauseMinutes: -1 }, { flameDeliveryDelayHoursMin: 5, flameDeliveryDelayHoursMax: 2 }, { inconnu: 3 }]) {
+    for (const bad of [{}, { openThreshold: 1 }, { questionsPerSession: 0 }, { pauseMinutes: -1 }, { flameDeliveryDelayHoursMin: 5, flameDeliveryDelayHoursMax: 2 }, { inconnu: 3 }, { minHintGroupSize: 5 }, { hintRequiresNotifications: true }]) {
       const res = await call(patchSettings, "PATCH", "/api/admin/settings", { user: admin, body: bad });
       expect(res.status, JSON.stringify(bad)).toBe(422);
     }
@@ -272,7 +298,7 @@ describe("mots interdits", () => {
     const { promo } = await makeCrowd(app.t, 3, 3);
     const newcomer = await app.newAuthUser();
     const blocked = await call<{ error: { code: string } }>(join, "POST", "/api/join", {
-      user: newcomer, body: { inviteCode: promo.code, displayName: "Zorglub K.", gender: "boy", isAdult: true },
+      user: newcomer, body: { inviteCode: promo.code, displayName: "Zorglub K.", isAdult: true },
     });
     expect(blocked.status).toBe(422);
     expect(blocked.body.error.code).toBe("name_not_allowed");

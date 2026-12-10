@@ -40,7 +40,7 @@ export function DeleteAccountPanel() {
   }
 
   if (session.loading) {
-    return <Skeleton className="mt-3 h-24 w-full rounded-[18px]" />;
+    return <Skeleton className="mt-3 h-24 w-full rounded-[var(--r-lg)]" />;
   }
 
   if (!session.data) {
@@ -48,11 +48,11 @@ export function DeleteAccountPanel() {
       <Card className="mt-3">
         <p className="text-[16px] text-fg">Aucun compte n&apos;est ouvert sur cet appareil.</p>
         <p className="mt-1 text-[15px] text-muted">
-          Ouvre Flamme sur le téléphone que tu utilises pour jouer, puis reviens sur cette page.
+          Ouvre Kudo sur le téléphone que tu utilises pour jouer, puis reviens sur cette page.
         </p>
         <div className="mt-4">
           <Button href="/sondage" variant="secondary" size="md">
-            Ouvrir Flamme
+            Ouvrir Kudo
           </Button>
         </div>
       </Card>
@@ -63,7 +63,7 @@ export function DeleteAccountPanel() {
     <Card className="mt-3">
       {!confirming ? (
         <>
-          <p className="text-[16px] text-fg">Un compte Flamme est ouvert sur cet appareil.</p>
+          <p className="text-[16px] text-fg">Un compte Kudo est ouvert sur cet appareil.</p>
           <div className="mt-4">
             <Button variant="danger" size="md" icon="trash" onClick={() => setConfirming(true)}>
               Supprimer mon compte
@@ -73,7 +73,7 @@ export function DeleteAccountPanel() {
       ) : (
         <>
           <p className="text-[17px] font-bold text-fg">Tout effacer, pour de bon ?</p>
-          <p className="mt-1 text-[15px] text-muted">Profil, photo, votes et flammes seront supprimés. Tu ne pourras plus les récupérer.</p>
+          <p className="mt-1 text-[15px] text-muted">Profil, votes et Kudos seront supprimés. Tu ne pourras plus les récupérer.</p>
           {error && (
             <p role="alert" className="mt-3 text-[15px] text-danger">
               {error}

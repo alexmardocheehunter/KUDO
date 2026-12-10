@@ -12,7 +12,7 @@ import { makeCrowd, type UserFixture } from "./helpers/seed";
 let app: TestApp;
 let admin: TestUser;
 beforeAll(async () => {
-  app = await createApp();
+  app = await createApp({ PHOTOS_ENABLED: "true" }); // ADAPTÉ (v2) : les photos sont désactivées par défaut ; ces tests couvrent le code conservé derrière le drapeau
   const u = await app.newAuthUser();
   admin = { id: u.id, googleEmail: ADMIN_EMAIL };
 });
@@ -166,7 +166,7 @@ describe("réglages : heures calmes et notification de flamme (lecture / écritu
     await call(patchSettings, "PATCH", "/api/admin/settings", { user: admin, body: { pushQuietStartHour: 22, pushQuietEndHour: 7, pushFlameEnabled: true } });
   });
 
-  it("les heures calmes réglées s'appliquent vraiment au plan d'envoi (et pushFlameEnabled coupe la notification de flamme)", async () => {
+  it("les heures calmes réglées s'appliquent vraiment au plan d'envoi (et pushFlameEnabled coupe la notification « Nouveau Kudo »)", async () => {
     const { users } = await makeCrowd(app.t, 4, 4);
     const u = users[0];
     await app.t.rpc("fl_push_upsert", { p_user: u.id, p_endpoint: `https://fcm.googleapis.com/fcm/send/${u.id}`, p_p256dh: "k", p_auth: "a" });
@@ -177,7 +177,7 @@ describe("réglages : heures calmes et notification de flamme (lecture / écritu
        from memberships m where m.user_id = $1 returning id`, [u.id, q.id]);
     await app.t.q("insert into flames (recipient_id, question_id, vote_id, kind, deliver_at, created_at) values ($1,$2,$3,'vote','2027-03-09T01:00:00Z','2027-03-09T01:00:00Z')", [u.id, q.id, vote.id]);
     const plan = (hour: number) => app.t.rpc<Array<{ userId: string; kind: string }>>("fl_push_plan", { p_now: new Date(Date.UTC(2027, 2, 9, hour)).toISOString() });
-    const has = async (hour: number) => (await plan(hour)).some((p) => p.userId === u.id && p.kind === "flame_delivered");
+    const has = async (hour: number) => (await plan(hour)).some((p) => p.userId === u.id && p.kind === "new_kudo");
 
     expect(await has(3)).toBe(false); // 22 h - 7 h : calme
     expect(await has(9)).toBe(true);
@@ -188,7 +188,7 @@ describe("réglages : heures calmes et notification de flamme (lecture / écritu
     // début = fin : pas d'heures calmes
     await call(patchSettings, "PATCH", "/api/admin/settings", { user: admin, body: { pushQuietStartHour: 5, pushQuietEndHour: 5 } });
     expect(await has(3)).toBe(true);
-    // notification de flamme coupée
+    // notification « Nouveau Kudo » coupée
     await call(patchSettings, "PATCH", "/api/admin/settings", { user: admin, body: { pushFlameEnabled: false } });
     expect(await has(13)).toBe(false);
     await call(patchSettings, "PATCH", "/api/admin/settings", { user: admin, body: { pushQuietStartHour: 22, pushQuietEndHour: 7, pushFlameEnabled: true } });

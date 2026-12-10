@@ -1,4 +1,5 @@
 import type { Me } from "@/lib/contracts/types";
+import { isDemoCode, isVercelProduction } from "./config";
 import type { AuthUser } from "./auth";
 import { ApiError, Errors } from "./errors";
 import type { Deps } from "./deps";
@@ -12,13 +13,21 @@ import { resolveStaff, type Staff } from "./http";
 export async function buildMe(deps: Deps, user: AuthUser, isAdmin: boolean): Promise<Me> {
   try {
     const sql = await deps.db.rpc<SqlMe>("fl_get_me", { p_user: user.id, p_is_anonymous: user.isAnonymous });
-    return toMe(sql, { isAnonymous: user.isAnonymous, isAdmin });
+    return toMe(sql, { isAnonymous: user.isAnonymous, isAdmin, photos: deps.config.photosEnabled });
   } catch (e) {
     if (isAdmin && e instanceof ApiError && e.code === "not_found") {
       return adminOnlyMe(user.id, "Admin", { isAnonymous: user.isAnonymous });
     }
     throw e;
   }
+}
+
+/**
+ * Garde démo : le code de la communauté de démonstration (`demo2026`, seed local avec 25 faux comptes) est
+ * traité comme un lien inconnu (404) quand `VERCEL_ENV=production`, quoi que contienne la base.
+ */
+export function assertInviteCodeAllowed(deps: Pick<Deps, "config">, code: string): void {
+  if (isDemoCode(code) && isVercelProduction(deps.config)) throw Errors.notFound("Lien d'invitation inconnu.");
 }
 
 export interface Moderator extends Staff {

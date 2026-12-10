@@ -1,14 +1,13 @@
 import type {
+  AdminAuditEntry,
   AdminForbiddenName,
   AdminMember,
-  AdminPhoto,
   AdminPromoCreate,
   AdminPromoRow,
   AdminQuestion,
   AdminReport,
   AdminSettings,
   Kpis,
-  PhotoReviewAction,
   PromoScope,
   ReportResolveAction,
 } from "@/lib/contracts/types";
@@ -55,8 +54,9 @@ export const adminPatchSettings = (patch: Partial<AdminSettings>) => api<AdminSe
 export const adminForbiddenNames = () => api<AdminForbiddenName[]>("GET", "/api/admin/forbidden-names");
 export const adminAddForbiddenName = (word: string) => api<AdminForbiddenName>("POST", "/api/admin/forbidden-names", { word });
 
-/** Photos à vérifier (`unchecked`, défaut) ou déjà approuvées. Admin : toutes les promos ; ambassadeur : sa promo. */
-export const adminPhotos = (status: "unchecked" | "approved" = "unchecked") =>
-  api<AdminPhoto[]>("GET", `/api/admin/photos?status=${status}`);
-export const adminReviewPhoto = (userId: string, action: PhotoReviewAction) =>
-  api<void>("POST", `/api/admin/photos/${encodeURIComponent(userId)}/review`, { action });
+/**
+ * Journal des actions d'administration (append-only), plus récent d'abord. Admin seulement.
+ * Pagination par curseur : passer l'`id` de la dernière entrée reçue dans `before`.
+ */
+export const adminAudit = (limit = 50, before?: number) =>
+  api<AdminAuditEntry[]>("GET", `/api/admin/audit?limit=${limit}${before !== undefined ? `&before=${before}` : ""}`);

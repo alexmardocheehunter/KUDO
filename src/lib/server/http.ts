@@ -17,6 +17,14 @@ export function noContent(headers: Record<string, string> = {}): Response {
   return new Response(null, { status: 204, headers: { ...NO_STORE, ...headers } });
 }
 
+/**
+ * Photos désactivées (PHOTOS_ENABLED absent) : `410 { "error": "photos_disabled" }` (corps volontairement
+ * minimal, hors `ApiErrorBody`). Appelé EN PREMIER par les routes photo : aucun accès à la base, aucune session requise.
+ */
+export function photosDisabledResponse(): Response {
+  return NextResponse.json({ error: "photos_disabled" }, { status: 410, headers: NO_STORE });
+}
+
 export function errorResponse(e: unknown): Response {
   let err: ApiError;
   if (e instanceof ApiError) {
@@ -171,6 +179,10 @@ export async function rateLimit(
   const keys: string[] = [];
   if (subject.userId) keys.push(`${rule.name}:u:${subject.userId}`);
   if (subject.ip) {
+    if (!deps.config.rateLimitSalt) {
+      // production sans sel secret : on refuse plutôt que de hacher les IP avec une valeur publique
+      throw new Error("RATE_LIMIT_SALT requis en production (valeur secrète, jamais celle de .env.example).");
+    }
     const h = (await sha256Hex(`${deps.config.rateLimitSalt}|${clientIp(req)}`)).slice(0, 24);
     keys.push(`${rule.name}:ip:${h}`);
   }

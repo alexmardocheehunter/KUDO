@@ -1,10 +1,8 @@
 import type {
   AnswerRequest,
+  ClientFunnelEvent,
   FlamesResponse,
-  FunnelEvent,
-  Gender,
   InviteInfo,
-  LeaderboardResponse,
   Me,
   PromoPublic,
   Relation,
@@ -21,12 +19,11 @@ import { API_MOCKS, api } from "./client";
 export const getPromoByInvite = (code: string, opts: { preview?: boolean } = {}) =>
   api<PromoPublic>("GET", `/api/promos/by-invite/${encodeURIComponent(code)}${opts.preview ? "?preview=1" : ""}`);
 
+/** Inscription : prénom + case « 18 ans ou plus » (plus de genre, de surnom ni de photo). */
 export interface JoinBody {
   inviteCode: string;
   displayName: string;
-  gender: Gender;
   isAdult: boolean;
-  classNickname?: string;
 }
 export const join = (body: JoinBody) => api<{ me: Me }>("POST", "/api/join", body);
 
@@ -34,20 +31,12 @@ export const getMe = () => api<Me>("GET", "/api/me");
 
 export interface PatchMeBody {
   displayName?: string;
-  classNickname?: string;
   hiddenFromPolls?: boolean;
   appInstalled?: boolean;
   notificationsEnabled?: boolean;
 }
 export const patchMe = (body: PatchMeBody) => api<Me>("PATCH", "/api/me", body);
 
-/** `file` : image carrée ≤ 512 px, JPEG/WebP ≤ ~150 Ko (voir src/lib/ui/image.ts). */
-export const uploadPhoto = (file: Blob) => {
-  const fd = new FormData();
-  fd.append("file", file, file.type === "image/webp" ? "photo.webp" : "photo.jpg");
-  return api<{ photoUrl: string }>("POST", "/api/me/photo", undefined, { formData: fd });
-};
-export const deletePhoto = () => api<void>("DELETE", "/api/me/photo");
 export const deleteMe = () => api<void>("DELETE", "/api/me");
 
 export interface PushSubscriptionBody {
@@ -67,12 +56,11 @@ export const answer = (body: AnswerRequest) => api<SessionState>("POST", "/api/s
 export const setRelation = (userId: string, relation: Relation) =>
   api<void>("POST", `/api/people/${encodeURIComponent(userId)}/relation`, { relation });
 
-// ───────── Flammes, classement, cartes ─────────
+// ───────── Kudos, cartes ─────────
 
 export const getFlames = () => api<FlamesResponse>("GET", "/api/flames");
 export const markFlameSeen = (id: string) => api<void>("POST", `/api/flames/${encodeURIComponent(id)}/seen`);
 export const markFlameShared = (id: string) => api<void>("POST", `/api/flames/${encodeURIComponent(id)}/shared`);
-export const getLeaderboard = () => api<LeaderboardResponse>("GET", "/api/leaderboard");
 
 /** URL de l'image du compteur « 17/20 pour ouvrir… » (carte 1080×1920 de la promo du joueur). */
 export function promoCounterCardUrl(props?: { promoLabel: string; memberCount: number; openThreshold: number; inviteLink: string }) {
@@ -92,4 +80,9 @@ export function promoCounterCardUrl(props?: { promoLabel: string; memberCount: n
 
 export const report = (kind: ReportKind, targetUserId: string) => api<void>("POST", "/api/reports", { kind, targetUserId });
 export const block = (targetUserId: string) => api<void>("POST", "/api/blocks", { targetUserId });
-export const trackEvent = (event: FunnelEvent) => api<void>("POST", "/api/events", { event });
+/**
+ * Événements envoyés par le navigateur. `share_intent` = clic sur un bouton de partage (jamais une preuve de diffusion :
+ * la diffusion réelle est mesurée côté serveur par les visites et inscriptions attribuées aux liens).
+ */
+export type ClientEvent = ClientFunnelEvent;
+export const trackEvent = (event: ClientEvent) => api<void>("POST", "/api/events", { event });

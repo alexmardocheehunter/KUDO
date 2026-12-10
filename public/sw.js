@@ -1,9 +1,12 @@
-/* Flamme : service worker.
- * - Notifications Web Push : affiche la charge utile { title, body, url, tag } et ouvre `url` au clic.
+/* Kudo : service worker.
+ * - Notifications Web Push (opt-in « Nouveau Kudo ») : toujours signées « Kudo », texte générique, jamais de contenu privé
+ *   (ni question, ni prénom, ni indice). Le serveur décide de l'envoi (2 par jour au plus, silence 22 h-7 h à Abidjan) ;
+ *   ce fichier n'affiche que { body, url, tag } et impose le titre et les pages autorisées.
  * - Cache minimal : la page « hors connexion » et les fichiers statiques versionnés de Next.
  *   On ne met JAMAIS en cache /api, /auth ni les pages (données personnelles, sessions).
+ * Noms de caches conservés (préfixe « flamme- », identifiant technique) ; VERSION change pour rafraîchir la page hors connexion.
  */
-const VERSION = "v2";
+const VERSION = "v4";
 const SHELL_CACHE = `flamme-shell-${VERSION}`;
 const STATIC_CACHE = `flamme-static-${VERSION}`;
 const SHELL_FILES = ["/offline.html", "/icons/icon-192.png"];
@@ -57,29 +60,45 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
+/** Titre imposé : une notification Kudo est toujours signée « Kudo », quelle que soit la charge utile. */
+const NOTIF_TITLE = "Kudo";
+/** Texte par défaut : générique, sans contenu privé. */
+const GENERIC_BODY = "Tu as un nouveau Kudo.";
+/** Pages qu'une notification peut ouvrir (toute autre valeur retombe sur « Mes Kudos »). */
+const SAFE_URLS = ["/flammes", "/sondage", "/reglages"];
+const DEFAULT_URL = "/flammes";
+
+function safeUrl(raw) {
+  if (typeof raw !== "string" || !raw.startsWith("/") || raw.startsWith("//")) return DEFAULT_URL;
+  const path = raw.split(/[?#]/)[0];
+  return SAFE_URLS.includes(path) ? raw : DEFAULT_URL;
+}
+
 self.addEventListener("push", (event) => {
   let data = {};
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { body: event.data ? event.data.text() : "" };
+    data = {};
   }
-  const title = data.title || "Flamme";
+  const body = typeof data.body === "string" && data.body.trim() && data.body.length <= 90 ? data.body.trim() : GENERIC_BODY;
   const options = {
-    body: data.body || "Tu as reçu une flamme.",
+    body,
     icon: "/icons/icon-192.png",
     badge: "/icons/badge-96.png",
-    tag: data.tag || "flamme",
+    // Un seul affichage par tag (un lot de Kudos = une notification).
+    tag: typeof data.tag === "string" && data.tag ? data.tag.slice(0, 64) : "kudo",
     renotify: false,
+    silent: false,
     lang: "fr",
-    data: { url: typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/flammes" },
+    data: { url: safeUrl(data.url) },
   };
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil(self.registration.showNotification(NOTIF_TITLE, options));
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = new URL((event.notification.data && event.notification.data.url) || "/flammes", self.location.origin).href;
+  const target = new URL(safeUrl(event.notification.data && event.notification.data.url), self.location.origin).href;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const client of list) {

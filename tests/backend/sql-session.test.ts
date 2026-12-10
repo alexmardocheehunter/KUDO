@@ -117,7 +117,8 @@ describe("session de 12 questions", () => {
     const p = s as unknown as { resumeAt: string; invite: { code: string; joinedCount: number } };
     expect(new Date(p.resumeAt).getTime()).toBeGreaterThan(Date.now() + 59 * 60_000);
     expect(new Date(p.resumeAt).getTime()).toBeLessThan(Date.now() + 61 * 60_000);
-    expect(p.invite.code).toMatch(/^[a-z0-9]{7}$/);
+    // ADAPTATION (jetons personnels renforcés) : le lien personnel fait désormais 14 caractères (>= 12)
+    expect(p.invite.code).toMatch(/^[a-z0-9]{12,}$/);
     // pendant la pause, l'état reste « pause » et répondre est refusé (409 pause_active)
     expect((await state(me.id)).status).toBe("pause");
     const votes = await t.q<{ n: string }>("select count(*)::text n from votes where voter_id=$1", [me.id]);
@@ -215,33 +216,34 @@ describe("pause et déblocage par invitation", () => {
     }
   });
 
-  it("un camarade qui s'inscrit par mon lien débloque tout de suite la session suivante", async () => {
+  // ADAPTATION (F3, crédits d'invitation supprimés) : ce test vérifiait qu'une inscription par lien personnel
+  // débloquait la pause. Il est inversé : la pause est inviolable (PoC F3 : 5 faux comptes = 5 crédits).
+  it("F3 : des inscriptions par mon lien personnel ne débloquent JAMAIS la pause (aucun crédit)", async () => {
     const { promo, users } = await makeCrowd(t, 6, 6);
     const me = users[0];
     let s = await state(me.id);
     while (s.status === "active") s = await answer(me.id, s as Active, "skip");
     expect(s.status).toBe("pause");
-    const invite = (s as unknown as { invite: { code: string } }).invite;
+    const paused = s as unknown as { resumeAt: string; invite: { code: string } };
     expect((await state(me.id)).status).toBe("pause");
 
-    // un nouveau camarade s'inscrit par le lien PERSONNEL de me
-    const friend = await joinUser(t, invite.code, { name: "Nouvel Ami" });
-    const row = await t.q<{ referrer_id: string; via_player_link: boolean }>(
-      "select referrer_id, via_player_link from memberships where user_id=$1", [friend.id]);
-    expect(row[0]).toMatchObject({ referrer_id: me.id, via_player_link: true });
-
-    const unlocked = await state(me.id);
-    expect(unlocked.status).toBe("active");
-    expect((unlocked as Active).index).toBe(1);
-    // le crédit est consommé : après une nouvelle session, retour à la pause
-    let s2: State = unlocked;
-    while (s2.status === "active") s2 = await answer(me.id, s2 as Active, "skip");
-    expect(s2.status).toBe("pause");
-    expect((await state(me.id)).status).toBe("pause");
-
-    // un lien de PROMO (ambassadeur) ne débloque personne
+    // 5 faux comptes s'inscrivent par le lien PERSONNEL de me : le parrainage est tracé, mais rien n'est débloqué
+    for (let i = 0; i < 5; i++) {
+      const friend = await joinUser(t, paused.invite.code, { name: `Faux Ami${i}` });
+      const row = await t.q<{ referrer_id: string; via_player_link: boolean }>(
+        "select referrer_id, via_player_link from memberships where user_id=$1", [friend.id]);
+      expect(row[0]).toMatchObject({ referrer_id: me.id, via_player_link: true });
+      expect((await state(me.id)).status).toBe("pause");
+    }
+    // aucune colonne de crédit ne subsiste dans le schéma
+    const cols = await t.q<{ column_name: string }>(
+      "select column_name from information_schema.columns where table_schema='public' and column_name ilike '%credit%'");
+    expect(cols).toEqual([]);
+    // la pause se termine uniquement avec l'horloge
+    const afterPause = new Date(new Date(paused.resumeAt).getTime() + 60_000).toISOString();
+    expect((await state(me.id, afterPause)).status).toBe("active");
+    // un lien de PROMO (ambassadeur) ne débloque personne non plus
     await joinUser(t, promo.code);
-    expect((await state(me.id)).status).toBe("pause");
   });
 });
 
@@ -251,20 +253,17 @@ describe("pas assez de monde", () => {
     expect((await state(users[0].id)).status).toBe("no_candidates");
   });
 
-  it("une question réservée aux filles n'est servie que si 4 filles sont éligibles, et ne propose que des filles", async () => {
+  // ADAPTATION (F3, audience ignorée, genre non requis) : une question « girls » est servie comme une autre,
+  // à partir de 4 candidats éligibles de n'importe quel genre.
+  it("une question marquée « girls » est servie comme les autres : l'audience est ignorée", async () => {
     const t2 = await createTestDb();
     try {
       const q = await addQuestions(t2, 12, { audience: "girls", prefix: "girls" });
       const { users } = await makeCrowd(t2, 10, 3);
-      // 3 filles seulement (dont éventuellement le votant) : jamais 4 → aucune question jouable
-      expect((await t2.rpc<State>("fl_session_state", { p_user: users[0].id })).status).toBe("no_candidates");
-      await joinUser(t2, (await t2.q<{ code: string }>("select code from invites where owner_user_id is null limit 1"))[0].code, { gender: "girl" });
-      await joinUser(t2, (await t2.q<{ code: string }>("select code from invites where owner_user_id is null limit 1"))[0].code, { gender: "girl" });
       const s = (await t2.rpc<State>("fl_session_state", { p_user: users[0].id })) as Active;
       expect(s.status).toBe("active");
       expect(q).toContain(s.question.id);
-      const genders = await t2.q<{ gender: string }>("select gender from profiles where id = any($1::uuid[])", [`{${s.candidates.map((c) => c.userId).join(",")}}`]);
-      expect(genders.every((g) => g.gender === "girl")).toBe(true);
+      expect(s.candidates).toHaveLength(4);
     } finally {
       await t2.close();
     }

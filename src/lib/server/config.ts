@@ -11,10 +11,30 @@ export interface ServerConfig {
   /** Un seul compte par navigateur (cookie fl_vid). Désactiver uniquement pour des tests manuels. */
   singleAccountPerBrowser: boolean;
   /** Sel pour hacher les adresses IP des limites de débit (aucune IP en clair en base). */
-  rateLimitSalt: string;
+  /** null en production sans `RATE_LIMIT_SALT` valide : les limiteurs par IP refusent alors de fonctionner (jamais de sel public). */
+  rateLimitSalt: string | null;
   /** Hôtes push supplémentaires acceptés (en plus de FCM, Mozilla, Apple, Windows). */
   pushExtraHosts: string[];
   isProduction: boolean;
+  /**
+   * Environnement Vercel (`VERCEL_ENV` : production | preview | development) ; null hors Vercel.
+   * Sert à refuser le code de démonstration en production.
+   */
+  vercelEnv: string | null;
+  /** Photos de profil : désactivées sauf `PHOTOS_ENABLED=1|true` (absent = désactivées, routes en 410). */
+  photosEnabled: boolean;
+}
+
+/** Code d'invitation de la communauté de démonstration (seed local) : refusé en production. */
+export const DEMO_INVITE_CODE = "demo2026";
+
+/** Production Vercel (`VERCEL_ENV=production`). `next start` en local ou un déploiement de prévisualisation ne comptent pas. */
+export function isVercelProduction(c: Pick<ServerConfig, "vercelEnv">): boolean {
+  return c.vercelEnv === "production";
+}
+
+export function isDemoCode(code: string): boolean {
+  return code.trim().toLowerCase() === DEMO_INVITE_CODE;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
@@ -37,11 +57,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
         ? { publicKey, privateKey, subject }
         : null,
     singleAccountPerBrowser: env.SINGLE_ACCOUNT_PER_BROWSER !== "0",
-    rateLimitSalt: env.RATE_LIMIT_SALT?.trim() || "flamme",
+    rateLimitSalt:
+      env.RATE_LIMIT_SALT?.trim() && !placeholder(env.RATE_LIMIT_SALT) ? env.RATE_LIMIT_SALT.trim() : env.NODE_ENV === "production" ? null : "kudo-dev-salt",
     pushExtraHosts: (env.PUSH_EXTRA_HOSTS ?? "")
       .split(",")
       .map((h) => h.trim().toLowerCase())
       .filter(Boolean),
     isProduction: env.NODE_ENV === "production",
+    vercelEnv: env.VERCEL_ENV?.trim().toLowerCase() || null,
+    photosEnabled: /^(1|true)$/i.test(env.PHOTOS_ENABLED?.trim() ?? ""),
   };
 }

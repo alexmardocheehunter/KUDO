@@ -14,5 +14,5 @@ export const POST = route(async (req, _ctx, deps) => {
     p_action: body.action,
     p_candidate: body.action === "vote" ? body.candidateId : null,
   });
-  return json(toSessionState(sql, deps.config.siteUrl));
+  return json(toSessionState(sql, deps.config.siteUrl, deps.config.photosEnabled));
 });

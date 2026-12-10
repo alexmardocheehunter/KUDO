@@ -1,0 +1,1303 @@
+<!doctype html>
+<html lang="fr" data-mode="jour" data-theme="corail">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KUDO — Système de marque · La Voix</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gelasio:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&display=swap" rel="stylesheet">
+<style>
+/* =========================================================
+   KUDO · TOKENS
+   ========================================================= */
+:root{
+  --font: Georgia, "Gelasio", "Times New Roman", serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --choc-950:#1A110D; --choc-900:#261A14; --choc-850:#33241C; --choc-800:#3B231A;
+  --choc-700:#4A2C21; --choc-600:#6E4A3A; --choc-400:#A98572; --choc-300:#C9B6A8;
+  --choc-200:#EADFD7; --choc-100:#F7F1EC; --white:#FFFFFF;
+
+  --success:#4E6B3F; --danger:#9E2F24; --warning:#8A5A14; --info:#3F5A73;
+
+  --r-sm:8px; --r:14px; --r-lg:20px; --r-xl:28px; --r-pill:999px;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:64px;
+
+  --ease: cubic-bezier(.2,.8,.2,1);
+  --ease-out: cubic-bezier(.16,1,.3,1);
+  --ease-spring: cubic-bezier(.34,1.56,.64,1);
+  --d-fast:180ms; --d:320ms; --d-slow:600ms;
+}
+[data-theme="corail"]{ --dot:#E0704F; --acc:#BD5034; --tint:#FBE9E2; --acc-rgb:224,112,79; }
+[data-theme="bleu"]  { --dot:#3D78E0; --acc:#2D63C8; --tint:#E6EEFB; --acc-rgb:61,120,224; }
+[data-theme="rose"]  { --dot:#E0558A; --acc:#C93A70; --tint:#FBE6EE; --acc-rgb:224,85,138; }
+
+[data-mode="jour"]{
+  --bg:#FFFFFF; --surface:var(--choc-100); --card:#FFFFFF; --border:var(--choc-200);
+  --ink:var(--choc-700); --ink-strong:var(--choc-800); --ink-2:var(--choc-600); --muted:var(--choc-400);
+  --on-ink:#FFFFFF; --acc-text:var(--acc); --bezel:var(--choc-800);
+  --screen-bg: linear-gradient(180deg,#FFFFFF 0%,#FFFFFF 34%,var(--tint) 100%);
+  --shadow: 0 1px 2px rgba(74,44,33,.06), 0 12px 32px rgba(74,44,33,.08);
+}
+[data-mode="nuit"]{
+  --bg:var(--choc-950); --surface:var(--choc-900); --card:var(--choc-900); --border:#3E2D24;
+  --ink:#F7F1EC; --ink-strong:#FFFFFF; --ink-2:var(--choc-300); --muted:#8C7566;
+  --on-ink:var(--choc-950); --acc-text:var(--dot); --bezel:#33241C;
+  --screen-bg: radial-gradient(120% 70% at 100% 0%, rgba(var(--acc-rgb),.22) 0%, rgba(var(--acc-rgb),0) 60%), var(--choc-950);
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 12px 32px rgba(0,0,0,.35);
+}
+
+/* =========================================================
+   BASE
+   ========================================================= */
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:17px;line-height:1.55;
+  transition:background-color var(--d) var(--ease), color var(--d) var(--ease);-webkit-font-smoothing:antialiased}
+a{color:var(--acc-text)}
+button,input,select{font-family:inherit}
+.wrap{max-width:1200px;margin:0 auto;padding:0 32px}
+.eyebrow{margin:0;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)}
+.eyebrow.acc{color:var(--acc-text)}
+h1,h2,h3,h4{font-weight:400;color:var(--ink-strong);margin:0}
+h2.sec{font-size:clamp(36px,4.6vw,56px);line-height:1.05;letter-spacing:-.01em}
+h3{font-size:24px;line-height:1.2}
+p{margin:0}
+.lead{font-size:20px;line-height:1.55;color:var(--ink);max-width:720px}
+.muted{color:var(--ink-2)}
+.small{font-size:14px}
+section.block{padding:112px 0;border-top:1px solid var(--border)}
+.sec-head{display:flex;justify-content:space-between;align-items:flex-end;gap:32px;flex-wrap:wrap;margin-bottom:48px}
+.sec-head .left{display:flex;flex-direction:column;gap:14px;max-width:760px}
+.num{font-style:italic;color:var(--acc-text)}
+.grid{display:grid;gap:24px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:900px){.g2,.g3,.g4{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r-lg);padding:28px}
+.tile{border-radius:var(--r-lg);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;min-height:260px;position:relative;overflow:hidden}
+.cap{display:flex;justify-content:space-between;gap:12px;margin-top:10px;font-size:14px;color:var(--ink-2)}
+.reveal-up{opacity:0;transform:translateY(18px);transition:opacity .7s var(--ease-out), transform .7s var(--ease-out)}
+.reveal-up.in{opacity:1;transform:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* =========================================================
+   SYMBOL + LOGOTYPE
+   ========================================================= */
+.sym{display:block;overflow:visible}
+.sym .fut{fill:var(--sym-ink,var(--ink));transform-box:fill-box;transform-origin:50% 50%}
+.sym .pt{fill:var(--sym-dot,var(--dot));transform-box:fill-box;transform-origin:50% 50%;transition:fill var(--d)}
+.sym .br{stroke:var(--sym-ink,var(--ink));stroke-width:34;stroke-linecap:round;fill:none}
+.sym .ring{fill:none;stroke:var(--sym-dot,var(--dot));stroke-width:3;opacity:0;transform-box:fill-box;transform-origin:50% 50%}
+
+.logo{display:inline-flex;align-items:baseline;gap:.05em;line-height:1;color:var(--sym-ink,var(--ink));white-space:nowrap}
+.logo .sym{height:.69em;width:.78em;transform:translateY(.005em)}
+.logo .udo{letter-spacing:.04em;display:inline-flex}
+.logo .udo span{display:inline-block}
+.wordmark{letter-spacing:.3em;margin-right:-.3em;line-height:1;color:var(--sym-ink,var(--ink))}
+
+/* logo intro */
+.anim .pt{animation:kPt .55s var(--ease-spring) both}
+.anim .fut{animation:kFut .5s .14s var(--ease-out) both}
+.anim .br{stroke-dasharray:60;animation:kBr .5s .3s var(--ease-out) both}
+.anim .br2{animation-delay:.38s}
+.anim .udo span{animation:kUp .55s var(--ease-out) both}
+.anim .udo span:nth-child(1){animation-delay:.48s}
+.anim .udo span:nth-child(2){animation-delay:.54s}
+.anim .udo span:nth-child(3){animation-delay:.60s}
+.anim .ring{animation:kRing 2.6s 1s var(--ease-out) infinite}
+.anim .ring.r2{animation-delay:1.4s}
+.anim .ring.r3{animation-delay:1.8s}
+@keyframes kPt{0%{transform:scale(0)}60%{transform:scale(1.3)}100%{transform:scale(1)}}
+@keyframes kFut{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes kBr{0%{stroke-dashoffset:60;opacity:0}12%{opacity:1}100%{stroke-dashoffset:0;opacity:1}}
+@keyframes kUp{from{opacity:0;transform:translateY(.25em)}to{opacity:1;transform:none}}
+@keyframes kRing{0%{opacity:.7;transform:scale(1)}100%{opacity:0;transform:scale(5.5)}}
+
+/* =========================================================
+   TOP BAR
+   ========================================================= */
+.top{position:sticky;top:0;z-index:50;background:color-mix(in srgb, var(--bg) 86%, transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}
+.top .wrap{display:flex;align-items:center;gap:24px;height:68px}
+.top nav{display:flex;gap:20px;flex:1;overflow-x:auto;scrollbar-width:none}
+.top nav::-webkit-scrollbar{display:none}
+.top nav a{color:var(--ink-2);text-decoration:none;font-size:15px;white-space:nowrap}
+.top nav a:hover{color:var(--ink-strong)}
+.ctrl{display:flex;gap:12px;align-items:center}
+.seg{display:flex;padding:3px;border-radius:var(--r-pill);background:var(--surface);border:1px solid var(--border)}
+.seg button{border:0;background:transparent;color:var(--ink-2);font-size:14px;height:34px;padding:0 14px;border-radius:var(--r-pill);cursor:pointer;transition:background var(--d-fast),color var(--d-fast)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--on-ink)}
+.swatchbtn{width:30px;height:30px;border-radius:50%;border:2px solid var(--bg);outline:1px solid var(--border);cursor:pointer;transition:transform var(--d-fast) var(--ease)}
+.swatchbtn[aria-pressed="true"]{outline:2px solid var(--ink);transform:scale(1.08)}
+.swatchbtn:hover{transform:scale(1.12)}
+@media (max-width:900px){.top nav{display:none}}
+
+/* =========================================================
+   HERO
+   ========================================================= */
+.hero{position:relative;min-height:calc(100vh - 68px);display:flex;align-items:center;overflow:hidden;background:var(--screen-bg)}
+.hero .wrap{width:100%;display:flex;flex-direction:column;gap:40px;padding-top:72px;padding-bottom:72px}
+.hero .logo{font-size:clamp(96px,17vw,220px)}
+.hero .slogan{font-size:clamp(28px,3.6vw,44px);font-style:italic;color:var(--ink-strong);line-height:1.15}
+.hero .slogan em{color:var(--acc-text)}
+.hero-meta{display:flex;gap:32px;flex-wrap:wrap;align-items:center}
+.hero-meta span{font-size:14px;color:var(--ink-2)}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:52px;padding:0 24px;border-radius:var(--r);border:0;font-size:17px;cursor:pointer;
+  transition:transform var(--d-fast) var(--ease), background var(--d-fast), box-shadow var(--d-fast), opacity var(--d-fast);text-decoration:none;white-space:nowrap}
+.btn:active{transform:scale(.97)}
+.btn:focus-visible,.chip:focus-visible,.opt:focus-visible,.swatchbtn:focus-visible,.seg button:focus-visible{outline:3px solid rgba(var(--acc-rgb),.45);outline-offset:2px}
+.btn-ink{background:var(--ink);color:var(--on-ink)}
+.btn-ink:hover{box-shadow:0 8px 24px rgba(74,44,33,.22)}
+.btn-acc{background:var(--acc);color:#fff}
+.btn-acc:hover{box-shadow:0 8px 24px rgba(var(--acc-rgb),.38)}
+.btn-line{background:transparent;color:var(--ink);border:1px solid var(--border)}
+.btn-line:hover{border-color:var(--ink-2)}
+.btn-ghost{background:transparent;color:var(--ink-2);height:40px;padding:0 10px}
+.btn[disabled]{background:var(--surface);color:var(--muted);box-shadow:none;cursor:not-allowed;border:1px solid var(--border)}
+.btn-sm{height:40px;padding:0 16px;font-size:15px;border-radius:12px}
+.ic{width:20px;height:20px;flex-shrink:0}
+
+/* =========================================================
+   CONSTRUCTION
+   ========================================================= */
+.cons{width:100%;max-width:520px;margin:0 auto;display:block}
+.cons .guide{stroke:var(--dot);stroke-width:.7;fill:none;stroke-dasharray:3 3}
+.cons .guide.solid{stroke-dasharray:none}
+.cons .ghost{fill:var(--ink);opacity:.09}
+.cons .ghost-br{stroke:var(--ink);opacity:.09;stroke-width:34;stroke-linecap:round;fill:none}
+.cons text{font-family:var(--font);font-size:7px;fill:var(--ink-2)}
+.cons .draw{stroke-dasharray:400;stroke-dashoffset:400;transition:stroke-dashoffset 1.6s var(--ease-out)}
+.in .cons .draw{stroke-dashoffset:0}
+.meaning{display:flex;flex-direction:column;gap:0}
+.meaning .row{display:grid;grid-template-columns:72px 1fr;gap:20px;padding:24px 0;border-bottom:1px solid var(--border);align-items:start}
+.meaning .row:first-child{border-top:1px solid var(--border)}
+.meaning .glyph{width:72px;height:72px;border-radius:16px;background:var(--surface);display:flex;align-items:center;justify-content:center}
+
+/* =========================================================
+   LOGO TILES
+   ========================================================= */
+.t-jour{background:linear-gradient(180deg,#fff 0%,#fff 40%,var(--tint) 100%);--sym-ink:var(--choc-700);border-color:var(--choc-200)}
+.t-nuit{background:radial-gradient(100% 80% at 100% 0%, rgba(var(--acc-rgb),.25), rgba(var(--acc-rgb),0) 60%), var(--choc-950);--sym-ink:#F7F1EC;border-color:#3E2D24}
+.t-cream{background:var(--choc-100);--sym-ink:var(--choc-700);border-color:var(--choc-200)}
+.t-acc{background:var(--dot);--sym-ink:var(--choc-950);--sym-dot:#fff;border-color:transparent}
+.t-mono{background:#fff;--sym-ink:var(--choc-700);--sym-dot:var(--choc-700);border-color:var(--choc-200)}
+.t-white{background:var(--choc-700);--sym-ink:#fff;--sym-dot:#fff;border-color:transparent}
+.dont{position:relative}
+.dont .x{position:absolute;top:12px;right:12px;width:26px;height:26px;border-radius:50%;background:var(--danger);color:#fff;display:flex;align-items:center;justify-content:center}
+
+/* =========================================================
+   COLOURS
+   ========================================================= */
+.sw{display:flex;flex-direction:column;gap:8px;cursor:pointer;border:0;background:none;padding:0;text-align:left;color:inherit}
+.sw .chip-c{height:96px;border-radius:var(--r);border:1px solid var(--border);transition:transform var(--d-fast) var(--ease)}
+.sw:hover .chip-c{transform:translateY(-3px)}
+.sw b{font-weight:400;font-size:15px;color:var(--ink-strong)}
+.sw span{font-size:13px;color:var(--ink-2);font-family:var(--mono)}
+.ramp{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:12px}
+@media (max-width:900px){.ramp{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.theme-card{display:flex;flex-direction:column;gap:18px;cursor:pointer;text-align:left;font:inherit;color:inherit;transition:transform var(--d) var(--ease), box-shadow var(--d)}
+.theme-card:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
+.theme-card.on{outline:2px solid var(--ink)}
+.gradtile{height:200px;border-radius:var(--r-lg);border:1px solid var(--border);display:flex;align-items:flex-end;padding:18px;font-size:15px}
+
+/* =========================================================
+   TYPE
+   ========================================================= */
+.spec{display:grid;grid-template-columns:200px 1fr;gap:24px;align-items:baseline;padding:22px 0;border-bottom:1px solid var(--border)}
+.spec .k{font-size:13px;color:var(--ink-2);font-family:var(--mono)}
+@media (max-width:700px){.spec{grid-template-columns:1fr}}
+
+/* =========================================================
+   ICONS
+   ========================================================= */
+.icons{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
+@media (max-width:900px){.icons{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.icons .it{display:flex;flex-direction:column;align-items:center;gap:12px;padding:24px 8px;border-radius:var(--r);background:var(--surface);font-size:13px;color:var(--ink-2)}
+.icons svg{width:28px;height:28px;color:var(--ink)}
+svg.i{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+
+/* =========================================================
+   COMPONENTS
+   ========================================================= */
+.chip{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:var(--r-pill);border:1px solid var(--border);background:transparent;color:var(--ink);font-size:15px;cursor:pointer;transition:all var(--d-fast) var(--ease)}
+.chip:hover{border-color:var(--ink-2)}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:6px 12px;border-radius:var(--r-sm);line-height:1}
+.b-trend{background:var(--ink);color:var(--on-ink)}
+.b-trend svg{color:var(--dot)}
+.b-new{background:var(--tint);color:var(--acc)}
+[data-mode="nuit"] .b-new{background:rgba(var(--acc-rgb),.18);color:var(--dot)}
+.b-line{border:1px solid var(--border);color:var(--ink)}
+.b-ok{background:#E6EADB;color:var(--success)}
+.field{display:flex;flex-direction:column;gap:8px}
+.field label{font-size:15px;color:var(--ink-strong)}
+.field input,.field select{height:52px;border-radius:var(--r);border:1px solid var(--border);background:var(--card);color:var(--ink);padding:0 16px;font-size:17px;transition:border-color var(--d-fast), box-shadow var(--d-fast)}
+.field input:focus,.field select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 4px rgba(var(--acc-rgb),.18)}
+.field small{font-size:13px;color:var(--ink-2)}
+.switch{position:relative;width:52px;height:30px;border-radius:15px;background:var(--border);border:0;cursor:pointer;transition:background var(--d) var(--ease)}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform var(--d) var(--ease-spring)}
+.switch[aria-checked="true"]{background:var(--acc)}
+.switch[aria-checked="true"]::after{transform:translateX(22px)}
+
+/* vote option */
+.opt{position:relative;display:flex;align-items:center;gap:12px;width:100%;height:56px;padding:0 14px;border-radius:var(--r);background:var(--card);border:1px solid var(--border);color:var(--ink);font-size:17px;text-align:left;cursor:pointer;overflow:hidden;
+  transition:border-color var(--d-fast), transform var(--d-fast) var(--ease)}
+.opt:hover{border-color:var(--ink-2)}
+.opt:active{transform:scale(.985)}
+.opt::before{content:"";position:absolute;inset:0;background:rgba(var(--acc-rgb),.10);transform:scaleX(0);transform-origin:left;transition:transform var(--d) var(--ease-out)}
+.opt[aria-pressed="true"]{border:2px solid var(--acc);padding:0 13px}
+.opt[aria-pressed="true"]::before{transform:scaleX(1)}
+.opt .av{position:relative;width:34px;height:34px;flex-shrink:0;font-size:13px}
+.opt .chk{position:relative;margin-left:auto;width:24px;height:24px;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;transform:scale(0);transition:transform var(--d) var(--ease-spring)}
+.opt[aria-pressed="true"] .chk{transform:scale(1)}
+.opt span.n{position:relative}
+
+/* avatar */
+.av{border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-style:italic;background-size:cover;background-position:center}
+
+/* toast */
+.toast-zone{position:fixed;left:50%;bottom:28px;z-index:80;transform:translateX(-50%);display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:none}
+.toast{display:flex;align-items:center;gap:14px;background:var(--choc-800);color:#fff;border-radius:16px;padding:14px 18px;box-shadow:0 12px 40px rgba(0,0,0,.25);
+  animation:toastIn .45s var(--ease-spring) both;min-width:300px;max-width:90vw}
+.toast.out{animation:toastOut .3s var(--ease) both}
+.toast .sym{--sym-ink:#fff;width:26px;height:26px}
+@keyframes toastIn{from{opacity:0;transform:translateY(24px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes toastOut{to{opacity:0;transform:translateY(12px)}}
+
+/* progress meter */
+.meter{height:6px;border-radius:3px;background:var(--border);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:3px;background:var(--ink);transform-origin:left;transform:scaleX(0);transition:transform 1.1s var(--ease-out)}
+.in .meter i{transform:scaleX(var(--v))}
+
+/* =========================================================
+   MOTION
+   ========================================================= */
+.demo{height:220px;border-radius:var(--r);background:var(--screen-bg);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.motion-table{width:100%;border-collapse:collapse;font-size:15px}
+.motion-table th,.motion-table td{text-align:left;padding:14px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+.motion-table th{font-weight:400;font-size:13px;color:var(--ink-2);letter-spacing:.08em;text-transform:uppercase}
+.motion-table td.m{font-family:var(--mono);font-size:13px;color:var(--ink-2)}
+.pulse-wrap{position:relative;width:120px;height:120px}
+.pulse-wrap .wv{position:absolute;inset:0;margin:auto;width:24px;height:24px;border-radius:50%;border:2px solid var(--dot);opacity:0}
+.pulse-wrap.go .wv{animation:wave 1.1s var(--ease-out) both}
+.pulse-wrap.go .wv:nth-child(2){animation-delay:.15s}
+.pulse-wrap.go .wv:nth-child(3){animation-delay:.3s}
+.pulse-wrap .core{position:absolute;inset:0;margin:auto;width:24px;height:24px;border-radius:50%;background:var(--dot)}
+.pulse-wrap.go .core{animation:kPt .55s var(--ease-spring) both}
+@keyframes wave{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(5)}}
+.qdemo{position:relative;width:260px;height:110px}
+.qdemo p{position:absolute;inset:0;font-size:24px;line-height:1.2;color:var(--ink-strong);display:flex;align-items:center;transition:opacity .38s var(--ease), transform .38s var(--ease-out)}
+.qdemo p.leave{opacity:0;transform:translateY(-24px)}
+.qdemo p.enter{opacity:0;transform:translateY(24px)}
+.cardpop{width:150px;height:200px;border-radius:16px;background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);display:flex;flex-direction:column;justify-content:flex-end;padding:14px;gap:6px}
+.cardpop.go{animation:pop .6s var(--ease-spring) both}
+@keyframes pop{from{opacity:0;transform:translateY(30px) scale(.9) rotate(-3deg)}to{opacity:1;transform:none}}
+
+/* =========================================================
+   PHONES
+   ========================================================= */
+.phones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;align-items:start}
+@media (max-width:1100px){.phones{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.phones{grid-template-columns:1fr}}
+.ph-col{display:flex;flex-direction:column;gap:16px;align-items:center}
+.ph-col .cap2{text-align:center;max-width:280px}
+.phone{width:280px;height:600px;border-radius:44px;padding:9px;background:var(--bezel);box-shadow:var(--shadow);flex-shrink:0}
+.screen{position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;background:var(--screen-bg);color:var(--ink);display:flex;flex-direction:column}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding:22px 18px 12px}
+.scroll::-webkit-scrollbar{display:none}
+.tabbar{display:flex;justify-content:space-around;align-items:center;height:64px;border-top:1px solid var(--border);background:color-mix(in srgb, var(--bg) 88%, transparent);backdrop-filter:blur(10px)}
+.tabbar button{position:relative;border:0;background:none;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;cursor:pointer;width:56px}
+.tabbar button svg{width:22px;height:22px}
+.tabbar button.on{color:var(--ink-strong)}
+.tabbar button.on::after{content:"";position:absolute;top:-8px;width:5px;height:5px;border-radius:50%;background:var(--dot)}
+.s-head{display:flex;justify-content:space-between;align-items:center}
+.iconbtn{width:40px;height:40px;border-radius:50%;border:1px solid var(--border);background:var(--card);color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative}
+.iconbtn .dotn{position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--dot);border:2px solid var(--card)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:7px 12px;border-radius:var(--r-pill);background:var(--card);border:1px solid var(--border);color:var(--ink)}
+.hscroll{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px;padding:2px 18px 6px;scrollbar-width:none}
+.hscroll::-webkit-scrollbar{display:none}
+.topcard{flex:0 0 200px;scroll-snap-align:start;border-radius:20px;background:var(--card);border:1px solid var(--border);padding:16px;display:flex;flex-direction:column;gap:12px}
+.topcard .cat{font-size:19px;font-style:italic;color:var(--ink-strong);line-height:1.1}
+.topcard .first{display:flex;align-items:center;gap:10px}
+.topcard .first .av{width:52px;height:52px;font-size:17px;box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--dot)}
+.topcard .rk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2)}
+.topcard .rk b{font-weight:400;color:var(--ink);width:14px}
+.topcard .rk .av{width:22px;height:22px;font-size:9px}
+.voteday{border-radius:20px;padding:18px;background:var(--ink);color:var(--on-ink);display:flex;flex-direction:column;gap:12px;position:relative;overflow:hidden}
+.voteday .sym{--sym-ink:color-mix(in srgb, var(--on-ink) 14%, transparent);position:absolute;right:-30px;top:-20px;width:150px;height:150px}
+.row-p{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.row-p .av{width:36px;height:36px;font-size:13px}
+.row-p .up{margin-left:auto;display:flex;align-items:center;gap:4px;font-size:13px;color:var(--acc-text)}
+.minihead{display:flex;justify-content:space-between;align-items:baseline;margin:22px 0 12px}
+.minihead h4{font-size:19px}
+.minihead a{font-size:13px;color:var(--ink-2);text-decoration:none}
+
+/* vote screen */
+.vs .progress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:14px 0 18px}
+.vs .progress span{height:3px;border-radius:2px;background:var(--border);transition:background var(--d)}
+.vs .progress span.done{background:var(--ink)}
+.vs .progress span.cur{background:var(--dot)}
+.vs .qwrap{transition:opacity .35s var(--ease), transform .35s var(--ease-out)}
+.vs .qwrap.leave{opacity:0;transform:translateX(-30px)}
+.vs .qwrap.enter{opacity:0;transform:translateX(30px);transition:none}
+.vs h3.q{font-size:23px;line-height:1.15;margin:10px 0 14px}
+.vs h3.q em{color:var(--acc-text)}
+.vs .opts{display:flex;flex-direction:column;gap:8px}
+.vs .opt{height:50px;font-size:16px}
+.vs .foot{padding:12px 18px 20px;display:flex;flex-direction:column;gap:8px}
+.vs .done-view{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px}
+
+/* reveal screen */
+.rv{align-items:center;text-align:center}
+.rv .stage-txt{padding:24px 20px 0;display:flex;flex-direction:column;gap:8px;min-height:88px}
+.rv .flipbox{perspective:900px;width:162px;height:288px;margin:14px auto 0;position:relative;flex-shrink:0}
+.rv .flip{position:absolute;inset:0;transform-style:preserve-3d;transition:transform 1s var(--ease-out)}
+.rv[data-stage="1"] .flip,.rv[data-stage="2"] .flip{transform:rotateY(180deg)}
+.rv .face{position:absolute;inset:0;border-radius:18px;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
+.rv .front{background:var(--choc-800);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#F7F1EC;
+  box-shadow:0 20px 50px rgba(59,35,26,.35)}
+.rv .front{--sym-ink:#F7F1EC}
+.rv .front [data-sym]{width:76px;height:76px}
+.rv .front .sym .ring{animation:kRing 2.4s var(--ease-out) infinite}
+.rv .front .sym .ring.r2{animation-delay:.8s}
+.rv .back{transform:rotateY(180deg);box-shadow:0 24px 60px rgba(var(--acc-rgb),.35)}
+.rv .waves{position:absolute;left:50%;top:50%;width:10px;height:10px;pointer-events:none}
+.rv .waves i{position:absolute;left:-12px;top:-12px;width:24px;height:24px;border-radius:50%;border:2px solid var(--dot);opacity:0}
+.rv[data-stage="1"] .waves i{animation:wave 1.4s var(--ease-out) both}
+.rv[data-stage="1"] .waves i:nth-child(2){animation-delay:.18s}
+.rv[data-stage="1"] .waves i:nth-child(3){animation-delay:.36s}
+.rv .actions{margin-top:auto;padding:12px 18px 18px;width:100%;display:flex;flex-direction:column;gap:8px}
+.rv .later{opacity:0;transform:translateY(10px);transition:opacity .5s .9s var(--ease), transform .5s .9s var(--ease-out)}
+.rv[data-stage="2"] .later{opacity:1;transform:none}
+.rv .hide-on-2{transition:opacity .3s}
+.rv[data-stage="1"] .hide-on-2,.rv[data-stage="2"] .hide-on-2{opacity:0;pointer-events:none}
+
+/* share screen */
+.shr .stage{flex:1;display:flex;align-items:center;justify-content:center;padding:18px 18px 8px}
+.shr .targets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:8px 14px 20px}
+.shr .targets button{border:0;background:none;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;cursor:pointer}
+.shr .targets button span.c{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--border);font-size:13px;transition:transform var(--d-fast) var(--ease-spring)}
+.shr .targets button:hover span.c{transform:scale(1.1)}
+
+/* =========================================================
+   COVER CARD (share)  — sized in em; 1em = 10px at full size
+   ========================================================= */
+.cover{--sym-ink:#fff;position:relative;width:36em;height:64em;border-radius:2.4em;overflow:hidden;color:#fff;font-family:var(--font);background:var(--choc-900);isolation:isolate}
+.ph,.phimg{position:absolute;inset:0}
+.ph{background:
+  radial-gradient(58% 40% at 52% 40%, rgba(var(--acc-rgb),.95) 0%, rgba(var(--acc-rgb),0) 72%),
+  radial-gradient(70% 50% at 18% 85%, #6E4A3A 0%, rgba(110,74,58,0) 70%),
+  radial-gradient(60% 40% at 90% 15%, #A98572 0%, rgba(169,133,114,0) 70%), var(--choc-800);
+  display:flex;align-items:center;justify-content:center}
+.ph span{font-family:var(--font);font-size:20em;font-style:italic;color:rgba(255,255,255,.16);line-height:1;transform:translateY(-.08em)}
+.phimg{background-size:cover;background-position:center 30%}
+.cover .shade{position:absolute;inset:0;background:linear-gradient(180deg, rgba(26,17,13,.62) 0%, rgba(26,17,13,0) 24%, rgba(26,17,13,0) 44%, rgba(26,17,13,.78) 72%, rgba(26,17,13,.95) 100%)}
+.cover .frame{position:absolute;inset:1.4em;border:.1em solid rgba(255,255,255,.32);border-radius:1.4em;pointer-events:none}
+.cover .mast{position:absolute;left:2.6em;right:2.6em;top:2.6em;display:flex;flex-direction:column;gap:.9em}
+.cover .mast .logo{font-size:7.4em}
+.cover .issue{display:flex;justify-content:space-between;font-size:1.05em;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.85);border-top:.1em solid rgba(255,255,255,.35);padding-top:.8em}
+.cover .bottom{position:absolute;left:2.6em;right:2.6em;bottom:2.6em;display:flex;flex-direction:column;gap:1.1em}
+.cover .kicker{font-size:1.3em;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.82)}
+.cover .title{font-size:5.6em;line-height:.95;letter-spacing:-.01em}
+.cover .title em{color:var(--dot);font-style:italic;display:block}
+.cover .who{display:flex;justify-content:space-between;align-items:flex-end;gap:1em;border-top:.1em solid rgba(255,255,255,.35);padding-top:1.1em}
+.cover .who .nm{font-size:2.2em;line-height:1.1}
+.cover .who .st{font-size:1.2em;text-align:right;color:rgba(255,255,255,.85);line-height:1.4}
+.cover .foot{display:flex;align-items:center;gap:.7em;font-size:1.3em;font-style:italic;color:rgba(255,255,255,.88)}
+.cover .foot i{width:.7em;height:.7em;border-radius:50%;background:var(--dot);display:inline-block}
+.cover .stamp{position:absolute;right:2.6em;top:16em;width:8.6em;height:8.6em;border-radius:50%;background:var(--dot);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(-10deg);box-shadow:0 .6em 2em rgba(0,0,0,.25)}
+.cover .stamp b{font-weight:400;font-size:3.4em;line-height:1;font-style:italic}
+.cover .stamp small{font-size:.95em;letter-spacing:.14em;text-transform:uppercase}
+.cover .sheen{position:absolute;inset:0;background:linear-gradient(105deg, transparent 35%, rgba(255,255,255,.28) 50%, transparent 65%);transform:translateX(-120%);pointer-events:none}
+.cover.shine .sheen{animation:sheen 1.4s .3s var(--ease) both}
+@keyframes sheen{to{transform:translateX(120%)}}
+
+/* 4:5 post */
+.post45{--sym-ink:#fff;position:relative;width:40em;height:50em;border-radius:2.4em;overflow:hidden;background:var(--choc-950);color:#fff;display:grid;grid-template-rows:62% 38%}
+.post45 .photo{position:relative;overflow:hidden}
+.post45 .photo .ph span{font-size:14em}
+.post45 .photo{min-height:0}
+.post45 .band{padding:2.4em 2.8em;display:flex;flex-direction:column;justify-content:space-between;background:radial-gradient(90% 120% at 100% 100%, rgba(var(--acc-rgb),.35), rgba(var(--acc-rgb),0) 60%), var(--choc-950)}
+.post45 .band .t{font-size:3.3em;line-height:1.05;font-style:italic}
+.post45 .band .t em{color:var(--dot)}
+.post45 .band .m{display:flex;justify-content:space-between;align-items:center;font-size:1.3em;color:rgba(255,255,255,.85)}
+.post45 .tag{position:absolute;left:2.4em;top:2.4em}
+.post45 .tag .logo{font-size:3.6em}
+
+/* weekly tops story */
+.tops916{--sym-ink:#F7F1EC;position:relative;width:36em;height:64em;border-radius:2.4em;overflow:hidden;color:#F7F1EC;padding:3em 2.8em;display:flex;flex-direction:column;gap:2em;
+  background:radial-gradient(90% 50% at 100% 0%, rgba(var(--acc-rgb),.35), rgba(var(--acc-rgb),0) 60%), var(--choc-950)}
+.tops916 .logo{font-size:4.4em}
+.tops916 h5{margin:0;font-weight:400;font-size:4.4em;line-height:1}
+.tops916 h5 em{color:var(--dot)}
+.tops916 .li{display:grid;grid-template-columns:5.6em 1fr;gap:1.4em;align-items:center;padding:1.2em 0;border-top:.1em solid rgba(255,255,255,.16)}
+.tops916 .li .av{width:5.6em;height:5.6em;font-size:1.8em}
+.tops916 .li .c{font-size:1.2em;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.7)}
+.tops916 .li .n{font-size:2.2em}
+.tops916 .ft{margin-top:auto;display:flex;justify-content:space-between;align-items:center;font-size:1.3em;font-style:italic;color:rgba(255,255,255,.8)}
+
+.cards-row{display:flex;gap:32px;align-items:flex-end;flex-wrap:wrap;justify-content:center}
+.cards-row .c1{font-size:10px}
+.studio{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:48px;align-items:start}
+@media (max-width:1000px){.studio{grid-template-columns:1fr}}
+.studio .panel{display:flex;flex-direction:column;gap:20px;position:sticky;top:96px}
+.drop{border:1.5px dashed var(--border);border-radius:var(--r-lg);padding:22px;display:flex;align-items:center;gap:14px;cursor:pointer;transition:border-color var(--d-fast), background var(--d-fast)}
+.drop:hover,.drop.over{border-color:var(--acc);background:rgba(var(--acc-rgb),.06)}
+.drop .iconbtn{flex-shrink:0}
+
+/* voice */
+.quote{font-size:clamp(26px,3vw,36px);line-height:1.2;color:var(--ink-strong)}
+.quote em{color:var(--acc-text)}
+.dodont{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.dodont ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px}
+.dodont li{display:flex;gap:10px;align-items:flex-start}
+.dodont li svg{width:20px;height:20px;flex-shrink:0;margin-top:3px}
+@media (max-width:800px){.dodont{grid-template-columns:1fr}}
+
+/* tokens */
+pre.code{margin:0;background:var(--choc-950);color:#EADFD7;border-radius:var(--r-lg);padding:28px;font-family:var(--mono);font-size:13px;line-height:1.7;overflow:auto;max-height:560px;border:1px solid #3E2D24}
+pre.code .c{color:#8C7566}
+pre.code .v{color:#F0A487}
+
+footer{padding:72px 0;border-top:1px solid var(--border)}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+  .reveal-up{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+
+<!-- ======================= TOP BAR ======================= -->
+<header class="top">
+  <div class="wrap">
+    <a href="#top" aria-label="KUDO, retour en haut" style="text-decoration:none"><span class="logo" data-logo style="font-size:30px"></span></a>
+    <nav aria-label="Sections">
+      <a href="#symbole">Symbole</a><a href="#logo">Logo</a><a href="#couleurs">Couleurs</a><a href="#typo">Typographie</a>
+      <a href="#icones">Icônes</a><a href="#composants">Composants</a><a href="#mouvement">Mouvement</a><a href="#ecrans">Écrans</a>
+      <a href="#partage">Partage</a><a href="#voix">Voix</a><a href="#tokens">Tokens</a>
+    </nav>
+    <div class="ctrl">
+      <div class="seg" role="group" aria-label="Mode d'affichage">
+        <button type="button" data-mode-btn="jour" aria-pressed="true">Jour</button>
+        <button type="button" data-mode-btn="nuit" aria-pressed="false">Nuit</button>
+      </div>
+      <div class="ctrl" role="group" aria-label="Thème personnel" style="gap:8px">
+        <button type="button" class="swatchbtn" data-theme-btn="corail" aria-pressed="true" aria-label="Thème corail" style="background:#E0704F"></button>
+        <button type="button" class="swatchbtn" data-theme-btn="bleu" aria-pressed="false" aria-label="Thème bleu" style="background:#3D78E0"></button>
+        <button type="button" class="swatchbtn" data-theme-btn="rose" aria-pressed="false" aria-label="Thème rose" style="background:#E0558A"></button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- ======================= HERO ======================= -->
+<section class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Système de marque · Version 1.0 · Décembre 2026 · Direction « La Voix »</p>
+    <h1 class="sr">KUDO</h1>
+    <div><span class="logo anim" id="heroLogo" data-logo data-rings></span></div>
+    <p class="slogan">La hype <em>se vote</em> ici.</p>
+    <p class="lead">KUDO, c'est l'endroit où tu découvres qui fait sensation dans ta communauté : les plus stylés, les plus enjaillés, les plus charismatiques. Ce document fixe tout ce qu'il faut pour que la marque reste la même, de l'icône à 16 px à l'affiche de lancement.</p>
+    <div class="hero-meta">
+      <button type="button" class="btn btn-ink" id="replayHero"><svg class="i ic" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/></svg>Rejouer l'animation</button>
+      <span>Essaie les modes Jour / Nuit et les trois thèmes en haut à droite : toute la page suit.</span>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= 01 SYMBOLE ======================= -->
+<section class="block" id="symbole">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="left"><p class="eyebrow"><span class="num">01</span> · Le symbole</p><h2 class="sec">Un K en trois gestes.</h2></div>
+      <p class="lead" style="max-width:460px">Une personne, un vote, et la hype qui part d'elle vers toute la communauté. Le dessin tient sur une grille de 200 unités et une seule épaisseur de trait.</p>
+    </div>
+    <div class="grid g2 reveal-up" style="align-items:center;gap:56px">
+      <div class="card" style="padding:16px">
+        <svg class="cons" viewBox="0 -10 220 220" role="img" aria-label="Tracé de construction du symbole KUDO">
+          <rect class="ghost" x="30" y="20" width="36" height="160" rx="18"></rect>
+          <circle class="ghost" cx="96" cy="100" r="16"></circle>
+          <path class="ghost-br" d="M132 67L174 28.5M132 133L174 171.5"></path>
+          <line class="guide draw" x1="0" y1="20" x2="220" y2="20"></line>
+          <line class="guide draw" x1="0" y1="180" x2="220" y2="180"></line>
+          <line class="guide solid draw" x1="0" y1="100" x2="220" y2="100"></line>
+          <line class="guide draw" x1="48" y1="-10" x2="48" y2="210"></line>
+          <line class="guide draw" x1="96" y1="100" x2="200" y2="4.7"></line>
+          <line class="guide draw" x1="96" y1="100" x2="200" y2="195.3"></line>
+          <circle class="guide solid draw" cx="96" cy="100" r="16"></circle>
+          <circle class="guide draw" cx="96" cy="100" r="49"></circle>
+          <circle cx="96" cy="100" r="1.8" fill="var(--dot)"></circle>
+          <text x="4" y="14">trait = 34 à 36 u.</text>
+          <text x="104" y="92">point · r = 16</text>
+          <text x="150" y="112">± 42,5°</text>
+          <text x="4" y="204">les branches rayonnent du centre du point</text>
+        </svg>
+      </div>
+      <div class="meaning">
+        <div class="row"><div class="glyph"><svg viewBox="0 0 72 72" width="44" height="44" aria-hidden="true"><rect x="27" y="8" width="18" height="56" rx="9" fill="var(--ink)"></rect></svg></div>
+          <div><h3>Le fût, une personne</h3><p class="muted" style="margin-top:6px">Debout, droite, identifiable. C'est le membre de la communauté, toujours au centre de l'expérience.</p></div></div>
+        <div class="row"><div class="glyph"><svg viewBox="0 0 72 72" width="44" height="44" aria-hidden="true"><circle cx="36" cy="36" r="12" fill="var(--dot)"></circle></svg></div>
+          <div><h3>Le point, le vote, et ta couleur</h3><p class="muted" style="margin-top:6px">L'instant où quelqu'un vote pour toi. Il prend la couleur de ton thème : le logo dit « toi ».</p></div></div>
+        <div class="row"><div class="glyph"><svg viewBox="0 0 72 72" width="44" height="44" aria-hidden="true"><path d="M22 28L50 8M22 44L50 64" stroke="var(--ink)" stroke-width="12" stroke-linecap="round" fill="none"></path></svg></div>
+          <div><h3>Les branches, la hype</h3><p class="muted" style="margin-top:6px">Détachées du point, elles rayonnent depuis son centre : le buzz qui s'élargit à toute la promo.</p></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= 02 LOGO ======================= -->
+<section class="block" id="logo">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="left"><p class="eyebrow"><span class="num">02</span> · Logo</p><h2 class="sec">Le symbole devient la lettre.</h2></div>
+      <p class="lead" style="max-width:460px">Le logotype principal intègre le symbole à la place du K. Le nom s'écrit toujours KUDO, en Georgia, en capitales.</p>
+    </div>
+    <div class="grid g3 reveal-up">
+      <div style="grid-column:span 2"><div class="tile t-jour" style="min-height:320px"><span class="logo" data-logo style="font-size:120px"></span></div><div class="cap"><span>Logotype principal · jour</span><span>Usage par défaut</span></div></div>
+      <div><div class="tile t-nuit" style="min-height:320px"><span class="logo" data-logo style="font-size:72px"></span></div><div class="cap"><span>Logotype · nuit</span><span>Fond chocolat 950</span></div></div>
+      <div><div class="tile t-cream"><span data-sym style="width:150px;height:150px"></span></div><div class="cap"><span>Symbole seul</span><span>Icône, avatar, favicon</span></div></div>
+      <div><div class="tile t-jour" style="flex-direction:column;gap:22px"><span data-sym style="width:96px;height:96px"></span><span class="wordmark" style="font-size:40px">KUDO</span></div><div class="cap"><span>Vertical espacé</span><span>Signature, affiches</span></div></div>
+      <div><div class="tile t-acc"><span class="logo" data-logo style="font-size:68px"></span></div><div class="cap"><span>Sur accent</span><span>Campagnes, ambassadeurs</span></div></div>
+      <div><div class="tile t-mono"><span class="logo" data-logo style="font-size:68px"></span></div><div class="cap"><span>Monochrome chocolat</span><span>Impression une couleur</span></div></div>
+      <div><div class="tile t-white"><span class="logo" data-logo style="font-size:68px"></span></div><div class="cap"><span>Blanc intégral</span><span>Sur photo ou fond foncé</span></div></div>
+      <div><div class="tile" style="background:var(--surface)"><div style="display:flex;align-items:flex-end;gap:18px">
+        <div style="width:120px;height:120px;border-radius:27px;background:var(--screen-bg);border:1px solid var(--border);display:flex;align-items:center;justify-content:center"><span data-sym style="width:78px;height:78px"></span></div>
+        <div style="width:60px;height:60px;border-radius:14px;background:var(--choc-950);display:flex;align-items:center;justify-content:center;--sym-ink:#F7F1EC"><span data-sym style="width:38px;height:38px"></span></div>
+        <div style="width:32px;height:32px;border-radius:8px;background:#fff;border:1px solid var(--choc-200);display:flex;align-items:center;justify-content:center;--sym-ink:var(--choc-700)"><span data-sym style="width:20px;height:20px"></span></div>
+        <div style="width:16px;height:16px;display:flex;align-items:center;justify-content:center;--sym-ink:var(--ink)"><span data-sym style="width:16px;height:16px"></span></div>
+      </div></div><div class="cap"><span>Icônes d'app · 120 / 60 / 32 / 16 px</span><span>Point aux couleurs du thème</span></div></div>
+    </div>
+
+    <div class="grid g3" style="margin-top:56px;gap:40px">
+      <div class="reveal-up"><h3>Zone de protection</h3><p class="muted small" style="margin:8px 0 18px">Autour du logo, garder au moins le diamètre du point (32 u.) sur chaque côté. Rien n'entre dans cette zone.</p>
+        <div class="card" style="display:flex;justify-content:center;padding:28px">
+          <div style="position:relative;padding:22px;outline:1px dashed var(--dot);outline-offset:0"><span class="logo" data-logo style="font-size:56px"></span>
+            <span style="position:absolute;left:0;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:50%;border:1px solid var(--dot)"></span>
+            <span style="position:absolute;right:0;top:0;width:22px;height:22px;border-radius:50%;border:1px solid var(--dot)"></span></div>
+        </div></div>
+      <div class="reveal-up"><h3>Tailles minimales</h3><p class="muted small" style="margin:8px 0 18px">Symbole : 16 px. Logotype : 72 px de large. En dessous de 24 px, le point peut prendre la couleur du fût si le fond manque de contraste.</p>
+        <div class="card" style="display:flex;align-items:flex-end;justify-content:space-around;gap:12px">
+          <div style="text-align:center"><span data-sym style="width:16px;height:16px;margin:0 auto"></span><p class="small muted" style="margin-top:8px">16</p></div>
+          <div style="text-align:center"><span data-sym style="width:24px;height:24px;margin:0 auto"></span><p class="small muted" style="margin-top:8px">24</p></div>
+          <div style="text-align:center"><span data-sym style="width:40px;height:40px;margin:0 auto"></span><p class="small muted" style="margin-top:8px">40</p></div>
+          <div style="text-align:center"><span class="logo" data-logo style="font-size:26px"></span><p class="small muted" style="margin-top:8px">72 px</p></div>
+        </div></div>
+      <div class="reveal-up"><h3>À ne jamais faire</h3><p class="muted small" style="margin:8px 0 18px">Le symbole se reproduit toujours depuis les fichiers fournis, sans retouche.</p>
+        <div class="grid g2" style="gap:12px">
+          <div class="card dont" style="padding:16px;display:flex;flex-direction:column;align-items:center;gap:8px"><span class="x"><svg class="i" viewBox="0 0 24 24" width="14" height="14"><path d="M6 6l12 12M18 6L6 18"/></svg></span><span data-sym style="width:56px;height:56px;--sym-dot:#3F8F5A"></span><span class="small">Couleur hors thème</span></div>
+          <div class="card dont" style="padding:16px;display:flex;flex-direction:column;align-items:center;gap:8px"><span class="x"><svg class="i" viewBox="0 0 24 24" width="14" height="14"><path d="M6 6l12 12M18 6L6 18"/></svg></span><svg viewBox="10 0 200 200" width="56" height="56" aria-hidden="true"><rect x="30" y="20" width="36" height="160" rx="18" fill="var(--ink)"></rect><path d="M96 100L174 28.5M96 100L174 171.5" stroke="var(--ink)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" fill="none"></path></svg><span class="small">Branches reliées</span></div>
+          <div class="card dont" style="padding:16px;display:flex;flex-direction:column;align-items:center;gap:8px"><span class="x"><svg class="i" viewBox="0 0 24 24" width="14" height="14"><path d="M6 6l12 12M18 6L6 18"/></svg></span><span data-sym style="width:56px;height:56px;transform:scaleX(1.5)"></span><span class="small">Déformer</span></div>
+          <div class="card dont" style="padding:16px;display:flex;flex-direction:column;align-items:center;gap:8px"><span class="x"><svg class="i" viewBox="0 0 24 24" width="14" height="14"><path d="M6 6l12 12M18 6L6 18"/></svg></span><span data-sym style="width:56px;height:56px;transform:rotate(-18deg)"></span><span class="small">Pivoter</span></div>
+        </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= 03 COULEURS ======================= -->
+<section class="block" id="couleurs">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="left"><p class="eyebrow"><span class="num">03</span> · Couleurs</p><h2 class="sec">Blanc, chocolat, et ton point.</h2></div>
+      <p class="lead" style="max-width:460px">Aucun noir pur : le chocolat porte tout le texte. Le blanc domine le jour, le chocolat 950 la nuit. Clique une couleur pour copier son code.</p>
+    </div>
+    <h3 style="margin-bottom:18px">Chocolat · la base commune</h3>
+    <div class="ramp reveal-up" id="ramp"></div>
+
+    <h3 style="margin:64px 0 8px">Thème personnel · la couleur du point</h3>
+    <p class="muted" style="margin-bottom:22px;max-width:760px">Pré-sélectionné à l'inscription (Il : bleu, Elle : rose, sans réponse : corail), toujours modifiable dans le profil. Le thème change le point du logo, le bouton Voter, la sélection, les badges et le dégradé de fond. Clique une carte pour l'appliquer à la page.</p>
+    <div class="grid g3 reveal-up" id="themeCards"></div>
+
+    <div class="grid g2" style="margin-top:64px;gap:40px">
+      <div class="reveal-up"><h3 style="margin-bottom:18px">Dégradés de fond</h3>
+        <div class="grid g2" style="gap:16px">
+          <div class="gradtile" style="background:linear-gradient(180deg,#fff 0%,#fff 34%,#F4E9E1 100%);color:#4A2C21">Crème cacao · jour</div>
+          <div class="gradtile" style="background:linear-gradient(180deg,#fff 0%,#fff 34%,var(--tint) 100%);color:#4A2C21">Thème actif · jour</div>
+          <div class="gradtile" style="background:radial-gradient(120% 70% at 100% 0%, rgba(var(--acc-rgb),.3), rgba(var(--acc-rgb),0) 60%), #1A110D;color:#F7F1EC;border-color:#3E2D24">Halo · nuit</div>
+          <div class="gradtile" style="background:radial-gradient(70% 50% at 50% 40%, rgba(var(--acc-rgb),.45), rgba(var(--acc-rgb),0) 70%), #261A14;color:#F7F1EC;border-color:#3E2D24">Révélation · nuit</div>
+        </div>
+        <p class="small muted" style="margin-top:14px">Le blanc occupe toujours le haut de l'écran, là où se lisent les questions. Le dégradé n'arrive qu'en bas, jamais derrière un texte long.</p></div>
+      <div class="reveal-up"><h3 style="margin-bottom:18px">Couleurs fonctionnelles</h3>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;align-items:center;gap:14px;padding:16px;border-radius:var(--r);background:#E6EADB;color:#4E6B3F"><svg class="i ic" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg><span>Succès · #4E6B3F · « Vote enregistré »</span></div>
+          <div style="display:flex;align-items:center;gap:14px;padding:16px;border-radius:var(--r);background:#F6DED6;color:#9E2F24"><svg class="i ic" viewBox="0 0 24 24"><path d="M12 8v5M12 16.5v.01"/><circle cx="12" cy="12" r="9"/></svg><span>Erreur · #9E2F24 · « Code introuvable »</span></div>
+          <div style="display:flex;align-items:center;gap:14px;padding:16px;border-radius:var(--r);background:#F5E7CF;color:#8A5A14"><svg class="i ic" viewBox="0 0 24 24"><path d="M12 4l9 16H3z M12 10v4M12 17v.01"/></svg><span>Avertissement · #8A5A14 · « Plus que 2 h pour voter »</span></div>
+          <div style="display:flex;align-items:center;gap:14px;padding:16px;border-radius:var(--r);background:#DFE5EA;color:#3F5A73"><svg class="i ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/></svg><span>Information · #3F5A73 · « Résultats dimanche à 18 h »</span></div>
+        </div>
+        <p class="small muted" style="margin-top:14px">Contrastes vérifiés : chocolat 700 sur blanc 12,5:1 · cacao 600 7,8:1 · boutons d'accent avec texte blanc ≥ 4,5:1.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= 04 TYPO ======================= -->
+<section class="block" id="typo">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="left"><p class="eyebrow"><span class="num">04</span> · Typographie</p><h2 class="sec">Georgia, partout.</h2></div>
+      <p class="lead" style="max-width:460px">Georgia sur iPhone, Mac et Windows ; Gelasio (Google Fonts, licence OFL, mêmes dimensions) sur Android et le web. L'italique porte le mot qui compte, en couleur d'accent.</p>
+    </div>
+    <div class="reveal-up">
+      <div class="spec"><span class="k">Display · 44/48</span><span style="font-size:44px;line-height:1.1;color:var(--ink-strong)">La hype se vote ici.</span></div>
+      <div class="spec"><span class="k">Question · 28/32</span><span style="font-size:28px;line-height:1.15;color:var(--ink-strong)">Qui met <em style="color:var(--acc-text)">l'ambiance</em> quand il arrive ?</span></div>
+      <div class="spec"><span class="k">Titre de carte · 22/26 italique</span><span style="font-size:22px;line-height:1.2;font-style:italic">Les plus enjaillés</span></div>
+      <div class="spec"><span class="k">Corps · 17/26</span><span style="font-size:17px">Choisis la première personne qui te vient. Ton vote reste anonyme.</span></div>
+      <div class="spec"><span class="k">Légende · 13/18 capitales +0,14 em</span><span style="font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)">Promo Master 2 · 24 membres</span></div>
+      <div class="spec"><span class="k">Technique · système, &lt; 12 px</span><span style="font-family:system-ui,sans-serif;font-size:11px;color:var(--ink-2)">il y a 2 min · 3/8</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= 05 ICONES ======================= -->
+<section class="block" id="icones">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="left"><p class="eyebrow"><span class="num">05</span> · Icônes</p><h2 class="sec">Un trait, une rondeur.</h2></div>
+      <p class="lead" style="max-width:460px">Grille 24 px, trait de 1,75 px, extrémités arrondies : le même vocabulaire que les branches du symbole. Jamais d'icône pleine, sauf l'état actif.</p>
+    </div>
+    <div class="icons reveal-up" id="iconGrid"></div>
+  </div>
+</section>
+
+<!-- ======================= 06 COMPOSANTS ======================= -->
+<section class="block" id="composants">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="left"><p class="eyebrow"><span class="num">06</span> · Composants</p><h2 class="sec">Tout se touche, rien ne crie.</h2></div>
+      <p class="lead" style="max-width:460px">Le chocolat pour avancer, l'accent pour voter. Rayon 14 px, cibles de 44 px minimum, jamais d'ombre lourde. Tout est cliquable ici.</p>
+    </div>
+    <div class="grid g2 reveal-up" style="gap:40px">
+      <div class="card" style="display:flex;flex-direction:column;gap:28px">
+        <div><p class="eyebrow" style="margin-bottom:14px">Boutons</p>
+          <div style="display:flex;flex-wrap:wrap;gap:12px">
+            <button type="button" class="btn btn-ink">Continuer</button>
+            <button type="button" class="btn btn-acc" data-toast="Ton vote compte. Résultats dimanche.">Voter</button>
+            <button type="button" class="btn btn-line">Plus tard</button>
+            <button type="button" class="btn" disabled>Indisponible</button>
+          </div></div>
+        <div><p class="eyebrow" style="margin-bottom:14px">Catégories</p>
+          <div style="display:flex;flex-wrap:wrap;gap:10px" id="chipRow"></div></div>
+        <div><p class="eyebrow" style="margin-bottom:14px">Badges</p>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+            <span class="badge b-trend"><svg class="i" viewBox="0 0 24 24" width="13" height="13"><path d="M5 15l7-7 7 7"/></svg>Tendance</span>
+            <span class="badge b-new">Nouveau</span><span class="badge b-line">Anonyme</span><span class="badge b-ok">Vote enregistré</span>
+          </div></div>
+        <div class="field"><label for="f-code">Code de la communauté</label><input id="f-code" value="PROMO-M2" autocomplete="off"><small>Demande-le à la personne qui gère ta communauté.</small></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:16px"><span>Notifications de résultats</span><button type="button" class="switch" role="switch" aria-checked="true" aria-label="Notifications de résultats" id="sw1"></button></div>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:28px">
+        <div><p class="eyebrow" style="margin-bottom:14px">Option de vote · clique pour choisir</p><div style="display:flex;flex-direction:column;gap:10px" id="optDemo"></div></div>
+        <div><p class="eyebrow" style="margin-bottom:14px">Notification</p>
+          <div style="display:flex;align-items:center;gap:14px;background:var(--choc-800);color:#fff;border-radius:16px;padding:14px 18px;--sym-ink:#fff">
+            <span data-sym style="width:28px;height:28px;flex-shrink:0"></span>
+            <div style="display:flex;flex-direction:column;gap:2px"><span>Tu fais sensation</span><span style="font-size:14px;color:#C9B6A8">Tu montes dans « Les plus stylés » de Promo Master 2.</span></div>
+          </div>
+          <button type="button" class="btn btn-line btn-sm" style="margin-top:12px" data-toast="Tu montes dans « Les plus stylés » de Promo Master 2.">Déclencher la notification</button></div>
+        <div><p class="eyebrow" style="margin-bottom:14px">Carte · ma cote</p>
+          <div style="border:1px solid var(--border);border-radius:var(--r-lg);padding:22px;display:flex;flex-direction:column;gap:14px;background:var(--bg)">
+            <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:22px;color:var(--ink-strong)">Ta cote cette semaine</span><span class="small muted">Promo M2</span></div>
+            <div><div style="display:flex;justify-content:space-between;font-size:15px;margin-bottom:6px"><span>Les plus stylés</span><span style="color:var(--acc-text)">+12 votes</span></div><div class="meter"><i style="--v:.78"></i></div></div>
+            <div><div style="display:flex;justify-content:space-between;font-size:15px;margin-bottom:6px"><span>Charisme</span><span style="color:var(--acc-text)">+5 votes</span></div><div class="meter"><i style="--v:.52"></i></div></div>
+            <div><div style="display:flex;justify-content:space-between;font-size:15px;margin-bottom:6px"><span>Les plus enjaillés</span><span style="color:var(--acc-text)">+2 votes</span></div><div class="meter"><i style="--v:.3"></i></div></div>
+            <p class="small muted">Les votants restent anonymes. Seuls les totaux sont visibles.</p>
+          </div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= 07 MOUVEMENT ======================= -->
+<section class="block" id="mouvement">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="left"><p class="eyebrow"><span class="num">07</span> · Mouvement</p><h2 class="sec">Ça s'allume, puis ça se propage.</h2></div>
+      <p class="lead" style="max-width:460px">Chaque animation rejoue la logique du symbole : un point qui s'allume, puis des ondes qui partent. Court, net, jamais en boucle dans l'interface.</p>
+    </div>
+    <div class="grid g4 reveal-up">
+      <div><div class="demo"><span class="logo anim" id="mLogo" data-logo style="font-size:64px"></span></div><div class="cap"><span>Ouverture du logo</span><button type="button" class="btn btn-ghost" data-replay="mLogo">Rejouer</button></div></div>
+      <div><div class="demo"><div class="pulse-wrap" id="mPulse"><span class="wv"></span><span class="wv"></span><span class="wv"></span><span class="core"></span></div></div><div class="cap"><span>Vote confirmé</span><button type="button" class="btn btn-ghost" id="mPulseBtn">Rejouer</button></div></div>
+      <div><div class="demo"><div class="qdemo" id="mQ"><p>Qui met <em style="color:var(--acc-text)">&nbsp;l'ambiance&nbsp;</em> ?</p></div></div><div class="cap"><span>Question suivante</span><button type="button" class="btn btn-ghost" id="mQBtn">Suivante</button></div></div>
+      <div><div class="demo"><div class="cardpop go" id="mCard"><span style="font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)">Nouveau</span><span style="font-size:20px;font-style:italic;line-height:1.1;color:var(--ink-strong)">Tu fais sensation</span></div></div><div class="cap"><span>Apparition de carte</span><button type="button" class="btn btn-ghost" id="mCardBtn">Rejouer</button></div></div>
+    </div>
+    <div class="card reveal-up" style="margin-top:40px;padding:8px 20px;overflow-x:auto">
+      <table class="motion-table">
+        <thead><tr><th>Moment</th><th>Ce qui bouge</th><th>Durée</th><th>Courbe</th></tr></thead>
+        <tbody>
+          <tr><td>Ouverture de l'app</td><td>Point (rebond) → fût qui se lève → branches qui se tracent → U, D, O en cascade</td><td class="m">0 → 700 ms</td><td class="m">spring · out</td></tr>
+          <tr><td>Choix d'une option</td><td>Remplissage de gauche à droite, bordure accent, coche qui rebondit</td><td class="m">320 ms</td><td class="m">ease-out</td></tr>
+          <tr><td>Vote confirmé</td><td>Point qui s'allume + 3 ondes concentriques, vibration légère sur mobile</td><td class="m">550 + 1100 ms</td><td class="m">spring · out</td></tr>
+          <tr><td>Question suivante</td><td>Sortie vers la gauche, entrée par la droite, sans fondu au noir</td><td class="m">350 ms</td><td class="m">ease-out</td></tr>
+          <tr><td>Révélation d'un résultat</td><td>Carte qui se retourne, ondes, reflet lumineux sur la couverture</td><td class="m">1000 + 1400 ms</td><td class="m">out · ease</td></tr>
+          <tr><td>Notification</td><td>Glisse depuis le bas avec léger rebond, disparaît en 300 ms</td><td class="m">450 ms</td><td class="m">spring</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= 08 ECRANS ======================= -->
+<section class="block" id="ecrans">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="left"><p class="eyebrow"><span class="num">08</span> · Écrans</p><h2 class="sec">L'app, en vrai.</h2></div>
+      <p class="lead" style="max-width:460px">Quatre écrans clés, interactifs : l'accueil et ses tops, le vote, la révélation, et la carte à partager. Change le thème ou passe en Nuit, ils suivent.</p>
+    </div>
+    <div class="phones">
+
+      <!-- ACCUEIL -->
+      <div class="ph-col">
+        <div class="phone"><div class="screen">
+          <div class="scroll">
+            <div class="s-head">
+              <span class="logo" data-logo style="font-size:24px"></span>
+              <button type="button" class="iconbtn" aria-label="Notifications"><svg class="i" viewBox="0 0 24 24" width="20" height="20"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4"/></svg><span class="dotn"></span></button>
+            </div>
+            <div style="margin-top:18px;display:flex;flex-direction:column;gap:8px">
+              <p class="small muted">Bonsoir Yao,</p>
+              <p style="font-size:25px;line-height:1.12;color:var(--ink-strong)">Voici qui fait <em style="color:var(--acc-text)">sensation</em> cette semaine.</p>
+              <span class="pill" style="align-self:flex-start;margin-top:4px">Promo Master 2 <svg class="i" viewBox="0 0 24 24" width="14" height="14"><path d="M6 9l6 6 6-6"/></svg></span>
+            </div>
+            <div class="minihead"><h4>En tête</h4><a href="#ecrans">Tout voir</a></div>
+            <div class="hscroll" id="topsScroll"></div>
+            <div class="voteday" style="margin-top:18px"><span data-sym></span>
+              <span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.75">Vote du jour</span>
+              <span style="font-size:22px;line-height:1.15">8 questions t'attendent.</span>
+              <button type="button" class="btn btn-acc btn-sm" style="align-self:flex-start">Voter maintenant</button>
+            </div>
+            <div class="minihead"><h4>Ça monte</h4><a href="#ecrans">Tendances</a></div>
+            <div id="risingList"></div>
+          </div>
+          <nav class="tabbar" aria-label="Navigation de l'app">
+            <button type="button" class="on"><svg class="i" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Accueil</button>
+            <button type="button"><svg class="i" viewBox="0 0 24 24"><path d="M7 5v14"/><circle cx="12" cy="12" r="1.6"/><path d="M15.5 9L19 5.5M15.5 15l3.5 3.5"/></svg>Voter</button>
+            <button type="button"><svg class="i" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Tendances</button>
+            <button type="button"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg>Profil</button>
+          </nav>
+        </div></div>
+        <p class="small muted cap2">Accueil : les n° 1 de chaque catégorie en carrousel, le vote du jour, et ceux qui montent.</p>
+      </div>
+
+      <!-- VOTE -->
+      <div class="ph-col">
+        <div class="phone"><div class="screen vs" id="voteScreen">
+          <div class="scroll" style="padding-bottom:0">
+            <div class="s-head"><button type="button" class="iconbtn" aria-label="Fermer"><svg class="i" viewBox="0 0 24 24" width="18" height="18"><path d="M6 6l12 12M18 6L6 18"/></svg></button><span class="small muted" id="vsCount">1 / 4</span></div>
+            <div class="progress" id="vsProg"><span class="cur"></span><span></span><span></span><span></span></div>
+            <div class="qwrap" id="vsQ"></div>
+          </div>
+          <div class="foot" id="vsFoot">
+            <button type="button" class="btn btn-acc" id="vsVote" disabled>Voter</button>
+            <p class="small muted" style="text-align:center">Ton vote reste anonyme</p>
+          </div>
+        </div></div>
+        <p class="small muted cap2">Vote : choisis une personne, vote, la question suivante glisse. Essaie.</p>
+      </div>
+
+      <!-- REVELATION -->
+      <div class="ph-col">
+        <div class="phone"><div class="screen rv" id="rvScreen" data-stage="0">
+          <div class="stage-txt">
+            <p class="eyebrow acc" id="rvEyebrow">Résultats de la semaine</p>
+            <p style="font-size:23px;line-height:1.15;color:var(--ink-strong)" id="rvTitle">Ta promo a voté.<br>Prêt·e à découvrir ?</p>
+          </div>
+          <div class="flipbox">
+            <div class="waves"><i></i><i></i><i></i></div>
+            <div class="flip">
+              <div class="face front"><span data-sym data-rings2></span><span style="font-size:13px;letter-spacing:.14em;text-transform:uppercase;opacity:.8">1 nouveau titre</span></div>
+              <div class="face back" style="font-size:4.5px"><div data-cover></div></div>
+            </div>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn btn-ink hide-on-2" id="rvGo">Révéler</button>
+            <button type="button" class="btn btn-acc later" id="rvShare">Partager ma couverture</button>
+            <button type="button" class="btn btn-ghost later" id="rvAgain" style="align-self:center">Rejouer</button>
+          </div>
+        </div></div>
+        <p class="small muted cap2">Révélation : la carte se retourne et devient ta couverture de magazine. Clique « Révéler ».</p>
+      </div>
+
+      <!-- PARTAGE -->
+      <div class="ph-col">
+        <div class="phone"><div class="screen shr">
+          <div class="s-head" style="padding:22px 18px 0"><button type="button" class="iconbtn" aria-label="Retour"><svg class="i" viewBox="0 0 24 24" width="18" height="18"><path d="M15 6l-6 6 6 6"/></svg></button><span style="font-size:17px;color:var(--ink-strong)">Ta couverture</span><span style="width:40px"></span></div>
+          <div class="stage"><div style="font-size:5.6px" data-cover></div></div>
+          <div class="targets">
+            <button type="button" data-toast="Envoyé dans ton statut WhatsApp."><span class="c">WA</span>Statut</button>
+            <button type="button" data-toast="Prêt pour ta story Instagram."><span class="c">IG</span>Story</button>
+            <button type="button" data-toast="Exporté en 9:16 pour TikTok."><span class="c">TT</span>TikTok</button>
+            <button type="button" data-toast="Couverture enregistrée dans ta galerie."><span class="c"><svg class="i" viewBox="0 0 24 24" width="18" height="18"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span>Enregistrer</button>
+          </div>
+        </div></div>
+        <p class="small muted cap2">Partage : la couverture au format story, et les quatre sorties principales.</p>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ======================= 09 PARTAGE ======================= -->
+<section class="block" id="partage">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="left"><p class="eyebrow"><span class="num">09</span> · Cartes de partage</p><h2 class="sec">Tu fais la couverture.</h2></div>
+      <p class="lead" style="max-width:460px">Quand on est voté, on ne reçoit pas une notification : on reçoit sa couverture de magazine. Ta photo, ton titre, le numéro de la semaine. Ajoute une photo pour voir.</p>
+    </div>
+    <div class="studio">
+      <div class="cards-row" id="cardsRow">
+        <div class="c1"><div data-cover data-shine></div><p class="small muted" style="margin-top:12px;text-align:center">Couverture · 9:16 · statut, story, TikTok</p></div>
+        <div style="display:flex;flex-direction:column;gap:32px">
+          <div style="font-size:7px"><div data-post45></div><p class="small muted" style="margin-top:12px;text-align:center">Publication · 4:5</p></div>
+          <div style="font-size:5.4px"><div data-tops></div><p class="small muted" style="margin-top:12px;text-align:center">Les tops de la semaine · 9:16</p></div>
+        </div>
+      </div>
+      <div class="panel card">
+        <h3>Personnaliser</h3>
+        <label class="drop" id="drop" for="photoIn">
+          <span class="iconbtn" aria-hidden="true"><svg class="i" viewBox="0 0 24 24" width="20" height="20"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+          <span><span style="display:block;color:var(--ink-strong)">Ajoute ta photo</span><span class="small muted">Clique ou dépose une image. Elle reste sur ton appareil.</span></span>
+        </label>
+        <input type="file" id="photoIn" accept="image/*" class="sr">
+        <div class="field"><label for="nameIn">Prénom et nom</label><input id="nameIn" value="Aïcha Koné" maxlength="28"></div>
+        <div class="field"><label for="titleIn">Titre gagné</label>
+          <select id="titleIn">
+            <option value="La plus|stylée">La plus stylée</option>
+            <option value="Le plus|stylé">Le plus stylé</option>
+            <option value="La plus|enjaillée">La plus enjaillée</option>
+            <option value="Le plus|enjaillé">Le plus enjaillé</option>
+            <option value="La plus|charismatique">La plus charismatique</option>
+            <option value="Le plus|charismatique">Le plus charismatique</option>
+            <option value="Celle qui fait|parler">Celle qui fait parler</option>
+            <option value="Celui qui fait|parler">Celui qui fait parler</option>
+          </select></div>
+        <div class="field"><label for="commIn">Communauté</label><input id="commIn" value="Promo Master 2" maxlength="24"></div>
+        <div class="grid g2" style="gap:12px">
+          <div class="field"><label for="votesIn">Votes</label><input id="votesIn" type="number" min="1" max="999" value="18"></div>
+          <div class="field"><label for="issueIn">Numéro</label><input id="issueIn" type="number" min="1" max="999" value="49"></div>
+        </div>
+        <button type="button" class="btn btn-ink" id="shineBtn">Animer la couverture</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= 10 VOIX ======================= -->
+<section class="block" id="voix">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="left"><p class="eyebrow"><span class="num">10</span> · Voix et ton</p><h2 class="sec">On parle comme la promo.</h2></div>
+      <p class="lead" style="max-width:460px">Direct, complice, un peu taquin, jamais méchant. On tutoie. On célèbre ceux qui se démarquent, on n'humilie personne.</p>
+    </div>
+    <div class="grid g2 reveal-up" style="gap:48px">
+      <div style="display:flex;flex-direction:column;gap:26px">
+        <p class="eyebrow acc">Slogan</p>
+        <p class="quote" style="font-size:clamp(40px,5vw,64px)">La hype <em>se vote</em> ici.</p>
+        <p class="eyebrow acc" style="margin-top:12px">Phrases de campagne</p>
+        <p class="quote">Qui est le plus <em>hypé</em> de ta communauté ?</p>
+        <p class="quote">Les tendances se discutent. <em>La hype se vote.</em></p>
+        <p class="quote">Aujourd'hui tu votes pour eux. <em>Demain, tout le monde vote pour toi.</em></p>
+        <p class="quote">Qui fait sensation ? Qui prend la tête ? <em>Qui mérite sa place ?</em></p>
+        <p class="quote">Ta promo parle. <em>KUDO révèle la tendance.</em></p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:28px">
+        <div class="card"><p class="eyebrow" style="margin-bottom:12px">Description de l'app</p>
+          <p>KUDO, c'est l'endroit où tu découvres qui fait sensation dans ta communauté : les plus stylés, les plus enjaillés, les plus charismatiques et les personnalités qui font parler d'elles.</p>
+          <p style="margin-top:12px">Vote dans des catégories fun, découvre les tendances et vois qui se démarque auprès des autres.</p>
+          <p style="margin-top:12px">Observe, participe, fais monter ta cote… et deviens peut-être le prochain visage incontournable de ta communauté.</p></div>
+        <div class="dodont">
+          <div><p class="eyebrow" style="margin-bottom:14px;color:var(--success)">On dit</p><ul>
+            <li><svg class="i" viewBox="0 0 24 24" style="color:var(--success)"><path d="M5 12l5 5 9-10"/></svg>« Tu fais sensation. »</li>
+            <li><svg class="i" viewBox="0 0 24 24" style="color:var(--success)"><path d="M5 12l5 5 9-10"/></svg>« Ta promo a voté. »</li>
+            <li><svg class="i" viewBox="0 0 24 24" style="color:var(--success)"><path d="M5 12l5 5 9-10"/></svg>« Tu montes dans Charisme. »</li>
+            <li><svg class="i" viewBox="0 0 24 24" style="color:var(--success)"><path d="M5 12l5 5 9-10"/></svg>« Les plus enjaillés »</li></ul></div>
+          <div><p class="eyebrow" style="margin-bottom:14px;color:var(--danger)">On évite</p><ul>
+            <li><svg class="i" viewBox="0 0 24 24" style="color:var(--danger)"><path d="M6 6l12 12M18 6L6 18"/></svg>« Le moins… », « Le pire… »</li>
+            <li><svg class="i" viewBox="0 0 24 24" style="color:var(--danger)"><path d="M6 6l12 12M18 6L6 18"/></svg>Classements publics complets</li>
+            <li><svg class="i" viewBox="0 0 24 24" style="color:var(--danger)"><path d="M6 6l12 12M18 6L6 18"/></svg>Révéler qui a voté</li>
+            <li><svg class="i" viewBox="0 0 24 24" style="color:var(--danger)"><path d="M6 6l12 12M18 6L6 18"/></svg>Couronnes, podiums, trophées</li></ul></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= 11 TOKENS ======================= -->
+<section class="block" id="tokens">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="left"><p class="eyebrow"><span class="num">11</span> · Tokens</p><h2 class="sec">Pour les développeurs.</h2></div>
+      <div style="display:flex;gap:12px;align-items:center"><p class="small muted" style="max-width:340px">Variables CSS prêtes à coller. Le thème et le mode se pilotent par deux attributs sur &lt;html&gt;.</p><button type="button" class="btn btn-ink btn-sm" id="copyTokens">Copier</button></div>
+    </div>
+    <pre class="code reveal-up" id="tokenCode"></pre>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap" style="display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap">
+    <span class="logo" data-logo style="font-size:40px"></span>
+    <p class="small muted">KUDO · Système de marque · La Voix · v1.0 · Décembre 2026</p>
+    <p style="font-style:italic;color:var(--acc-text)">La hype se vote ici.</p>
+  </div>
+</footer>
+
+<div class="toast-zone" id="toasts" aria-live="polite"></div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(s, r){ return (r||document).querySelector(s); };
+  var $$ = function(s, r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
+  var root = document.documentElement;
+
+  /* ---------- symbol + logotype ---------- */
+  function symSVG(opts){
+    opts = opts || {};
+    var vb = opts.tight ? "10 11.5 200 177" : "10 0 200 200";
+    var rings = opts.rings ? '<circle class="ring" cx="96" cy="100" r="16"></circle><circle class="ring r2" cx="96" cy="100" r="16"></circle><circle class="ring r3" cx="96" cy="100" r="16"></circle>' : '';
+    return '<svg class="sym" viewBox="'+vb+'" aria-hidden="true" focusable="false">' + rings +
+      '<rect class="fut" x="30" y="20" width="36" height="160" rx="18"></rect>' +
+      '<circle class="pt" cx="96" cy="100" r="16"></circle>' +
+      '<path class="br br1" d="M132 67L174 28.5"></path>' +
+      '<path class="br br2" d="M132 133L174 171.5"></path></svg>';
+  }
+  function logoHTML(rings){
+    return symSVG({tight:true, rings:rings}) + '<span class="udo" aria-hidden="true"><span>U</span><span>D</span><span>O</span></span><span class="sr">KUDO</span>';
+  }
+  function paintLogos(scope){
+    $$("[data-logo]", scope).forEach(function(el){ el.innerHTML = logoHTML(el.hasAttribute("data-rings")); });
+    $$("[data-sym]", scope).forEach(function(el){
+      el.innerHTML = symSVG({rings: el.hasAttribute("data-rings2")});
+      if(!el.style.display) el.style.display = "block";
+      var svg = el.firstChild; svg.style.width = "100%"; svg.style.height = "100%";
+    });
+  }
+  paintLogos(document);
+
+  function replay(el){ if(!el) return; el.classList.remove("anim"); void el.offsetWidth; el.classList.add("anim"); }
+  $("#replayHero").addEventListener("click", function(){ replay($("#heroLogo")); });
+  $$("[data-replay]").forEach(function(b){ b.addEventListener("click", function(){ replay(document.getElementById(b.getAttribute("data-replay"))); }); });
+
+  /* ---------- mode + theme ---------- */
+  function setMode(m){
+    root.setAttribute("data-mode", m);
+    $$("[data-mode-btn]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.getAttribute("data-mode-btn")===m)); });
+  }
+  function setTheme(t){
+    root.setAttribute("data-theme", t);
+    $$("[data-theme-btn]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.getAttribute("data-theme-btn")===t)); });
+    $$(".theme-card").forEach(function(c){ c.classList.toggle("on", c.getAttribute("data-t")===t); });
+  }
+  $$("[data-mode-btn]").forEach(function(b){ b.addEventListener("click", function(){ setMode(b.getAttribute("data-mode-btn")); }); });
+  $$("[data-theme-btn]").forEach(function(b){ b.addEventListener("click", function(){ setTheme(b.getAttribute("data-theme-btn")); }); });
+
+  /* ---------- toasts ---------- */
+  function toast(msg){
+    var z = $("#toasts"); var t = document.createElement("div"); t.className = "toast";
+    t.innerHTML = symSVG() + '<span></span>'; t.querySelector("span").textContent = msg;
+    z.appendChild(t);
+    setTimeout(function(){ t.classList.add("out"); setTimeout(function(){ t.remove(); }, 320); }, 2600);
+  }
+  document.addEventListener("click", function(e){
+    var b = e.target.closest("[data-toast]"); if(b) toast(b.getAttribute("data-toast"));
+  });
+
+  /* ---------- colour ramp ---------- */
+  var ramp = [
+    ["Chocolat 950","#1A110D","fond nuit"],["Chocolat 900","#261A14","surface nuit"],["Chocolat 850","#33241C","bordure nuit"],
+    ["Chocolat 800","#3B231A","titres, bezel"],["Chocolat 700","#4A2C21","texte, logo, boutons"],["Cacao 600","#6E4A3A","texte secondaire"],
+    ["Lait 400","#A98572","icônes inactives"],["Praliné 300","#C9B6A8","texte second. nuit"],["Praliné 200","#EADFD7","bordures jour"],
+    ["Crème 100","#F7F1EC","surfaces jour"],["Blanc","#FFFFFF","fond jour"]
+  ];
+  $("#ramp").innerHTML = ramp.map(function(c){
+    return '<button type="button" class="sw" data-copy="'+c[1]+'"><span class="chip-c" style="background:'+c[1]+'"></span><b>'+c[0]+'</b><span>'+c[1]+'</span><span style="font-family:var(--font)">'+c[2]+'</span></button>';
+  }).join("");
+  document.addEventListener("click", function(e){
+    var b = e.target.closest("[data-copy]"); if(!b) return;
+    var v = b.getAttribute("data-copy");
+    try{ navigator.clipboard.writeText(v).then(function(){ toast(v+" copié."); }, function(){ toast(v); }); }catch(err){ toast(v); }
+  });
+
+  /* ---------- theme cards ---------- */
+  var THEMES = [
+    {id:"corail", name:"Corail", who:"Par défaut · sans réponse", dot:"#E0704F", acc:"#BD5034", tint:"#FBE9E2"},
+    {id:"bleu", name:"Bleu", who:"Profil « Il »", dot:"#3D78E0", acc:"#2D63C8", tint:"#E6EEFB"},
+    {id:"rose", name:"Rose", who:"Profil « Elle »", dot:"#E0558A", acc:"#C93A70", tint:"#FBE6EE"}
+  ];
+  $("#themeCards").innerHTML = THEMES.map(function(t){
+    return '<button type="button" class="card theme-card'+(t.id==="corail"?" on":"")+'" data-t="'+t.id+'" style="--sym-dot:'+t.dot+'">'+
+      '<div style="display:flex;align-items:center;gap:16px"><div style="width:72px;height:72px;border-radius:16px;background:linear-gradient(180deg,#fff 0%,#fff 30%,'+t.tint+' 100%);border:1px solid var(--choc-200);display:flex;align-items:center;justify-content:center;--sym-ink:#4A2C21"><span data-sym style="width:48px;height:48px"></span></div>'+
+      '<div><span style="display:block;font-size:24px;color:var(--ink-strong)">'+t.name+'</span><span class="small muted">'+t.who+'</span></div></div>'+
+      '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">'+
+        '<div><div style="height:44px;border-radius:10px;background:'+t.dot+'"></div><p class="small muted" style="margin-top:6px">Point '+t.dot+'</p></div>'+
+        '<div><div style="height:44px;border-radius:10px;background:'+t.acc+'"></div><p class="small muted" style="margin-top:6px">Action '+t.acc+'</p></div>'+
+        '<div><div style="height:44px;border-radius:10px;background:'+t.tint+';border:1px solid var(--choc-200)"></div><p class="small muted" style="margin-top:6px">Teinte '+t.tint+'</p></div></div>'+
+      '<div style="display:flex;gap:8px;align-items:center"><span style="height:40px;padding:0 18px;border-radius:12px;background:'+t.acc+';color:#fff;display:inline-flex;align-items:center;font-size:15px">Voter</span><span class="badge" style="background:'+t.tint+';color:'+t.acc+'">Tendance</span></div></button>';
+  }).join("");
+  paintLogos($("#themeCards"));
+  $$(".theme-card").forEach(function(c){ c.addEventListener("click", function(){ setTheme(c.getAttribute("data-t")); }); });
+
+  /* ---------- icons ---------- */
+  var ICONS = [
+    ["Accueil",'<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>'],
+    ["Voter",'<path d="M7 5v14"/><circle cx="12" cy="12" r="1.6"/><path d="M15.5 9L19 5.5M15.5 15l3.5 3.5"/>'],
+    ["Tendances",'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>'],
+    ["Communauté",'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5.2a3.2 3.2 0 0 1 0 5.6M21 20c0-2.8-1.7-5.1-4.2-5.8"/>'],
+    ["Profil",'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>'],
+    ["Notifications",'<path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4"/>'],
+    ["Partager",'<path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>'],
+    ["Photo",'<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>'],
+    ["Rechercher",'<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>'],
+    ["Réglages",'<path d="M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4"/>'],
+    ["Valider",'<path d="M5 12l5 5 9-10"/>'],
+    ["Fermer",'<path d="M6 6l12 12M18 6L6 18"/>']
+  ];
+  $("#iconGrid").innerHTML = ICONS.map(function(i){ return '<div class="it"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+i[1]+'</svg>'+i[0]+'</div>'; }).join("");
+
+  /* ---------- chips ---------- */
+  var CATS = ["Les plus stylés","Les plus enjaillés","Charisme","Fait parler","Révélation"];
+  $("#chipRow").innerHTML = CATS.map(function(c,i){ return '<button type="button" class="chip" aria-pressed="'+(i===0)+'">'+c+'</button>'; }).join("");
+  $$("#chipRow .chip").forEach(function(c){ c.addEventListener("click", function(){ $$("#chipRow .chip").forEach(function(x){ x.setAttribute("aria-pressed","false"); }); c.setAttribute("aria-pressed","true"); }); });
+  $("#sw1").addEventListener("click", function(){ var s = this.getAttribute("aria-checked")==="true"; this.setAttribute("aria-checked", String(!s)); });
+
+  /* ---------- people ---------- */
+  var HUES = ["#E0704F","#3D78E0","#E0558A","#D8A45C","#6E4A3A","#5E8C6A"];
+  var PEOPLE = [
+    {n:"Aïcha Koné",i:"AK",h:2},{n:"Yao Mensah",i:"YM",h:1},{n:"Fatou Diallo",i:"FD",h:3},
+    {n:"Kevin Assi",i:"KA",h:0},{n:"Mariam Touré",i:"MT",h:4},{n:"Junior Kouadio",i:"JK",h:5}
+  ];
+  function av(p, size){
+    var c = HUES[p.h];
+    return '<span class="av" style="width:'+size+'px;height:'+size+'px;background:radial-gradient(80% 80% at 30% 25%, '+c+' 0%, #4A2C21 100%)">'+p.i+'</span>';
+  }
+  function opt(p, sel){
+    return '<button type="button" class="opt" aria-pressed="'+(!!sel)+'">'+av(p,34)+'<span class="n">'+p.n+'</span><span class="chk"><svg class="i" viewBox="0 0 24 24" width="14" height="14"><path d="M5 12l5 5 9-10"/></svg></span></button>';
+  }
+  $("#optDemo").innerHTML = [PEOPLE[0],PEOPLE[1],PEOPLE[2]].map(function(p,i){ return opt(p, i===1); }).join("");
+  $("#optDemo").addEventListener("click", function(e){
+    var b = e.target.closest(".opt"); if(!b) return;
+    $$("#optDemo .opt").forEach(function(x){ x.setAttribute("aria-pressed","false"); }); b.setAttribute("aria-pressed","true");
+  });
+
+  /* ---------- home: tops + rising ---------- */
+  var TOPS = [
+    {c:"Les plus stylés", r:[[0,18],[1,12],[2,9]]},
+    {c:"Les plus enjaillés", r:[[3,21],[5,14],[0,8]]},
+    {c:"Charisme", r:[[1,16],[4,11],[3,7]]},
+    {c:"Fait parler", r:[[4,19],[2,13],[5,6]]}
+  ];
+  $("#topsScroll").innerHTML = TOPS.map(function(t){
+    var f = PEOPLE[t.r[0][0]];
+    return '<div class="topcard"><span class="cat">'+t.c+'</span>'+
+      '<div class="first">'+av(f,52)+'<div><span style="display:block;font-size:16px;color:var(--ink-strong)">'+f.n+'</span><span class="small" style="color:var(--acc-text)">N° 1 · '+t.r[0][1]+' votes</span></div></div>'+
+      t.r.slice(1).map(function(x,k){ var p = PEOPLE[x[0]]; return '<div class="rk"><b>'+(k+2)+'</b>'+av(p,22)+'<span>'+p.n.split(" ")[0]+'</span><span style="margin-left:auto">'+x[1]+'</span></div>'; }).join("")+
+      '</div>';
+  }).join("");
+  var RISE = [[5,"Les plus enjaillés",5],[2,"Fait parler",4],[3,"Charisme",3]];
+  $("#risingList").innerHTML = RISE.map(function(r){
+    var p = PEOPLE[r[0]];
+    return '<div class="row-p">'+av(p,36)+'<div><span style="display:block;font-size:15px;color:var(--ink-strong)">'+p.n+'</span><span class="small muted">'+r[1]+'</span></div><span class="up"><svg class="i" viewBox="0 0 24 24" width="14" height="14"><path d="M5 15l7-7 7 7"/></svg>+'+r[2]+'</span></div>';
+  }).join("");
+
+  /* ---------- vote screen ---------- */
+  var QS = [
+    {cat:"Les plus enjaillés", pre:"Qui met ", kw:"l'ambiance", post:" quand il arrive ?", opts:[0,3,5,2]},
+    {cat:"Les plus stylés", pre:"Qui a le ", kw:"meilleur style", post:" de la promo ?", opts:[1,0,4,2]},
+    {cat:"Charisme", pre:"Qui a le plus de ", kw:"charisme", post:" en exposé ?", opts:[3,1,4,5]},
+    {cat:"Fait parler", pre:"Qui fait le plus ", kw:"parler", post:" cette semaine ?", opts:[2,5,0,1]}
+  ];
+  var qi = 0, busy = false;
+  var vsQ = $("#vsQ"), vsVote = $("#vsVote");
+  function renderQ(){
+    var q = QS[qi];
+    vsQ.innerHTML = '<span class="badge b-new">'+q.cat+'</span><h3 class="q">'+q.pre+'<em>'+q.kw+'</em>'+q.post+'</h3><div class="opts">'+q.opts.map(function(i){ return opt(PEOPLE[i], false); }).join("")+'</div>';
+    $("#vsCount").textContent = (qi+1)+" / "+QS.length;
+    $$("#vsProg span").forEach(function(s,k){ s.className = k<qi ? "done" : (k===qi ? "cur" : ""); });
+    vsVote.disabled = true; vsVote.textContent = "Voter";
+  }
+  vsQ.addEventListener("click", function(e){
+    var b = e.target.closest(".opt"); if(!b || busy) return;
+    $$(".opt", vsQ).forEach(function(x){ x.setAttribute("aria-pressed","false"); });
+    b.setAttribute("aria-pressed","true"); vsVote.disabled = false;
+  });
+  vsVote.addEventListener("click", function(){
+    if(busy) return; busy = true;
+    vsVote.innerHTML = '<svg class="i ic" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>Vote enregistré';
+    if(navigator.vibrate){ try{ navigator.vibrate(12); }catch(err){} }
+    setTimeout(function(){
+      vsQ.classList.add("leave");
+      setTimeout(function(){
+        qi++;
+        if(qi >= QS.length){ doneView(); busy = false; return; }
+        vsQ.classList.remove("leave"); vsQ.classList.add("enter"); renderQ();
+        void vsQ.offsetWidth; vsQ.classList.remove("enter"); busy = false;
+      }, 350);
+    }, 650);
+  });
+  function doneView(){
+    $$("#vsProg span").forEach(function(s){ s.className = "done"; });
+    $("#vsCount").textContent = "Terminé";
+    vsQ.classList.remove("leave");
+    vsQ.innerHTML = '<div class="done-view"><div class="pulse-wrap go" style="width:110px;height:110px"><span class="wv"></span><span class="wv"></span><span class="wv"></span><span class="core"></span></div><h3 style="font-size:26px">C\'est voté.</h3><p class="muted small">Tes 4 votes sont partis, anonymement. Résultats dimanche à 18 h.</p></div>';
+    $("#vsFoot").innerHTML = '<button type="button" class="btn btn-line" id="vsAgain">Recommencer la démo</button>';
+    $("#vsAgain").addEventListener("click", function(){
+      qi = 0; $("#vsFoot").innerHTML = ''; $("#vsFoot").appendChild(vsVote);
+      var p = document.createElement("p"); p.className = "small muted"; p.style.textAlign = "center"; p.textContent = "Ton vote reste anonyme"; $("#vsFoot").appendChild(p);
+      renderQ();
+    });
+  }
+  renderQ();
+
+  /* ---------- cover state ---------- */
+  var S = {photo:null, name:"Aïcha Koné", title:["La plus","stylée"], comm:"Promo Master 2", votes:18, issue:49};
+  function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function initials(n){ return n.trim().split(/\s+/).slice(0,2).map(function(w){ return w.charAt(0).toUpperCase(); }).join("") || "K"; }
+  function photoLayer(){
+    return S.photo ? '<div class="phimg" style="background-image:url(\''+S.photo+'\')"></div>' : '<div class="ph"><span>'+esc(initials(S.name))+'</span></div>';
+  }
+  function coverHTML(){
+    return '<div class="cover">'+photoLayer()+'<div class="shade"></div><div class="frame"></div>'+
+      '<div class="mast"><span class="logo">'+logoHTML(false)+'</span><div class="issue"><span>N° '+esc(S.issue)+'</span><span>'+esc(S.comm)+'</span><span>Cette semaine</span></div></div>'+
+      '<div class="stamp"><b>N°1</b><small>'+esc(S.votes)+' votes</small></div>'+
+      '<div class="bottom"><p class="kicker">'+esc(S.comm)+' a voté</p><p class="title">'+esc(S.title[0])+'<em>'+esc(S.title[1])+'.</em></p>'+
+      '<div class="who"><span class="nm">'+esc(S.name)+'</span><span class="st">Titre de la semaine<br>Votes anonymes</span></div>'+
+      '<p class="foot"><i></i>La hype se vote ici.</p></div><div class="sheen"></div></div>';
+  }
+  function postHTML(){
+    return '<div class="post45"><div class="photo">'+photoLayer()+'<div class="tag"><span class="logo">'+logoHTML(false)+'</span></div></div>'+
+      '<div class="band"><p class="t">'+esc(S.title[0])+' <em>'+esc(S.title[1])+'</em><br>de '+esc(S.comm)+'.</p>'+
+      '<div class="m"><span>'+esc(S.name)+' · N° 1 · '+esc(S.votes)+' votes</span><span style="font-style:italic">La hype se vote ici.</span></div></div></div>';
+  }
+  function topsHTML(){
+    return '<div class="tops916"><span class="logo">'+logoHTML(false)+'</span><h5>Les tops de <em>la semaine</em>.</h5>'+
+      TOPS.map(function(t){ var p = PEOPLE[t.r[0][0]]; return '<div class="li">'+av(p,56).replace(/width:56px;height:56px;/,"")+'<div><p class="c">'+t.c+'</p><p class="n">'+p.n+'</p></div></div>'; }).join("")+
+      '<div class="ft"><span>'+esc(S.comm)+'</span><span>La hype se vote ici.</span></div></div>';
+  }
+  function renderCovers(){
+    $$("[data-cover]").forEach(function(el){ el.innerHTML = coverHTML(); if(el.hasAttribute("data-shine")){ var c = el.firstChild; c.classList.add("shine"); } });
+    $$("[data-post45]").forEach(function(el){ el.innerHTML = postHTML(); });
+    $$("[data-tops]").forEach(function(el){ el.innerHTML = topsHTML(); });
+  }
+  renderCovers();
+
+  function readFile(f){
+    if(!f || !/^image\//.test(f.type)) return;
+    var r = new FileReader();
+    r.onload = function(){ S.photo = r.result; renderCovers(); shine(); toast("Photo ajoutée à ta couverture."); };
+    r.readAsDataURL(f);
+  }
+  $("#photoIn").addEventListener("change", function(){ readFile(this.files && this.files[0]); });
+  var drop = $("#drop");
+  ["dragenter","dragover"].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add("over"); }); });
+  ["dragleave","drop"].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove("over"); }); });
+  drop.addEventListener("drop", function(e){ readFile(e.dataTransfer.files && e.dataTransfer.files[0]); });
+  $("#nameIn").addEventListener("input", function(){ S.name = this.value || "Ton nom"; renderCovers(); });
+  $("#titleIn").addEventListener("change", function(){ S.title = this.value.split("|"); renderCovers(); shine(); });
+  $("#commIn").addEventListener("input", function(){ S.comm = this.value || "Ta communauté"; renderCovers(); });
+  $("#votesIn").addEventListener("input", function(){ S.votes = Math.max(1, parseInt(this.value,10)||1); renderCovers(); });
+  $("#issueIn").addEventListener("input", function(){ S.issue = Math.max(1, parseInt(this.value,10)||1); renderCovers(); });
+  function shine(){ var c = $("#cardsRow .cover"); if(!c) return; c.classList.remove("shine"); void c.offsetWidth; c.classList.add("shine"); }
+  $("#shineBtn").addEventListener("click", shine);
+
+  /* ---------- reveal screen ---------- */
+  var rv = $("#rvScreen");
+  $("#rvGo").addEventListener("click", function(){
+    rv.setAttribute("data-stage","1");
+    $("#rvEyebrow").textContent = "Tu fais sensation";
+    $("#rvTitle").innerHTML = "Tu fais la couverture<br>de la semaine.";
+    setTimeout(function(){
+      rv.setAttribute("data-stage","2");
+      var c = $(".back .cover", rv); if(c){ c.classList.remove("shine"); void c.offsetWidth; c.classList.add("shine"); }
+    }, 1000);
+  });
+  $("#rvAgain").addEventListener("click", function(){
+    rv.setAttribute("data-stage","0");
+    $("#rvEyebrow").textContent = "Résultats de la semaine";
+    $("#rvTitle").innerHTML = "Ta promo a voté.<br>Prêt·e à découvrir ?";
+  });
+  $("#rvShare").addEventListener("click", function(){ document.getElementById("partage").scrollIntoView({behavior:"smooth"}); });
+
+  /* ---------- motion demos ---------- */
+  $("#mPulseBtn").addEventListener("click", function(){ var p = $("#mPulse"); p.classList.remove("go"); void p.offsetWidth; p.classList.add("go"); });
+  var QD = [["Qui met ","l'ambiance"," ?"],["Qui a le ","style"," ?"],["Qui fait ","parler"," ?"],["Qui a le plus de ","charisme"," ?"]], qd = 0;
+  $("#mQBtn").addEventListener("click", function(){
+    var box = $("#mQ"), old = box.querySelector("p");
+    qd = (qd+1) % QD.length;
+    var n = document.createElement("p"); n.className = "enter";
+    n.innerHTML = QD[qd][0]+'<em style="color:var(--acc-text)">&nbsp;'+QD[qd][1]+'&nbsp;</em>'+QD[qd][2];
+    box.appendChild(n); old.classList.add("leave");
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){ n.classList.remove("enter"); }); });
+    setTimeout(function(){ old.remove(); }, 400);
+  });
+  $("#mCardBtn").addEventListener("click", function(){ var c = $("#mCard"); c.classList.remove("go"); void c.offsetWidth; c.classList.add("go"); });
+
+  /* ---------- tokens ---------- */
+  var TOK = [
+    "/* KUDO · Design tokens · v1.0 */",
+    "/* <html data-mode=\"jour|nuit\" data-theme=\"corail|bleu|rose\"> */",
+    "",
+    ":root {",
+    "  --kudo-font: Georgia, \"Gelasio\", serif;",
+    "  --kudo-choc-950: #1A110D;  --kudo-choc-900: #261A14;  --kudo-choc-850: #33241C;",
+    "  --kudo-choc-800: #3B231A;  --kudo-choc-700: #4A2C21;  --kudo-choc-600: #6E4A3A;",
+    "  --kudo-choc-400: #A98572;  --kudo-choc-300: #C9B6A8;  --kudo-choc-200: #EADFD7;",
+    "  --kudo-choc-100: #F7F1EC;  --kudo-white: #FFFFFF;",
+    "  --kudo-success: #4E6B3F;  --kudo-danger: #9E2F24;  --kudo-warning: #8A5A14;  --kudo-info: #3F5A73;",
+    "  --kudo-radius-sm: 8px;  --kudo-radius: 14px;  --kudo-radius-lg: 20px;  --kudo-radius-xl: 28px;",
+    "  --kudo-space: 4px 8px 12px 16px 24px 32px 48px 64px; /* échelle */",
+    "  --kudo-text-display: 44px/48px;  --kudo-text-question: 28px/32px;  --kudo-text-title: 22px/26px;",
+    "  --kudo-text-body: 17px/26px;  --kudo-text-caption: 13px/18px;",
+    "  --kudo-ease: cubic-bezier(.2,.8,.2,1);  --kudo-ease-out: cubic-bezier(.16,1,.3,1);",
+    "  --kudo-ease-spring: cubic-bezier(.34,1.56,.64,1);",
+    "  --kudo-dur-fast: 180ms;  --kudo-dur: 320ms;  --kudo-dur-slow: 600ms;",
+    "}",
+    "",
+    "/* Thème personnel : couleur du point, de l'action et de la teinte */",
+    "[data-theme=\"corail\"] { --kudo-dot: #E0704F; --kudo-accent: #BD5034; --kudo-tint: #FBE9E2; }",
+    "[data-theme=\"bleu\"]   { --kudo-dot: #3D78E0; --kudo-accent: #2D63C8; --kudo-tint: #E6EEFB; }",
+    "[data-theme=\"rose\"]   { --kudo-dot: #E0558A; --kudo-accent: #C93A70; --kudo-tint: #FBE6EE; }",
+    "",
+    "[data-mode=\"jour\"] {",
+    "  --kudo-bg: #FFFFFF;  --kudo-surface: #F7F1EC;  --kudo-card: #FFFFFF;  --kudo-border: #EADFD7;",
+    "  --kudo-ink: #4A2C21;  --kudo-ink-strong: #3B231A;  --kudo-ink-2: #6E4A3A;  --kudo-on-ink: #FFFFFF;",
+    "  --kudo-screen: linear-gradient(180deg, #FFF 0%, #FFF 34%, var(--kudo-tint) 100%);",
+    "}",
+    "[data-mode=\"nuit\"] {",
+    "  --kudo-bg: #1A110D;  --kudo-surface: #261A14;  --kudo-card: #261A14;  --kudo-border: #3E2D24;",
+    "  --kudo-ink: #F7F1EC;  --kudo-ink-strong: #FFFFFF;  --kudo-ink-2: #C9B6A8;  --kudo-on-ink: #1A110D;",
+    "  --kudo-screen: radial-gradient(120% 70% at 100% 0%, color-mix(in srgb, var(--kudo-dot) 22%, transparent), transparent 60%), #1A110D;",
+    "}",
+    "",
+    "/* Boutons : chocolat pour avancer, accent pour voter */",
+    ".kudo-btn        { height: 52px; padding: 0 24px; border-radius: var(--kudo-radius); font: 17px var(--kudo-font); }",
+    ".kudo-btn--ink   { background: var(--kudo-ink); color: var(--kudo-on-ink); }",
+    ".kudo-btn--vote  { background: var(--kudo-accent); color: #FFFFFF; }",
+    ".kudo-btn--line  { background: transparent; color: var(--kudo-ink); border: 1px solid var(--kudo-border); }"
+  ].join("\n");
+  function hl(s){
+    return esc(s).replace(/(\/\*[\s\S]*?\*\/)/g,'<span class="c">$1</span>').replace(/(#[0-9A-Fa-f]{6})/g,'<span class="v">$1</span>');
+  }
+  $("#tokenCode").innerHTML = hl(TOK);
+  $("#copyTokens").addEventListener("click", function(){
+    try{ navigator.clipboard.writeText(TOK).then(function(){ toast("Tokens copiés."); }, function(){ toast("Copie impossible ici : sélectionne le bloc."); }); }
+    catch(err){ toast("Copie impossible ici : sélectionne le bloc."); }
+  });
+
+  /* ---------- scroll reveals ---------- */
+  var els = $$(".reveal-up, section.block");
+  if("IntersectionObserver" in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){ if(en.isIntersecting){ en.target.classList.add("in"); io.unobserve(en.target); } });
+    }, {threshold:.12});
+    els.forEach(function(el){ io.observe(el); });
+  } else { els.forEach(function(el){ el.classList.add("in"); }); }
+})();
+</script>
+</body>
+</html>

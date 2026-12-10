@@ -8,11 +8,13 @@ import { AuthFlowError, linkGoogle } from "@/lib/api/auth";
 import { openInExternalBrowser } from "@/lib/inapp-browser";
 import { copyText } from "@/lib/ui/share";
 import { usePlatform } from "@/lib/ui/platform";
+import { clearSecurePending, markSecurePending } from "@/lib/ui/auth-return";
 import { track } from "@/lib/ui/track";
 import { useApp } from "./AppProvider";
 
 /**
- * « Ne perds pas tes flammes » : sécurise le compte anonyme avec Google (`linkIdentity`).
+ * « Sécuriser mon compte » : relie le compte anonyme existant à Google (`linkIdentity`). C'est le MÊME compte : aucune
+ * fusion : tes Kudos et tes votes sont conservés.
  * Dans le navigateur intégré (TikTok, Instagram) Google est refusé : on masque le bouton et on propose
  * « Ouvrir dans Chrome / Safari ».
  */
@@ -28,12 +30,12 @@ export function SecureAccountCard({ primary = false, next = "/reglages" }: { pri
   if (!me.isAnonymous) {
     return (
       <div className="fl-card flex items-center gap-3 p-4">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-line text-success">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-[var(--r)] bg-success-bg text-success">
           <Icon name="shield" size={22} />
         </span>
         <div>
           <p className="text-[16px] font-bold text-fg">Compte sécurisé</p>
-          <p className="text-[14px] text-muted">Tes flammes te suivent sur n&apos;importe quel téléphone.</p>
+          <p className="text-[14px] text-muted">Tes Kudos te suivent sur n&apos;importe quel téléphone.</p>
         </div>
       </div>
     );
@@ -44,14 +46,18 @@ export function SecureAccountCard({ primary = false, next = "/reglages" }: { pri
   async function onGoogle() {
     setBusy(true);
     setError(null);
+    // On note le rattachement AVANT de partir chez Google : au retour, la réussite n'est annoncée que si le serveur la confirme.
+    markSecurePending();
     try {
       const r = await linkGoogle(next);
       if (r === "done") {
+        clearSecurePending();
         track("account_secured");
         await refreshMe();
-        toast("Compte sécurisé. Tes flammes sont à l'abri", "flame");
+        toast("Compte sécurisé. Tes Kudos et tes votes sont conservés.", "flame");
       }
     } catch (e) {
+      clearSecurePending();
       setError(e instanceof AuthFlowError ? e.message : "La connexion n'a pas marché. Réessaie.");
     } finally {
       setBusy(false);
@@ -69,15 +75,15 @@ export function SecureAccountCard({ primary = false, next = "/reglages" }: { pri
   return (
     <section className="fl-card p-4" aria-labelledby="secure-title">
       <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-flame/15 text-flame">
-          <Icon name="flame" size={22} filled />
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-[var(--r)] bg-tint text-fg-strong">
+          <Icon name="flame" size={22} />
         </span>
         <div className="min-w-0">
-          <h2 id="secure-title" className="text-[22px] leading-tight text-fg">
-            Ne perds pas tes flammes
+          <h2 id="secure-title" className="text-[22px] leading-[26px] text-fg-strong italic">
+            Sécuriser mon compte
           </h2>
           <p className="mt-1 text-[15px] leading-snug text-muted">
-            Ton compte est anonyme : si tu changes de téléphone ou vides ton navigateur, tes flammes disparaissent. Un tap avec Google et c&apos;est réglé.
+            Ton compte est anonyme : si tu changes de téléphone ou vides ton navigateur, tu risques de le perdre. Relie-le à Google en un tap : tes Kudos et tes votes sont conservés, rien ne change.
           </p>
         </div>
       </div>
@@ -100,7 +106,7 @@ export function SecureAccountCard({ primary = false, next = "/reglages" }: { pri
             loading={busy}
             onClick={onGoogle}
           >
-            Continuer avec Google
+            Sécuriser avec Google
           </Button>
         )}
         {error && (

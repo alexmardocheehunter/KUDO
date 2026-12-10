@@ -2,21 +2,23 @@ import { ApiError } from "@/lib/server/errors";
 import { json, rateLimit, readJson, requireUser, route } from "@/lib/server/http";
 import { assertNamesAllowed } from "@/lib/server/names";
 import { joinSchema } from "@/lib/server/schemas";
-import { buildMe } from "@/lib/server/service";
+import { assertInviteCodeAllowed, buildMe } from "@/lib/server/service";
 import { newVisitorId, readVisitorId, visitorSetCookie } from "@/lib/server/visitor";
 
 /**
- * Inscription : exige une session (compte anonyme suffisant). Un seul compte par navigateur
- * (cookie `fl_vid`, lié au profil). Crée le profil, l'appartenance, le parrainage et la flamme de bienvenue.
+ * Inscription : prénom + case « 18 ans ou plus » (le genre n'est plus demandé). Exige une session (compte anonyme
+ * suffisant). Un seul compte par navigateur (cookie `fl_vid`, lié au profil). Crée le profil, l'appartenance,
+ * le parrainage et le Kudo de bienvenue ; l'attribution (`signup_attributed`) est écrite par la base dans la même transaction.
  */
 export const POST = route(async (req, _ctx, deps) => {
   const user = await requireUser(req, deps);
   // Limites larges : plusieurs étudiants partagent souvent la même adresse IP (Wi-Fi du campus, réseau mobile).
   await rateLimit(deps, req, { name: "join", limit: 8, windowSeconds: 3600 }, { userId: user.id });
-  await rateLimit(deps, req, { name: "join-ip", limit: 200, windowSeconds: 3600 }, { ip: true });
+  await rateLimit(deps, req, { name: "join-ip", limit: 3000, windowSeconds: 3600 }, { ip: true });
 
   const body = await readJson(req, joinSchema);
-  if (!body.isAdult) throw new ApiError("adult_required", "Tu dois avoir 18 ans ou plus pour rejoindre Flamme.");
+  if (!body.isAdult) throw new ApiError("adult_required", "Tu dois avoir 18 ans ou plus pour rejoindre Kudo.");
+  assertInviteCodeAllowed(deps, body.inviteCode);
   await assertNamesAllowed(deps.db, body.displayName, body.classNickname);
 
   let visitor = readVisitorId(req);
@@ -27,7 +29,6 @@ export const POST = route(async (req, _ctx, deps) => {
     p_user: user.id,
     p_invite_code: body.inviteCode,
     p_display_name: body.displayName,
-    p_gender: body.gender,
     p_class_nickname: body.classNickname ? body.classNickname : null,
     p_visitor_id: deps.config.singleAccountPerBrowser ? visitor : null,
   });

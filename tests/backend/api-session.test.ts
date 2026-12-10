@@ -103,7 +103,7 @@ describe("POST /api/session/answer", () => {
     expect((await state(me)).body.status).toBe("pause");
   });
 
-  it("une invitation acceptée par le lien personnel débloque tout de suite la session suivante", async () => {
+  it("ADAPTÉ (v2, matrice 9) : des inscriptions par le lien de pause NE débloquent PAS la session suivante (aucun crédit) ; la pause finit à l'horloge", async () => {
     const { users } = await makeCrowd(app.t, 6, 6);
     const me = { id: users[0].id };
     let r = await state(me);
@@ -112,10 +112,22 @@ describe("POST /api/session/answer", () => {
       r = await answer(me, { sessionId: s.sessionId, questionId: s.question.id, action: "skip" });
     }
     const pause = r.body as Extract<SessionState, { status: "pause" }>;
-    await joinUser(app.t, pause.invite.code);
+    // un lien de partage est bien proposé, mais sans promesse de déblocage
+    expect(pause.invite.code).toMatch(/^[a-z0-9]{4,16}$/);
+    const resumeAt = new Date(pause.resumeAt).getTime();
+    // parrainage multiplié : 6 nouveaux comptes (anciens) s'inscrivent par ce lien
+    for (let i = 0; i < 6; i++) await joinUser(app.t, pause.invite.code);
     const next = await state(me);
-    expect(next.body.status).toBe("active");
-    expect((next.body as Active).index).toBe(1);
+    expect(next.body.status).toBe("pause");
+    expect(new Date((next.body as typeof pause).resumeAt).getTime()).toBe(resumeAt); // l'échéance n'a pas bougé
+    // répondre pendant la pause reste refusé
+    const late = await answer(me, { sessionId: crypto.randomUUID(), questionId: crypto.randomUUID(), action: "skip" });
+    expect(late.status).toBe(409);
+    expect(late.body.error?.code).toBe("pause_active");
+    expect(JSON.stringify(next.body)).not.toMatch(/credit|unlock|débloqu/i);
+    // la pause se termine à l'horloge, pas avant
+    await app.t.q("update poll_sessions set finished_at = now() - interval '2 hours' where user_id = $1", [me.id]);
+    expect((await state(me)).body.status).toBe("active");
   });
 
   it("valide le corps : prénom manquant, action inconnue, identifiants invalides -> 422 validation", async () => {

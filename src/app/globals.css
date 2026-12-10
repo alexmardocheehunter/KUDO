@@ -1,75 +1,185 @@
 @import "tailwindcss";
 
 /*
- * Flamme — système de design.
- * Tokens : docs/BRANDING.md. Thème PAR DÉFAUT = clair (fond beige, même jaune) ; le sombre est une option.
- * Les valeurs de :root sont les valeurs CLAIRES : sans JavaScript (ou sans réglage mémorisé), l'écran est clair.
- * Le sombre ne s'applique que par data-theme="dark" sur <html> (posé par le script inline du layout racine avant le
- * premier rendu ; « Auto » y met la valeur résolue du système).
+ * KUDO · « La Voix » : système de design (docs/brand/KUDO-Systeme-de-marque.html, docs/BRANDING.md).
+ * Deux attributs sur <html>, posés par le script inline du layout racine AVANT le premier rendu (aucun flash) :
+ *   data-mode  = "jour" (PAR DÉFAUT, même si le téléphone est en sombre) | "nuit"
+ *   data-theme = "corail" (PAR DÉFAUT) | "bleu" | "rose"   (couleur du point et de l'action ; choix libre dans Réglages)
+ * Les valeurs de :root sont celles du JOUR + corail : sans JavaScript ou sans réglage mémorisé, l'écran est clair.
+ * Les noms de variables d'avant la marque sont conservés (--accent, --flame…) pour que les composants suivent sans être réécrits :
+ * --accent = l'encre chocolat (bouton « avancer »), --flame = le point du thème, --acc = l'action (voter, bascule, sélection).
  */
 
 :root {
   color-scheme: light;
-  --bg: #f4ede0;
-  --surface: #fbf7ee;
-  --surface-nav: #f8f2e6;
-  --border: #e2d9c6;
-  --border-strong: #857f6d;
-  --accent-edge: rgb(26 24 20 / 0.62);
-  --track: #e8dfcb;
-  --text: #1a1814;
-  --text-muted: #6b665a;
-  --accent: #f6cb4e;
-  --on-accent: #1a1814;
-  --flame: #ed6636;
-  --focus: #1a1814;
-  --danger: #b42318;
-  --success: #1c6b34;
-  --overlay: rgb(26 24 20 / 0.5);
-  --shadow-card: 0 1px 2px rgb(26 24 20 / 0.05), 0 6px 18px rgb(26 24 20 / 0.06);
-  --skeleton: #ebe2cf;
-  --skeleton-hi: #f3ecdd;
+
+  /* Police : Georgia partout ; Gelasio (métrique compatible) la remplace sur Android et le web sans Georgia. */
+  --font: Georgia, "Gelasio", "Times New Roman", serif;
+
+  /* Chocolat (rampe de la marque) */
+  --choc-950: #1a110d;
+  --choc-900: #261a14;
+  --choc-850: #33241c;
+  --choc-800: #3b231a;
+  --choc-700: #4a2c21;
+  --choc-600: #6e4a3a;
+  --choc-400: #a98572;
+  --choc-300: #c9b6a8;
+  --choc-200: #eadfd7;
+  --choc-100: #f7f1ec;
+
+  /* Jour */
+  --bg: #ffffff;
+  --surface: var(--choc-100);
+  --surface-nav: rgb(255 255 255 / 0.92);
+  --card: #ffffff;
+  --border: var(--choc-200);
+  --border-strong: #8c6c5b; /* contours des cases et bascules : >= 3:1 */
+  --track: var(--choc-200);
+  --text: var(--choc-700);
+  --text-strong: var(--choc-800);
+  --text-muted: var(--choc-600);
+  --faint: var(--choc-400); /* icônes inactives, jamais du texte */
+  --accent: var(--choc-700); /* encre : bouton principal, puce active */
+  --on-accent: #ffffff;
+  --ink: var(--choc-700);
+  --on-ink: #ffffff;
+
+  /* Fonctionnelles (jour) */
+  --success: #4e6b3f;
+  --danger: #9e2f24;
+  --warning: #8a5a14;
+  --info: #3f5a73;
+  --success-bg: #e6eadb;
+  --danger-bg: #f7e4e1;
+  --warning-bg: #f6ecd6;
+  --info-bg: #e3eaf1;
+
+  /* Thème de couleur : corail par défaut. --acc = fond d'action (blanc dessus : >= 4,5:1) ; --acc-text = texte accent AA. */
+  --dot: #e0704f;
+  --acc: #bd5034;
+  --acc-text: #a5422b;
+  --tint: #fbe9e2;
+  --acc-rgb: 224, 112, 79;
+  --flame: var(--dot);
+  --focus: var(--acc);
+
+  --overlay: rgb(26 17 13 / 0.5);
+  --shadow-card: 0 1px 2px rgb(74 44 33 / 0.05);
+  --shadow-pop: 0 1px 2px rgb(74 44 33 / 0.06), 0 12px 32px rgb(74 44 33 / 0.1);
+  --skeleton: #f1e8e1;
+  --skeleton-hi: #f9f5f1;
+  --screen-bg: linear-gradient(180deg, #ffffff 0%, #ffffff 34%, var(--tint) 100%);
+
+  /* Rayons, espacements, courbes, durées */
+  --r-sm: 8px;
+  --r: 14px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --d-fast: 180ms;
+  --d: 320ms;
+  --d-slow: 600ms;
 }
 
-:root[data-theme="dark"] {
+:root[data-theme="bleu"] {
+  --dot: #3d78e0;
+  --acc: #2d63c8;
+  --acc-text: #2d63c8;
+  --tint: #e6eefb;
+  --acc-rgb: 61, 120, 224;
+}
+:root[data-theme="rose"] {
+  --dot: #e0558a;
+  --acc: #c93a70;
+  --acc-text: #b52f63;
+  --tint: #fbe6ee;
+  --acc-rgb: 224, 85, 138;
+}
+
+/* Nuit : chocolat 950. Les couleurs fonctionnelles et le texte accent sont éclaircis (AA sur fond sombre). */
+:root[data-mode="nuit"] {
   color-scheme: dark;
-  --bg: #0e0d0b;
-  --surface: #151410;
-  --surface-nav: #11100c;
-  --border: #2d2a25;
-  --border-strong: #7d796b;
-  --accent-edge: transparent;
-  --track: #25221b;
-  --text: #fafaf2;
-  --text-muted: #a9a697;
-  --accent: #f6cb4e;
-  --on-accent: #0e0d0b;
-  --flame: #ed6636;
-  --focus: #f6cb4e;
-  --danger: #ff8d7b;
-  --success: #7bd88f;
-  --overlay: rgb(0 0 0 / 0.62);
+  --bg: var(--choc-950);
+  --surface: var(--choc-900);
+  --surface-nav: rgb(26 17 13 / 0.92);
+  --card: var(--choc-900);
+  --border: #3e2d24;
+  --border-strong: #8c7566;
+  --track: #3e2d24;
+  --text: #f7f1ec;
+  --text-strong: #ffffff;
+  --text-muted: var(--choc-300);
+  --faint: #8c7566;
+  --accent: #f7f1ec;
+  --on-accent: var(--choc-950);
+  --ink: #f7f1ec;
+  --on-ink: var(--choc-950);
+  --success: #9dc48a;
+  --danger: #e8887a;
+  --warning: #e0b060;
+  --info: #8fb0d0;
+  --success-bg: rgb(157 196 138 / 0.14);
+  --danger-bg: rgb(232 136 122 / 0.14);
+  --warning-bg: rgb(224 176 96 / 0.14);
+  --info-bg: rgb(143 176 208 / 0.14);
+  --acc-text: var(--dot);
+  --focus: #f7f1ec;
+  --overlay: rgb(0 0 0 / 0.65);
   --shadow-card: none;
-  --skeleton: #1d1b16;
-  --skeleton-hi: #2a2720;
+  --shadow-pop: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px rgb(0 0 0 / 0.35);
+  --skeleton: #33241c;
+  --skeleton-hi: #3e2d24;
+  --screen-bg: radial-gradient(120% 70% at 100% 0%, rgb(var(--acc-rgb) / 0.22) 0%, rgb(var(--acc-rgb) / 0) 60%), var(--choc-950);
+}
+:root[data-mode="nuit"][data-theme="bleu"] {
+  --acc-text: #6e9bea;
+}
+:root[data-mode="nuit"][data-theme="rose"] {
+  --acc-text: #ee7ba6;
 }
 
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-nav: var(--surface-nav);
+  --color-card: var(--card);
   --color-line: var(--border);
   --color-line-strong: var(--border-strong);
   --color-track: var(--track);
   --color-fg: var(--text);
+  --color-fg-strong: var(--text-strong);
   --color-muted: var(--text-muted);
+  --color-faint: var(--faint);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
-  --color-flame: var(--flame);
+  --color-ink: var(--ink);
+  --color-on-ink: var(--on-ink);
+  --color-acc: var(--acc);
+  --color-acc-text: var(--acc-text);
+  --color-dot: var(--dot);
+  --color-tint: var(--tint);
+  --color-flame: var(--dot);
   --color-danger: var(--danger);
   --color-success: var(--success);
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-serif: "Source Serif 4", "Source Serif Pro", Georgia, "Times New Roman", serif;
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-danger-bg: var(--danger-bg);
+  --color-success-bg: var(--success-bg);
+  --color-warning-bg: var(--warning-bg);
+  --color-info-bg: var(--info-bg);
+  --font-sans: var(--font);
+  --font-serif: var(--font);
 }
 
 @layer base {
@@ -82,7 +192,7 @@
   html {
     background: var(--bg);
     color: var(--text);
-    font-family: var(--font-sans);
+    font-family: var(--font);
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
@@ -91,13 +201,22 @@
 
   body {
     min-height: 100dvh;
-    background: var(--bg);
+    background: transparent;
     color: var(--text);
-    font-size: 16px;
-    line-height: 1.45;
-    font-feature-settings: "cv11", "ss01", "calt" 0;
+    font-size: 17px;
+    line-height: 1.55;
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
+  }
+
+  /* Fond d'écran de la marque (blanc vers teinte du thème ; halo en nuit) : calque fixe, aucun repaint au défilement. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: var(--screen-bg);
+    pointer-events: none;
   }
 
   button,
@@ -121,7 +240,7 @@
   :focus-visible {
     outline: 3px solid var(--focus);
     outline-offset: 2px;
-    border-radius: 8px;
+    border-radius: var(--r-sm);
   }
 
   input,
@@ -133,45 +252,53 @@
 
   ::placeholder {
     color: var(--text-muted);
-    opacity: 1;
+    opacity: 0.8;
   }
 
   ::selection {
-    background: var(--accent);
-    color: var(--on-accent);
+    background: rgb(var(--acc-rgb) / 0.28);
+    color: var(--text-strong);
   }
 
   h1,
   h2,
   h3 {
-    font-family: var(--font-serif);
-    font-weight: 500;
+    font-family: var(--font);
+    font-weight: 400;
     letter-spacing: -0.01em;
+    color: var(--text-strong);
+  }
+
+  em {
+    font-style: italic;
+    color: var(--acc-text);
   }
 }
 
 /* ───────── Composants à classes (peu nombreux) ───────── */
 
 .fl-link {
-  color: var(--text);
+  color: var(--acc-text);
   text-decoration: underline;
-  text-decoration-color: var(--accent);
-  text-decoration-thickness: 3px;
+  text-decoration-color: rgb(var(--acc-rgb) / 0.55);
+  text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
 
+/* Légende : 13/18, capitales, +0,14 em */
 .fl-label {
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
 
 .fl-card {
-  background: var(--surface);
+  background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: var(--r-lg);
   box-shadow: var(--shadow-card);
 }
 
@@ -192,11 +319,6 @@
   scrollbar-width: none;
 }
 
-/* Contour fin des états actifs jaunes : en clair, le jaune seul est trop proche du beige (1,3:1) pour signaler l'état. */
-.fl-accent-edge {
-  box-shadow: inset 0 0 0 1px var(--accent-edge);
-}
-
 /* Rail + barre : la barre translate (transform) au lieu de changer sa largeur. */
 .fl-bar-rail {
   position: relative;
@@ -208,9 +330,9 @@
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  background: var(--flame);
+  background: var(--ink);
   transform: translate3d(var(--fl-from, -100%), 0, 0);
-  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 700ms var(--ease-out);
   will-change: transform;
 }
 
@@ -224,14 +346,14 @@ dialog.fl-sheet {
   width: 100%;
   height: 100%;
   inset: 0;
-  background: var(--bg);
+  background: var(--screen-bg), var(--bg);
   color: var(--text);
   overflow: hidden;
 }
 dialog.fl-sheet[open] {
   display: flex;
   flex-direction: column;
-  animation: fl-sheet-up 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fl-sheet-up var(--d) var(--ease-out) both;
 }
 dialog.fl-sheet::backdrop {
   background: var(--overlay);
@@ -240,9 +362,9 @@ dialog.fl-sheet.fl-sheet-bottom {
   height: auto;
   max-height: 92dvh;
   inset: auto 0 0 0;
-  border-radius: 24px 24px 0 0;
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
   border-top: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--card);
 }
 dialog.fl-sheet.fl-sheet-bottom[open] {
   max-width: 520px;
@@ -254,7 +376,7 @@ dialog.fl-sheet.fl-sheet-bottom[open] {
   position: relative;
   overflow: hidden;
   background: var(--skeleton);
-  border-radius: 12px;
+  border-radius: var(--r);
 }
 .fl-skeleton::after {
   content: "";
@@ -386,14 +508,13 @@ dialog.fl-sheet.fl-sheet-bottom[open] {
   }
 }
 @keyframes fl-glow {
-  0%,
-  100% {
-    opacity: 0.5;
-    transform: scale(1);
+  from {
+    opacity: 0;
+    transform: scale(0.85);
   }
-  50% {
-    opacity: 0.85;
-    transform: scale(1.08);
+  to {
+    opacity: 0.7;
+    transform: scale(1);
   }
 }
 @keyframes fl-count-pop {
@@ -412,13 +533,13 @@ dialog.fl-sheet.fl-sheet-bottom[open] {
   animation: fl-fade 200ms ease-out both;
 }
 .a-rise {
-  animation: fl-rise 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fl-rise 320ms var(--ease-out) both;
 }
 .a-slide {
-  animation: fl-slide-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fl-slide-in 320ms var(--ease-out) both;
 }
 .a-pop {
-  animation: fl-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation: fl-pop var(--d) var(--ease-spring) both;
 }
 .a-choose {
   animation: fl-choose 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
@@ -432,12 +553,12 @@ dialog.fl-sheet.fl-sheet-bottom[open] {
 .a-arrive {
   animation: fl-arrive 520ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
 }
+/* Aucun mouvement en boucle dans l'interface : ces deux classes ne jouent qu'une fois. */
 .a-flicker {
-  animation: fl-flicker 2.4s ease-in-out infinite;
-  transform-origin: 50% 90%;
+  animation: none;
 }
 .a-glow {
-  animation: fl-glow 2.8s ease-in-out infinite;
+  animation: fl-glow 900ms var(--ease-out) both;
 }
 .a-count-pop {
   animation: fl-count-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -473,10 +594,366 @@ dialog.fl-sheet.fl-sheet-bottom[open] {
   .a-flicker,
   .a-glow,
   .a-count-pop,
+  .a-q-out,
+  .a-q-in,
+  .a-wave,
+  .a-flip,
+  .a-shine,
+  .a-toast,
   .fl-skeleton::after {
     animation: none;
   }
+  .fl-opt::before,
+  .fl-opt .fl-opt-chk,
+  .fl-switch::after {
+    transition: none;
+  }
   .fl-bar-fill {
     transition: none;
+  }
+}
+
+/* ───────── Marque : symbole, logotype, ouverture ───────── */
+
+.k-sym {
+  display: block;
+  overflow: visible;
+  flex-shrink: 0;
+}
+.k-sym .k-fut {
+  fill: var(--sym-ink, currentColor);
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.k-sym .k-pt {
+  fill: var(--sym-dot, var(--dot));
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  transition: fill var(--d);
+}
+.k-sym .k-br {
+  stroke: var(--sym-ink, currentColor);
+  stroke-width: 34;
+  stroke-linecap: round;
+  fill: none;
+}
+.k-sym .k-ring {
+  fill: none;
+  stroke: var(--sym-dot, var(--dot));
+  stroke-width: 3;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.k-logo {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.05em;
+  line-height: 1;
+  color: var(--sym-ink, currentColor);
+  white-space: nowrap;
+  font-family: var(--font);
+}
+.k-logo .k-sym {
+  height: 0.69em;
+  width: 0.78em;
+  transform: translateY(0.005em);
+}
+.k-logo .k-udo {
+  letter-spacing: 0.04em;
+  display: inline-flex;
+}
+.k-logo .k-udo span {
+  display: inline-block;
+}
+
+/* Ouverture : point (rebond) → fût → branches → U, D, O en cascade (0 à 700 ms). Une fois ; rien si mouvement réduit. */
+@media (prefers-reduced-motion: no-preference) {
+  .k-anim .k-pt {
+    animation: k-pt 550ms var(--ease-spring) both;
+  }
+  .k-anim .k-fut {
+    animation: k-fut 500ms 140ms var(--ease-out) both;
+  }
+  .k-anim .k-br {
+    stroke-dasharray: 60;
+    animation: k-br 500ms 300ms var(--ease-out) both;
+  }
+  .k-anim .k-br2 {
+    animation-delay: 380ms;
+  }
+  .k-anim .k-udo span {
+    animation: k-up 550ms var(--ease-out) both;
+  }
+  .k-anim .k-udo span:nth-child(1) {
+    animation-delay: 480ms;
+  }
+  .k-anim .k-udo span:nth-child(2) {
+    animation-delay: 540ms;
+  }
+  .k-anim .k-udo span:nth-child(3) {
+    animation-delay: 600ms;
+  }
+  .k-rings .k-ring {
+    animation: k-ring 1100ms 600ms var(--ease-out) both;
+  }
+  .k-rings .k-ring.k-r2 {
+    animation-delay: 750ms;
+  }
+  .k-rings .k-ring.k-r3 {
+    animation-delay: 900ms;
+  }
+}
+@keyframes k-pt {
+  0% {
+    transform: scale(0);
+  }
+  60% {
+    transform: scale(1.3);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes k-fut {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes k-br {
+  0% {
+    stroke-dashoffset: 60;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+@keyframes k-up {
+  from {
+    opacity: 0;
+    transform: translateY(0.25em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes k-ring {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(5.5);
+  }
+}
+
+/* ───────── Mouvements de la marque ───────── */
+
+/* Vote confirmé : le point s'allume, 3 ondes concentriques (550 + 1100 ms). Une fois. */
+.fl-burst {
+  position: relative;
+  width: 120px;
+  height: 120px;
+}
+.fl-burst .wv,
+.fl-burst .core {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+.fl-burst .wv {
+  border: 2px solid var(--dot);
+  opacity: 0;
+}
+.fl-burst .core {
+  background: var(--dot);
+}
+.fl-burst.go .core {
+  animation: k-pt 550ms var(--ease-spring) both;
+}
+.fl-burst.go .wv {
+  animation: fl-wave 1100ms var(--ease-out) both;
+}
+.fl-burst.go .wv:nth-child(2) {
+  animation-delay: 150ms;
+}
+.fl-burst.go .wv:nth-child(3) {
+  animation-delay: 300ms;
+}
+@keyframes fl-wave {
+  0% {
+    opacity: 0.8;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(5);
+  }
+}
+
+/* Question suivante : sortie à gauche, entrée par la droite (350 ms), sans fondu au noir. */
+.a-q-out {
+  animation: fl-q-out 350ms var(--ease-out) both;
+}
+.a-q-in {
+  animation: fl-q-in 350ms var(--ease-out) both;
+}
+@keyframes fl-q-out {
+  to {
+    opacity: 0;
+    transform: translate3d(-36px, 0, 0);
+  }
+}
+@keyframes fl-q-in {
+  from {
+    opacity: 0;
+    transform: translate3d(36px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Choix d'une option : remplissage de gauche à droite (320 ms), bordure accent, coche qui rebondit. */
+.fl-opt {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--card);
+  border: 1px solid var(--border);
+  transition:
+    border-color var(--d-fast),
+    transform var(--d-fast) var(--ease);
+}
+.fl-opt:hover {
+  border-color: var(--text-muted);
+}
+.fl-opt:active {
+  transform: scale(0.985);
+}
+.fl-opt::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgb(var(--acc-rgb) / 0.12);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--d) var(--ease-out);
+}
+.fl-opt[aria-pressed="true"],
+.fl-opt[data-chosen="true"] {
+  border-color: var(--acc);
+  box-shadow: inset 0 0 0 1px var(--acc);
+}
+.fl-opt[aria-pressed="true"]::before,
+.fl-opt[data-chosen="true"]::before {
+  transform: scaleX(1);
+}
+.fl-opt .fl-opt-chk {
+  transform: scale(0);
+  transition: transform var(--d) var(--ease-spring);
+}
+.fl-opt[aria-pressed="true"] .fl-opt-chk,
+.fl-opt[data-chosen="true"] .fl-opt-chk {
+  transform: scale(1);
+}
+
+/* Bascule */
+.fl-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+  transition: transform var(--d) var(--ease-spring);
+}
+.fl-switch[aria-checked="true"]::after {
+  transform: translateX(24px);
+}
+
+/* Notification dans l'app : glisse depuis le bas avec rebond (450 ms), disparaît en 300 ms. */
+.a-toast {
+  animation: fl-toast-in 450ms var(--ease-spring) both;
+}
+.a-toast.out {
+  animation: fl-toast-out 300ms var(--ease) both;
+}
+@keyframes fl-toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fl-toast-out {
+  to {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+}
+
+/* Révélation d'un Kudo : la carte se retourne (1000 ms), puis un reflet traverse la couverture (1400 ms). */
+.fl-flip-scene {
+  perspective: 1200px;
+}
+.a-flip {
+  animation: fl-flip 1000ms var(--ease-out) both;
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
+}
+@keyframes fl-flip {
+  0% {
+    opacity: 0;
+    transform: rotateY(-180deg) scale(0.92);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: rotateY(0) scale(1);
+  }
+}
+.a-shine::after {
+  content: "";
+  position: absolute;
+  inset: -20% auto -20% 0;
+  width: 45%;
+  background: linear-gradient(100deg, transparent 0%, rgb(255 255 255 / 0.55) 50%, transparent 100%);
+  transform: translate3d(-120%, 0, 0) skewX(-12deg);
+  animation: fl-shine 1400ms 600ms var(--ease) both;
+  pointer-events: none;
+}
+@keyframes fl-shine {
+  to {
+    transform: translate3d(320%, 0, 0) skewX(-12deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .a-shine::after {
+    animation: none;
+    opacity: 0;
   }
 }

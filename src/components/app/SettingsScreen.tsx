@@ -1,29 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
-import { API_MOCKS, deleteMe, deletePhoto, friendlyError, patchMe } from "@/lib/api";
+import { useState, type ReactNode } from "react";
+import { API_MOCKS, deleteMe, friendlyError, patchMe } from "@/lib/api";
 import { signOut } from "@/lib/api/auth";
 import { Button } from "@/components/ui/Button";
 import { Avatar, Card, Pill, ScreenHeader, SectionLabel } from "@/components/ui/Display";
-import { Segmented, Switch, TextField } from "@/components/ui/Form";
+import { Segmented, Switch } from "@/components/ui/Form";
 import { Icon } from "@/components/ui/Icon";
 import { Sheet, SheetBody } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { plural, prettyLink } from "@/lib/ui/format";
+import { memberStatus } from "@/lib/ui/member";
 import { hardNavigate } from "@/lib/ui/nav";
 import { usePlatform } from "@/lib/ui/platform";
 import { disablePush, useNotifPermission } from "@/lib/ui/pwa";
-import dynamic from "next/dynamic";
-import { useTheme, type ThemeMode } from "@/lib/ui/theme";
+import { useTheme, type AccentTheme, type ThemeMode } from "@/lib/ui/theme";
 import { useApp } from "./AppProvider";
 import { useMe } from "./AppShell";
 import { usePrompts } from "./PromptProvider";
 import { SecureAccountCard } from "./SecureAccountCard";
 import { useInviteShare } from "./useInviteShare";
 
-// Éditeur de recadrage : chargé quand une photo est choisie.
-const PhotoCropper = dynamic(() => import("./PhotoCropper").then((m) => m.PhotoCropper));
+const ACCENT_CHOICES: Array<{ id: AccentTheme; label: string; dot: string }> = [
+  { id: "corail", label: "Corail", dot: "#e0704f" },
+  { id: "bleu", label: "Bleu", dot: "#3d78e0" },
+  { id: "rose", label: "Rose", dot: "#e0558a" },
+];
 
 function Row({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
   return (
@@ -54,37 +57,13 @@ export function SettingsScreen() {
   const permission = useNotifPermission();
   const { openInstall, openNotifs } = usePrompts();
   const { invite, share, copy, sharing } = useInviteShare();
-  const { mode, setMode } = useTheme();
+  const { mode, setMode, accent, setAccent } = useTheme();
 
-  const fileInput = useRef<HTMLInputElement>(null);
-  const [cropFile, setCropFile] = useState<File | null>(null);
-  const [nickname, setNickname] = useState<string | null>(null);
-  const [savingNick, setSavingNick] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const nickValue = nickname ?? me.classNickname ?? "";
-  const nickDirty = nickname !== null && nickname.trim() !== (me.classNickname ?? "");
   const canSeeInstall = !!platform && platform.mobile && !platform.standalone && !me.appInstalled;
-
-  function onPick(e: ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    e.target.value = "";
-    if (f) setCropFile(f);
-  }
-
-  async function saveNickname() {
-    setSavingNick(true);
-    try {
-      setMe(await patchMe({ classNickname: nickValue.trim() }));
-      setNickname(null);
-      toast("Surnom enregistré");
-    } catch (e) {
-      toast(friendlyError(e));
-    } finally {
-      setSavingNick(false);
-    }
-  }
+  const status = memberStatus(me);
 
   async function toggleHidden(v: boolean) {
     try {
@@ -103,17 +82,7 @@ export function SettingsScreen() {
     try {
       await disablePush();
       await refreshMe();
-      toast("Notifs coupées");
-    } catch (e) {
-      toast(friendlyError(e));
-    }
-  }
-
-  async function removePhoto() {
-    try {
-      await deletePhoto();
-      await refreshMe();
-      toast("Photo supprimée");
+      toast("Notifications coupées");
     } catch (e) {
       toast(friendlyError(e));
     }
@@ -139,43 +108,19 @@ export function SettingsScreen() {
 
       <div className="px-4">
         <Card className="flex items-center gap-4">
-          <div className="relative">
-            {/* Toute la photo est le bouton (zone de 72 px) ; la pastille appareil photo n'est qu'un repère. */}
-            <button
-              type="button"
-              onClick={() => fileInput.current?.click()}
-              aria-label={me.photoUrl ? "Changer ma photo" : "Ajouter une photo"}
-              className="block rounded-full active:scale-95"
-            >
-              <Avatar name={me.displayName} photoUrl={me.photoUrl} size={72} />
-              <span
-                aria-hidden="true"
-                className="absolute -right-1 -bottom-1 flex size-8 items-center justify-center rounded-full border border-line bg-accent text-on-accent shadow-md"
-              >
-                <Icon name="camera" size={16} />
-              </span>
-            </button>
-            <input ref={fileInput} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onPick} />
-          </div>
+          <Avatar name={me.displayName} size={72} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[22px] leading-tight font-bold text-fg">{me.displayName}</p>
-            <p className="mt-0.5 truncate text-[14px] text-muted">{me.promo?.label ?? "Pas de promo"}</p>
-            {me.role === "ambassador" && (
-              <p className="mt-2">
-                <Pill tone="accent">Fondateur de promo</Pill>
+            <p className="mt-0.5 truncate text-[14px] text-muted">{me.promo?.label ?? "Pas de communauté"}</p>
+            {(me.role === "ambassador" || status.state !== "active") && (
+              <p className="mt-2 flex flex-wrap gap-2">
+                {me.role === "ambassador" && <Pill tone="accent">Ambassadeur</Pill>}
+                {status.state === "quarantined" && <Pill>En vérification</Pill>}
+                {status.state === "removed" && <Pill>Accès retiré</Pill>}
               </p>
             )}
           </div>
         </Card>
-        {!me.photoUrl ? (
-          <p className="mt-2 px-2 text-[14px] text-muted">Avec une photo, on te choisit plus. Elle n&apos;est visible que par ta promo.</p>
-        ) : (
-          <div className="mt-1 px-1">
-            <Button variant="ghost" size="sm" onClick={removePhoto}>
-              Supprimer ma photo
-            </Button>
-          </div>
-        )}
       </div>
 
       <div className="px-4">
@@ -183,42 +128,22 @@ export function SettingsScreen() {
           <SecureAccountCard primary />
         </div>
 
-        <Section title="Comment on t'appelle en classe ?">
-          <Card>
-            <TextField
-              label="Ton surnom (facultatif)"
-              placeholder="Ex. Le Cerveau"
-              value={nickValue}
-              maxLength={24}
-              onChange={(e) => setNickname(e.target.value)}
-              hint="Il s'affiche à côté de ton prénom pour qu'on te reconnaisse."
-            />
-            {nickDirty && (
-              <div className="a-fade mt-3">
-                <Button variant="secondary" size="md" fullWidth loading={savingNick} onClick={saveNickname}>
-                  Enregistrer
-                </Button>
-              </div>
-            )}
-          </Card>
-        </Section>
-
         <Section title="Notifications">
           <Card className="divide-y divide-line !py-2">
             <Row
-              title="Notifs de flammes"
+              title="Nouveau Kudo"
               description={
                 permission === "denied"
                   ? "Bloquées dans ton navigateur. Autorise-les dans les réglages du site."
                   : me.notificationsEnabled
-                    ? "2 par jour maximum, toujours signées Flamme."
-                    : "Sois prévenu quand quelqu'un te choisit."
+                    ? "2 par jour au maximum, jamais entre 22 h et 7 h (heure d'Abidjan), toujours le même message."
+                    : "Facultatif : sois prévenu(e) quand tu reçois un Kudo."
               }
             >
-              <Switch checked={me.notificationsEnabled} onChange={toggleNotifs} label="Notifications de flammes" disabled={permission === "denied"} />
+              <Switch checked={me.notificationsEnabled} onChange={toggleNotifs} label="Notifications Nouveau Kudo" disabled={permission === "denied"} />
             </Row>
             {canSeeInstall && (
-              <Row title="Écran d'accueil" description="Ouvre Flamme en un tap, comme une appli.">
+              <Row title="Écran d'accueil" description="Ouvre Kudo en un tap, comme une appli.">
                 <Button variant="secondary" size="sm" icon="plus-square" onClick={openInstall}>
                   Ajouter
                 </Button>
@@ -229,7 +154,7 @@ export function SettingsScreen() {
 
         <Section title="Confidentialité">
           <Card className="!py-2">
-            <Row title="Ne plus apparaître dans les sondages" description="Tu peux toujours voter et recevoir des flammes déjà en route.">
+            <Row title="Ne plus apparaître dans les sondages" description="Tu peux toujours voter et recevoir les Kudos déjà en route.">
               <Switch checked={me.hiddenFromPolls} onChange={toggleHidden} label="Ne plus apparaître dans les sondages" />
             </Row>
           </Card>
@@ -238,17 +163,17 @@ export function SettingsScreen() {
         <Section title="Mon lien d'invitation">
           <Card>
             <p className="text-[15px] leading-snug text-muted">
-              Chaque camarade inscrit avec ton lien te débloque une session immédiate.
+              Invite des personnes de ta communauté, 18 ans et plus. Plus on est nombreux, plus les sondages sont variés.
               {invite && invite.joinedCount > 0 && (
                 <>
                   {" "}
                   <span className="font-medium text-fg">
-                    {invite.joinedCount} {plural(invite.joinedCount, "inscrit", "inscrits")} déjà.
+                    {invite.joinedCount} {plural(invite.joinedCount, "personne a rejoint", "personnes ont rejoint")} avec ton lien.
                   </span>
                 </>
               )}
             </p>
-            <p className="mt-3 truncate rounded-full border border-line px-4 py-2.5 text-[15px] font-medium text-fg">
+            <p className="mt-3 truncate rounded-[var(--r)] border border-line bg-surface px-4 py-2.5 text-[15px] text-fg">
               {invite ? prettyLink(invite.url) : "…"}
             </p>
             <div className="mt-3 grid grid-cols-2 gap-2">
@@ -269,19 +194,48 @@ export function SettingsScreen() {
             onChange={setMode}
             className="w-full"
             options={[
-              { value: "light", label: "Clair" },
-              { value: "dark", label: "Sombre" },
+              { value: "light", label: "Jour" },
+              { value: "dark", label: "Nuit" },
               { value: "system", label: "Auto" },
             ]}
           />
-          <p className="mt-2 text-[13px] leading-snug text-muted">Auto suit le réglage de ton téléphone (clair ou sombre).</p>
+          <p className="mt-2 text-[13px] leading-snug text-muted">Jour par défaut. Auto suit le réglage de ton téléphone.</p>
+
+          <p className="fl-label mt-5 mb-1">Couleur</p>
+          <div role="radiogroup" aria-label="Couleur de Kudo" className="flex gap-1">
+            {ACCENT_CHOICES.map((c) => {
+              const active = accent === c.id;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  aria-label={c.label}
+                  onClick={() => setAccent(c.id)}
+                  className="flex size-11 items-center justify-center rounded-full"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`flex size-[30px] items-center justify-center rounded-full border-2 border-[var(--bg)] transition-transform duration-[180ms] ${
+                      active ? "scale-110 outline-2 outline-offset-0 outline-solid outline-[var(--ink)]" : "outline-1 outline-solid outline-[var(--border-strong)]"
+                    }`}
+                    style={{ background: c.dot }}
+                  >
+                    {active && <Icon name="check" size={14} strokeWidth={3} className="text-white" />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1 text-[13px] leading-snug text-muted">Corail, bleu ou rose : à toi de choisir. Mémorisé sur cet appareil seulement.</p>
         </Section>
 
         <Section title="Signaler ou bloquer">
           <Card>
             <p className="text-[15px] leading-snug text-muted">
-              Un faux profil, quelqu&apos;un qui n&apos;est pas de ta promo, une photo déplacée ? Pendant le sondage, appuie sur les trois points « ⋯ » à côté
-              d&apos;un prénom : tu peux signaler ou bloquer. 3 signalements suffisent pour retirer un profil en attendant l&apos;ambassadeur.
+              Un faux profil, quelqu&apos;un qui n&apos;est pas de ta communauté ? Pendant le sondage, appuie sur les trois points « ⋯ » à côté d&apos;un
+              prénom : tu peux signaler ou bloquer. Les signalements sont confidentiels et examinés par l&apos;équipe.
             </p>
             <div className="mt-3">
               <Button href="/sondage" variant="secondary" size="md" icon="flag">
@@ -294,7 +248,7 @@ export function SettingsScreen() {
         {isStaff && (
           <Section title="Équipe">
             <Link href="/admin" className="fl-card flex min-h-14 items-center gap-3 px-4 py-3">
-              <Icon name="gauge" size={22} className="text-flame" />
+              <Icon name="gauge" size={22} className="text-acc-text" />
               <span className="flex-1 text-[16px] font-medium text-fg">Espace d&apos;administration</span>
               <Icon name="chevron-right" size={20} className="text-muted" />
             </Link>
@@ -336,24 +290,8 @@ export function SettingsScreen() {
           )}
         </Section>
 
-        <p className="mt-8 text-center text-[13px] text-muted">Flamme · pilote campus · 18 ans et plus</p>
+        <p className="mt-8 text-center text-[13px] text-muted">Kudo · 18 ans et plus</p>
       </div>
-
-      {cropFile && (
-      <PhotoCropper
-        file={cropFile}
-        onClose={() => setCropFile(null)}
-        onPickAnother={() => {
-          setCropFile(null);
-          fileInput.current?.click();
-        }}
-        onUploaded={async () => {
-          setCropFile(null);
-          await refreshMe();
-          toast("Photo enregistrée. Ta promo va te reconnaître", "flame");
-        }}
-      />
-      )}
 
       <Sheet open={confirmDelete} onClose={() => setConfirmDelete(false)} variant="bottom" label="Confirmer la suppression du compte">
         <SheetBody
@@ -371,7 +309,7 @@ export function SettingsScreen() {
         >
           <h2 className="text-[26px] leading-tight text-fg">Supprimer ton compte ?</h2>
           <p className="mt-3 text-[16px] leading-relaxed text-muted">
-            Ton profil, ta photo, tes votes et toutes tes flammes seront effacés. Ça ne se rattrape pas.
+            Ton profil, tes votes et tous tes Kudos seront effacés. Ça ne se rattrape pas.
           </p>
         </SheetBody>
       </Sheet>

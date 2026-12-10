@@ -1,7 +1,7 @@
 import type {
+  AdminAuditEntry,
   AdminForbiddenName,
   AdminMember,
-  AdminPhoto,
   AdminPromoCreate,
   AdminPromoRow,
   AdminQuestion,
@@ -11,11 +11,8 @@ import type {
   Candidate,
   Flame,
   FlamesResponse,
-  Gender,
   InviteInfo,
-  LeaderboardResponse,
   Me,
-  PhotoReviewAction,
   PromoPublic,
   QuestionPublic,
   Relation,
@@ -27,29 +24,32 @@ import { ApiError, siteUrl, type HttpMethod } from "../client";
 import * as D from "./data";
 
 /**
- * Routeur simulé : imite l'API HTTP de docs/CONTRACT.md (mêmes chemins, mêmes erreurs, mêmes formes).
+ * Routeur simulé : imite l'API HTTP de docs/CONTRACT.md (contrat v2 : mêmes chemins, mêmes erreurs, mêmes formes).
  * L'état est conservé dans localStorage (navigateur) pour survivre aux rechargements ; côté serveur il est
  * recréé à neuf (utile seulement pour les métadonnées / images OpenGraph).
+ *
+ * Aides de démonstration (jamais présentes en production) :
+ *  - `?fl_role=player|ambassador|admin` : rôle simulé ;
+ *  - `?fl_state=quarantined|removed|active` : état d'appartenance simulé (vérification de 24 h, retrait).
  */
 
-const KEY = "fl_mock_db_v1";
+const KEY = "fl_mock_db_v2";
 const MY_INVITE_CODE = "k9x2";
 
 interface MockMe {
   id: string;
   displayName: string;
-  gender: Gender;
-  photoUrl: string | null;
-  classNickname: string | null;
   isAnonymous: boolean;
   notificationsEnabled: boolean;
   appInstalled: boolean;
   hiddenFromPolls: boolean;
   promoCode: string;
+  /** Fin de la vérification de 24 h (ms), posée à la première lecture en état simulé « quarantined ». */
+  quarantinedUntil?: number;
 }
 
 interface Db {
-  v: 1;
+  v: 2;
   me: MockMe | null;
   joinedAt: number;
   openedPromos: string[];
@@ -59,21 +59,19 @@ interface Db {
     pauseUntil: number | null;
     shuffleNonce: number;
     shuffled: number[];
-    unlockArmedAt: number | null;
   };
   relations: Record<string, Relation>;
   blocked: string[];
-  flames: Array<{ id: string; qId: string; hint: string; receivedAt: number; seen: boolean; shared: boolean }>;
+  flames: Array<{ id: string; qId: string; receivedAt: number; seen: boolean; shared: boolean }>;
   arrivals: number;
   invitedCount: number;
-  rejectNextPhoto: boolean;
+  /** Cibles déjà signalées par le joueur (au plus 3 nouvelles cibles par 24 h côté serveur ; ici sur toute la démo). */
+  reportedTargets: string[];
   admin: {
     questions: AdminQuestion[];
     promos: AdminPromoRow[];
     reports: AdminReport[];
-    /** Optionnel : états enregistrés avant l'ajout de la file « Photos ». */
-    photos?: AdminPhoto[];
-    photosApproved?: AdminPhoto[];
+    audit: AdminAuditEntry[];
     settings: AdminSettings;
     forbidden: AdminForbiddenName[];
     ambassadors: Record<string, string>;
@@ -82,23 +80,22 @@ interface Db {
 
 function freshDb(): Db {
   return {
-    v: 1,
+    v: 2,
     me: null,
     joinedAt: 0,
     openedPromos: [],
-    session: { counter: 0, index: 1, pauseUntil: null, shuffleNonce: 0, shuffled: [], unlockArmedAt: null },
+    session: { counter: 0, index: 1, pauseUntil: null, shuffleNonce: 0, shuffled: [] },
     relations: {},
     blocked: [],
     flames: [],
     arrivals: 0,
     invitedCount: 0,
-    rejectNextPhoto: false,
+    reportedTargets: [],
     admin: {
       questions: D.seedAdminQuestions(),
       promos: D.ADMIN_PROMOS.map((p) => ({ ...p })),
       reports: D.seedAdminReports(),
-      photos: D.seedAdminPhotos(),
-      photosApproved: [],
+      audit: D.seedAudit(),
       settings: { ...D.DEFAULT_SETTINGS },
       forbidden: D.SEED_FORBIDDEN.map((f) => ({ ...f })),
       ambassadors: {},
@@ -114,7 +111,7 @@ function load(): Db {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const db = JSON.parse(raw) as Db;
-      if (db.v === 1) return db;
+      if (db.v === 2) return db;
     }
   } catch {
     /* état corrompu : on repart de zéro */
@@ -163,6 +160,18 @@ function roleOverride(): Role | "admin" | null {
     if (q) sessionStorage.setItem("fl_role", q);
     const v = sessionStorage.getItem("fl_role");
     return v === "ambassador" || v === "player" || v === "admin" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function memberOverride(): "active" | "quarantined" | "removed" | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const q = new URLSearchParams(location.search).get("fl_state");
+    if (q) sessionStorage.setItem("fl_state", q);
+    const v = sessionStorage.getItem("fl_state");
+    return v === "active" || v === "quarantined" || v === "removed" ? v : null;
   } catch {
     return null;
   }
@@ -217,12 +226,16 @@ function requireMe(db: Db): MockMe {
 function composeMe(db: Db): Me {
   const m = requireMe(db);
   const ro = roleOverride();
+  const state = memberOverride() ?? "active";
+  if (state === "quarantined" && !m.quarantinedUntil) {
+    m.quarantinedUntil = Date.now() + 22 * 3_600_000;
+    save(db);
+  }
   return {
     id: m.id,
     displayName: m.displayName,
-    gender: m.gender,
-    photoUrl: m.photoUrl,
-    classNickname: m.classNickname,
+    photoUrl: null,
+    classNickname: null,
     isAnonymous: m.isAnonymous,
     notificationsEnabled: m.notificationsEnabled,
     appInstalled: m.appInstalled,
@@ -232,7 +245,18 @@ function composeMe(db: Db): Me {
     promo: myPromo(db),
     flamesUnread: db.flames.filter((f) => !f.seen).length,
     flamesTotal: db.flames.length,
+    ...(state === "quarantined" ? { membershipStatus: "quarantined" as const, quarantinedUntil: iso(m.quarantinedUntil ?? Date.now()) } : {}),
+    ...(state === "removed" ? { membershipStatus: "removed" as const } : {}),
   };
+}
+
+/** Un membre en vérification ou retiré n'a plus accès aux interactions de jeu (contrat : `forbidden`). */
+function requireActive(db: Db) {
+  requireMe(db);
+  const st = memberOverride();
+  if (st === "quarantined" || st === "removed") {
+    throw new ApiError(403, "forbidden", st === "quarantined" ? "Profil en vérification." : "Accès retiré.");
+  }
 }
 
 function questionPublic(db: Db, qId: string): QuestionPublic {
@@ -256,20 +280,15 @@ function prettyLink(url: string): string {
 }
 
 function flameToApi(db: Db, f: Db["flames"][number], invite: InviteInfo): Flame {
-  const welcome = f.hint.startsWith("Un compliment de l'équipe");
-  const locked = db.admin.settings.hintRequiresNotifications && !db.me?.notificationsEnabled && !welcome;
   const q = questionPublic(db, f.qId);
   const props = new URLSearchParams({
     q: q.text,
     label: invite.promo.label,
-    n: String(db.flames.length),
     link: prettyLink(invite.url),
   });
   return {
     id: f.id,
     question: q,
-    hint: locked ? null : f.hint,
-    hintLocked: locked,
     receivedAt: iso(f.receivedAt),
     shared: f.shared,
     seen: f.seen,
@@ -284,13 +303,8 @@ function activeQuestions(db: Db) {
   return list.length ? list : db.admin.questions;
 }
 
-function candidatesFor(db: Db, audience: "all" | "boys" | "girls", nonce: number): Candidate[] {
-  const pool = D.PEOPLE.filter(
-    (p) =>
-      db.relations[p.id] !== "unknown" &&
-      !db.blocked.includes(p.id) &&
-      (audience === "all" || (audience === "boys" ? p.gender === "boy" : p.gender === "girl")),
-  );
+function candidatesFor(db: Db, nonce: number): Candidate[] {
+  const pool = D.PEOPLE.filter((p) => db.relations[p.id] !== "unknown" && !db.blocked.includes(p.id));
   const rng = mulberry32(hash(`${db.session.counter}-${db.session.index}-${nonce}`));
   const weighted = [...pool].sort((a, b) => {
     const wa = (db.relations[a.id] === "know" ? 0.35 : 0) + rng();
@@ -300,8 +314,8 @@ function candidatesFor(db: Db, audience: "all" | "boys" | "girls", nonce: number
   return weighted.slice(0, 4).map((p) => ({
     userId: p.id,
     displayName: `${p.first} ${p.initial}.`,
-    photoUrl: p.photo ? D.avatarDataUrl(p.hue) : null,
-    classNickname: p.nickname,
+    photoUrl: null,
+    classNickname: null,
   }));
 }
 
@@ -312,17 +326,8 @@ function sessionState(db: Db): SessionState {
 
   const s = db.session;
   if (s.pauseUntil) {
-    if (s.unlockArmedAt && Date.now() - s.unlockArmedAt > 5000) {
-      // Un camarade vient de s'inscrire par ton lien : session suivante débloquée.
-      db.invitedCount += 1;
-      s.pauseUntil = null;
-      s.unlockArmedAt = null;
-      s.counter += 1;
-      s.index = 1;
-      s.shuffled = [];
-      s.shuffleNonce = 0;
-      save(db);
-    } else if (Date.now() >= s.pauseUntil) {
+    // La pause ne se raccourcit que par l'écoulement du temps : inviter ou partager n'y change rien.
+    if (Date.now() >= s.pauseUntil) {
       s.pauseUntil = null;
       s.counter += 1;
       s.index = 1;
@@ -336,7 +341,7 @@ function sessionState(db: Db): SessionState {
 
   const list = activeQuestions(db);
   const q = list[(s.counter * db.admin.settings.questionsPerSession + s.index - 1) % list.length];
-  const candidates = candidatesFor(db, q.audience, s.shuffleNonce);
+  const candidates = candidatesFor(db, s.shuffleNonce);
   if (candidates.length < 4) return { status: "no_candidates", promo };
   return {
     status: "active",
@@ -368,11 +373,10 @@ function answer(db: Db, body: AnswerRequest): SessionState {
   // vote ou passer : on avance
   if (s.index >= db.admin.settings.questionsPerSession) {
     s.pauseUntil = Date.now() + db.admin.settings.pauseMinutes * 60_000;
-    s.unlockArmedAt = null;
-    // Démo : une flamme « arrive » à la fin de chaque session.
+    // Démo : un Kudo « arrive » à la fin de chaque session.
     const arrival = D.ARRIVING_FLAMES[db.arrivals % D.ARRIVING_FLAMES.length];
     db.arrivals += 1;
-    db.flames.push({ id: `fa${db.arrivals}`, qId: arrival.qId, hint: arrival.hint, receivedAt: Date.now(), seen: false, shared: false });
+    db.flames.push({ id: `fa${db.arrivals}`, qId: arrival.qId, receivedAt: Date.now(), seen: false, shared: false });
   } else {
     s.index += 1;
     s.shuffleNonce = 0;
@@ -381,40 +385,27 @@ function answer(db: Db, body: AnswerRequest): SessionState {
   return sessionState(db);
 }
 
-// ───────── Classement ─────────
+// ───────── Journal d'administration ─────────
 
-function leaderboard(db: Db): LeaderboardResponse {
-  const now = new Date();
-  const day = (now.getUTCDay() + 6) % 7; // lundi = 0
-  const monday = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - day);
-  const entry = (rank: 1 | 2 | 3, id: string, flames: number) => {
-    const p = D.PEOPLE.find((x) => x.id === id) ?? D.PEOPLE[0];
-    return {
-      rank,
-      userId: p.id,
-      displayName: `${p.first} ${p.initial}.`,
-      photoUrl: p.photo ? D.avatarDataUrl(p.hue) : null,
-      flames,
-    };
-  };
-  const rows: Array<[string, [string, number, string, number, string, number]]> = [
-    ["q01", ["u_brice", 31, "u_awa", 27, "u_koffi", 19]],
-    ["q02", ["u_yao", 28, "u_mariam", 24, "u_adjoua", 22]],
-    ["q04", ["u_awa", 35, "u_yao", 26, "u_serge", 18]],
-    ["q05", ["u_nadege", 29, "u_brice", 21, "u_fatou", 20]],
-    ["q06", ["u_ibrahim", 33, "u_junior", 25, "u_kevin", 17]],
-    ["q07", ["u_koffi", 24, "u_mariam", 23, "u_olivia", 16]],
-    ["q09", ["u_serge", 30, "u_koffi", 22, "u_brice", 15]],
-    ["q12", ["u_junior", 26, "u_salimata", 21, "u_moussa", 14]],
-  ];
-  return {
-    weekStart: iso(monday),
-    resetsAt: iso(monday + 7 * 86_400_000),
-    questions: rows.map(([qId, [a, na, b, nb, c, nc]]) => ({
-      question: questionPublic(db, qId),
-      top3: [entry(1, a, na), entry(2, b, nb), entry(3, c, nc)],
-    })),
-  };
+/** Ajoute une entrée au journal (append-only, id croissant), comme le fait la base pour chaque action d'administration. */
+function audit(db: Db, action: string, extra: Partial<Pick<AdminAuditEntry, "targetUserId" | "promoId" | "reportId" | "details">> = {}) {
+  const id = Math.max(0, ...db.admin.audit.map((e) => e.id)) + 1;
+  db.admin.audit.unshift({
+    id,
+    actorId: db.me?.id ?? null,
+    actorEmail: "admin@kudo.example",
+    action,
+    targetUserId: extra.targetUserId ?? null,
+    promoId: extra.promoId ?? null,
+    reportId: extra.reportId ?? null,
+    details: extra.details ?? {},
+    createdAt: iso(Date.now()),
+  });
+}
+
+/** Les signalements, la modération et le journal sont réservés aux administrateurs (pas aux ambassadeurs). */
+function requireAdmin() {
+  if (roleOverride() === "ambassador" || roleOverride() === "player") throw new ApiError(403, "forbidden", "Réservé aux administrateurs.");
 }
 
 // ───────── Table de routage ─────────
@@ -432,7 +423,7 @@ route("GET", /^\/api\/promos\/by-invite\/([^/]+)$/, ({ params }) => {
 });
 
 route("POST", /^\/api\/join$/, ({ db, body }) => {
-  const b = body as { inviteCode: string; displayName: string; gender: Gender; isAdult: boolean; classNickname?: string };
+  const b = body as { inviteCode: string; displayName: string; isAdult: boolean };
   if (db.me) throw new ApiError(409, "already_member", "Déjà inscrit.");
   if (!b.isAdult) throw new ApiError(403, "adult_required", "18 ans requis.");
   const name = (b.displayName ?? "").trim();
@@ -445,9 +436,6 @@ route("POST", /^\/api\/join$/, ({ db, body }) => {
   db.me = {
     id: "me_1",
     displayName: name,
-    gender: b.gender,
-    photoUrl: null,
-    classNickname: b.classNickname?.trim() || null,
     isAnonymous: true,
     notificationsEnabled: false,
     appInstalled: false,
@@ -458,7 +446,6 @@ route("POST", /^\/api\/join$/, ({ db, body }) => {
   db.flames = D.SEED_FLAMES.map((f, i) => ({
     id: `f${i + 1}`,
     qId: f.qId,
-    hint: f.hint,
     receivedAt: Date.now() - f.hoursAgo * 3_600_000,
     seen: f.seen,
     shared: false,
@@ -471,39 +458,13 @@ route("GET", /^\/api\/me$/, ({ db }) => composeMe(db));
 
 route("PATCH", /^\/api\/me$/, ({ db, body }) => {
   const m = requireMe(db);
-  const b = body as Partial<Pick<MockMe, "displayName" | "classNickname" | "hiddenFromPolls" | "appInstalled" | "notificationsEnabled">>;
+  const b = body as Partial<Pick<MockMe, "displayName" | "hiddenFromPolls" | "appInstalled" | "notificationsEnabled">>;
   if (b.displayName !== undefined) m.displayName = b.displayName.trim() || m.displayName;
-  if (b.classNickname !== undefined) m.classNickname = b.classNickname?.trim() || null;
   if (b.hiddenFromPolls !== undefined) m.hiddenFromPolls = b.hiddenFromPolls;
   if (b.appInstalled !== undefined) m.appInstalled = b.appInstalled;
   if (b.notificationsEnabled !== undefined) m.notificationsEnabled = b.notificationsEnabled;
   save(db);
   return composeMe(db);
-});
-
-route("POST", /^\/api\/me\/photo$/, async ({ db, body }) => {
-  const m = requireMe(db);
-  if (db.rejectNextPhoto) {
-    db.rejectNextPhoto = false;
-    save(db);
-    throw new ApiError(422, "photo_rejected", "Photo refusée.");
-  }
-  const file = body instanceof FormData ? (body.get("file") as Blob | null) : null;
-  if (!file) throw new ApiError(422, "validation", "Fichier manquant.");
-  const url = await new Promise<string>((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result));
-    r.onerror = () => reject(new ApiError(500, "internal", "Lecture impossible."));
-    r.readAsDataURL(file);
-  });
-  m.photoUrl = url;
-  save(db);
-  return { photoUrl: url };
-});
-
-route("DELETE", /^\/api\/me\/photo$/, ({ db }) => {
-  requireMe(db).photoUrl = null;
-  save(db);
 });
 
 route("DELETE", /^\/api\/me$/, () => {
@@ -536,16 +497,16 @@ route("GET", /^\/api\/promos\/([^/]+)$/, ({ db, params }) => {
 });
 
 route("GET", /^\/api\/session$/, ({ db }) => {
-  requireMe(db);
+  requireActive(db);
   return sessionState(db);
 });
 route("POST", /^\/api\/session\/answer$/, ({ db, body }) => {
-  requireMe(db);
+  requireActive(db);
   return answer(db, body as AnswerRequest);
 });
 
 route("POST", /^\/api\/people\/([^/]+)\/relation$/, ({ db, params, body }) => {
-  requireMe(db);
+  requireActive(db);
   db.relations[decodeURIComponent(params[0])] = (body as { relation: Relation }).relation;
   save(db);
 });
@@ -567,14 +528,16 @@ route("POST", /^\/api\/flames\/([^/]+)\/shared$/, ({ db, params }) => {
   save(db);
 });
 
-route("GET", /^\/api\/leaderboard$/, ({ db }) => {
-  requireMe(db);
-  return leaderboard(db);
-});
-
 route("POST", /^\/api\/reports$/, ({ db, body }) => {
-  requireMe(db);
+  requireActive(db);
   const b = body as { kind: AdminReport["kind"]; targetUserId: string };
+  // Même cible : idempotent. 4e nouvelle cible : `rate_limited` (3 signalements par 24 h côté serveur).
+  if (!db.reportedTargets.includes(b.targetUserId)) {
+    if (db.reportedTargets.length >= 3) throw new ApiError(429, "rate_limited", "Trop de signalements.");
+    db.reportedTargets.push(b.targetUserId);
+  } else {
+    return;
+  }
   const p = D.PEOPLE.find((x) => x.id === b.targetUserId);
   db.admin.reports.unshift({
     id: `r${Date.now()}`,
@@ -583,24 +546,35 @@ route("POST", /^\/api\/reports$/, ({ db, body }) => {
     promoId: myPromo(db)?.id ?? "",
     targetUserId: b.targetUserId,
     targetDisplayName: p ? `${p.first} ${p.initial}.` : null,
-    targetPhotoUrl: p?.photo ? D.avatarDataUrl(p.hue) : null,
+    targetPhotoUrl: null,
+    targetStatus: "active",
     reportCount: 1,
+    eligibleReporters: 0,
+    quarantinedUntil: null,
     createdAt: iso(Date.now()),
   });
   save(db);
 });
 route("POST", /^\/api\/blocks$/, ({ db, body }) => {
-  requireMe(db);
+  requireActive(db);
   db.blocked.push((body as { targetUserId: string }).targetUserId);
   save(db);
 });
-route("POST", /^\/api\/events$/, ({ db, body }) => {
+/** Événements que le navigateur peut déclarer ; les autres sont écrits par le serveur seul (`validation`, comme le contrat). */
+const CLIENT_EVENTS = new Set([
+  "install_prompt_shown",
+  "install_accepted",
+  "notif_prompt_shown",
+  "notif_accepted",
+  "share_intent",
+  "share_clicked",
+  "share_completed",
+  "account_secured",
+]);
+route("POST", /^\/api\/events$/, ({ body }) => {
   const ev = (body as { event: string }).event;
-  // Démo « inviter pour débloquer » : un partage pendant la pause déclenche l'arrivée d'un camarade, 5 s plus tard.
-  if (ev === "share_clicked" && db.session.pauseUntil && !db.session.unlockArmedAt) {
-    db.session.unlockArmedAt = Date.now();
-    save(db);
-  }
+  if (!CLIENT_EVENTS.has(ev)) throw new ApiError(422, "validation", "Événement réservé au serveur.");
+  // Un partage est une intention : il ne débloque rien et ne change aucun état de la démo.
 });
 route("POST", /^\/api\/__mock\/admin-session$/, ({ db }) => {
   // Démo de l'espace d'administration : ouvre une session sans passer par le parcours joueur.
@@ -608,9 +582,6 @@ route("POST", /^\/api\/__mock\/admin-session$/, ({ db }) => {
     db.me = {
       id: "me_admin",
       displayName: "Alex",
-      gender: "boy",
-      photoUrl: null,
-      classNickname: null,
       isAnonymous: false,
       notificationsEnabled: false,
       appInstalled: false,
@@ -638,14 +609,23 @@ route("POST", /^\/api\/admin\/questions$/, ({ db, body }) => {
     id: `q${Date.now()}${i}`,
     createdAt: iso(Date.now()),
   });
+  // Comme le serveur : les doublons (texte identique, casse et espaces ignorés) sont ignorés ; une question seule en doublon → conflit.
+  const norm = (t: string) => t.trim().replace(/\s+/g, " ").toLowerCase();
+  const known = new Set(db.admin.questions.map((q) => norm(q.text)));
+  const fresh = (items: Array<Omit<AdminQuestion, "id" | "createdAt">>) =>
+    items.filter((x) => (known.has(norm(x.text)) ? false : (known.add(norm(x.text)), true)));
   if (Array.isArray(b.items)) {
-    const created = b.items.map(mk);
+    const created = fresh(b.items).map(mk);
     db.admin.questions.unshift(...created);
+    audit(db, "question_create", { details: { count: created.length } });
     save(db);
     return created;
   }
-  const one = mk(b);
+  const [only] = fresh([b]);
+  if (!only) throw new ApiError(409, "conflict", "Cette question existe déjà.");
+  const one = mk(only);
   db.admin.questions.unshift(one);
+  audit(db, "question_create", { details: { count: 1 } });
   save(db);
   return one;
 });
@@ -653,11 +633,13 @@ route("PATCH", /^\/api\/admin\/questions\/([^/]+)$/, ({ db, params, body }) => {
   const q = db.admin.questions.find((x) => x.id === params[0]);
   if (!q) throw new ApiError(404, "not_found", "Question inconnue.");
   Object.assign(q, body);
+  audit(db, "question_update", { details: { id: q.id } });
   save(db);
   return q;
 });
 route("DELETE", /^\/api\/admin\/questions\/([^/]+)$/, ({ db, params }) => {
   db.admin.questions = db.admin.questions.filter((x) => x.id !== params[0]);
+  audit(db, "question_delete", { details: { id: params[0] } });
   save(db);
 });
 
@@ -677,6 +659,7 @@ route("POST", /^\/api\/admin\/promos$/, ({ db, body }) => {
     createdAt: iso(Date.now()),
   };
   db.admin.promos.unshift(row);
+  audit(db, "promo_create", { promoId: row.id, details: { label: row.label } });
   save(db);
   return row;
 });
@@ -688,6 +671,7 @@ route("PATCH", /^\/api\/admin\/promos\/([^/]+)$/, ({ db, params, body }) => {
   }
   Object.assign(p, body);
   p.isOpen = p.memberCount >= p.openThreshold;
+  audit(db, (body as { scope?: string }).scope ? "promo_set_scope" : "promo_update", { promoId: p.id, details: body as Record<string, unknown> });
   save(db);
   return p;
 });
@@ -696,9 +680,10 @@ route("GET", /^\/api\/admin\/promos\/([^/]+)\/members$/, ({ db, params }): Admin
   return D.PEOPLE.slice(0, 12).map((p, i) => ({
     userId: p.id,
     displayName: `${p.first} ${p.initial}.`,
-    photoUrl: p.photo ? D.avatarDataUrl(p.hue) : null,
+    photoUrl: null,
     role: amb === p.id ? "ambassador" : "player",
     joinedAt: iso(Date.now() - (i + 1) * 86_400_000 * 0.8),
+    ...(p.id === "u_cedric" ? { status: "quarantined" as const } : p.id === "u_moussa" ? { status: "removed" as const } : {}),
   }));
 });
 route("POST", /^\/api\/admin\/promos\/([^/]+)\/ambassador$/, ({ db, params, body }) => {
@@ -707,56 +692,85 @@ route("POST", /^\/api\/admin\/promos\/([^/]+)\/ambassador$/, ({ db, params, body
   const p = db.admin.promos.find((x) => x.id === params[0]);
   const person = D.PEOPLE.find((x) => x.id === userId);
   if (p && person) p.ambassadorName = person.first;
+  audit(db, "ambassador_set", { targetUserId: userId, promoId: params[0] });
   save(db);
 });
 route("DELETE", /^\/api\/admin\/promos\/([^/]+)\/ambassador$/, ({ db, params }) => {
+  const removed = db.admin.ambassadors[params[0]];
   delete db.admin.ambassadors[params[0]];
   const p = db.admin.promos.find((x) => x.id === params[0]);
   if (p) p.ambassadorName = null;
+  audit(db, "ambassador_remove", { targetUserId: removed ?? null, promoId: params[0] });
   save(db);
 });
-route("POST", /^\/api\/admin\/promos\/([^/]+)\/invite-link$/, ({ params }) => {
+route("POST", /^\/api\/admin\/promos\/([^/]+)\/invite-link$/, ({ db, params }) => {
+  audit(db, "invite_link_create", { promoId: params[0], details: { kind: "community" } });
+  save(db);
   const code = `${params[0].replace(/^p_?/, "").slice(0, 8) || "promo"}-${(hash(params[0]) % 9000) + 1000}`;
   return { code, url: `${siteUrl()}/j/${code}` };
 });
 
 route("GET", /^\/api\/admin\/reports$/, ({ db, query }) => {
+  requireAdmin();
   const status = query.get("status") ?? "open";
-  const ro = roleOverride();
-  return db.admin.reports.filter((r) => r.status === status && (ro !== "ambassador" || r.promoId === "p_droit_l3"));
+  return db.admin.reports.filter((r) => r.status === status);
 });
 route("POST", /^\/api\/admin\/reports\/([^/]+)\/resolve$/, ({ db, params, body }) => {
+  requireAdmin();
   const r = db.admin.reports.find((x) => x.id === params[0]);
   if (!r) throw new ApiError(404, "not_found", "Signalement inconnu.");
   const action = (body as { action: ReportResolveAction }).action;
   r.status = action === "dismiss" ? "dismissed" : "actioned";
+  // La décision agit sur la cible (tous ses dossiers) : lever la vérification, ou retirer le membre (sanction).
+  if (action === "restore_member" || action === "remove_member") {
+    for (const x of db.admin.reports) {
+      if (x.targetUserId !== r.targetUserId) continue;
+      x.targetStatus = action === "restore_member" ? "active" : "removed";
+      x.quarantinedUntil = null;
+    }
+  }
+  audit(db, `report_${action}`, { targetUserId: r.targetUserId, promoId: r.promoId, reportId: r.id, details: { reportKind: r.kind } });
   save(db);
 });
 
-route("GET", /^\/api\/admin\/photos$/, ({ db, query }) => {
-  db.admin.photos ??= D.seedAdminPhotos();
-  db.admin.photosApproved ??= [];
-  const list = query.get("status") === "approved" ? db.admin.photosApproved : db.admin.photos;
-  const ro = roleOverride();
-  return list.filter((p) => ro !== "ambassador" || p.promoId === "p_droit_l3");
-});
-route("POST", /^\/api\/admin\/photos\/([^/]+)\/review$/, ({ db, params, body }) => {
-  db.admin.photos ??= D.seedAdminPhotos();
-  db.admin.photosApproved ??= [];
-  const action = (body as { action: PhotoReviewAction }).action;
-  const i = db.admin.photos.findIndex((p) => p.userId === params[0]);
-  if (i < 0) throw new ApiError(404, "not_found", "Cette personne n'a pas de photo à vérifier.");
-  const [photo] = db.admin.photos.splice(i, 1);
-  if (action === "approve") db.admin.photosApproved.push(photo);
-  save(db);
+route("GET", /^\/api\/admin\/audit$/, ({ db, query }) => {
+  requireAdmin();
+  const limit = Math.min(200, Math.max(1, Number(query.get("limit") ?? 50) || 50));
+  const beforeRaw = query.get("before");
+  const before = beforeRaw === null ? Infinity : Number(beforeRaw);
+  return [...db.admin.audit].sort((a, b) => b.id - a.id).filter((e) => e.id < before).slice(0, limit);
 });
 
 route("GET", /^\/api\/admin\/settings$/, ({ db }) => {
   db.admin.settings = { ...D.DEFAULT_SETTINGS, ...db.admin.settings };
   return db.admin.settings;
 });
+/** Mêmes bornes que `settingsPatchSchema` côté serveur (src/lib/server/schemas.ts) : le mode simulé refuse comme le vrai serveur. */
+const SETTINGS_BOUNDS: Record<string, [number, number]> = {
+  openThreshold: [2, 10000],
+  questionsPerSession: [1, 50],
+  pauseMinutes: [0, 10080],
+  reportsBeforeRemoval: [1, 50],
+  flameDeliveryDelayHoursMin: [1, 72],
+  flameDeliveryDelayHoursMax: [1, 72],
+  flameBatchMinutes: [15, 1440],
+  minDrawsPerWeek: [0, 500],
+  widenAfterDays: [1, 365],
+  pushQuietStartHour: [0, 23],
+  pushQuietEndHour: [0, 23],
+};
+function checkSettingsPatch(next: Record<string, unknown>, patch: Record<string, unknown>) {
+  for (const [k, v] of Object.entries(patch)) {
+    const b = SETTINGS_BOUNDS[k];
+    if (b && (typeof v !== "number" || !Number.isFinite(v) || v < b[0] || v > b[1])) throw new ApiError(400, "validation", "Valeur hors des limites autorisées.");
+  }
+  if (Number(next.flameDeliveryDelayHoursMax) < Number(next.flameDeliveryDelayHoursMin)) throw new ApiError(400, "validation", "Le délai maximal doit être supérieur ou égal au délai minimal.");
+}
 route("PATCH", /^\/api\/admin\/settings$/, ({ db, body }) => {
-  db.admin.settings = { ...D.DEFAULT_SETTINGS, ...db.admin.settings, ...(body as Partial<AdminSettings>) };
+  const next = { ...D.DEFAULT_SETTINGS, ...db.admin.settings, ...(body as Partial<AdminSettings>) };
+  checkSettingsPatch(next as unknown as Record<string, unknown>, body as Record<string, unknown>);
+  db.admin.settings = next;
+  audit(db, "settings_update", { details: { patch: body as Record<string, unknown> } });
   save(db);
   return db.admin.settings;
 });
@@ -767,6 +781,7 @@ route("POST", /^\/api\/admin\/forbidden-names$/, ({ db, body }) => {
   if (!word) throw new ApiError(422, "validation", "Mot vide.");
   const row = { id: `fw${Date.now()}`, word };
   db.admin.forbidden.push(row);
+  audit(db, "forbidden_add", { details: { words: 1 } });
   save(db);
   return row;
 });
@@ -793,11 +808,12 @@ if (typeof window !== "undefined") {
   (window as unknown as { __flMock: unknown }).__flMock = {
     reset() {
       localStorage.removeItem(KEY);
-    },
-    rejectNextPhoto() {
-      const db = load();
-      db.rejectNextPhoto = true;
-      save(db);
+      try {
+        sessionStorage.removeItem("fl_state");
+        sessionStorage.removeItem("fl_role");
+      } catch {
+        /* ignore */
+      }
     },
     db: () => load(),
   };

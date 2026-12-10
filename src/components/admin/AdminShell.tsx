@@ -8,13 +8,15 @@ import { API_MOCKS, api, friendlyError, getMe, isApiError } from "@/lib/api";
 import { AuthFlowError, signInWithGoogle, signOut } from "@/lib/api/auth";
 import { Button } from "@/components/ui/Button";
 import { Card, ErrorState, Skeleton } from "@/components/ui/Display";
-import { FlameMark, GoogleG, Icon, type IconName } from "@/components/ui/Icon";
+import { KudoLogo } from "@/components/ui/Brand";
+import { GoogleG, Icon, type IconName } from "@/components/ui/Icon";
+import { AuthErrorNotice } from "@/components/app/AuthReturn";
 import { useAsync } from "@/lib/ui/hooks";
 import { hardNavigate } from "@/lib/ui/nav";
 
 interface AdminCtx {
   me: Me;
-  /** Admin complet (toutes les promos) ; sinon ambassadeur : seulement les signalements de sa promo. */
+  /** Admin complet (toutes les communautés, signalements, journal) ; sinon ambassadeur : seulement sa communauté. */
   isAdmin: boolean;
 }
 
@@ -29,18 +31,19 @@ export function useAdmin(): AdminCtx {
 const NAV: Array<{ href: string; label: string; icon: IconName; adminOnly: boolean; ambassadorLabel?: string }> = [
   { href: "/admin", label: "Tableau de bord", icon: "gauge", adminOnly: true },
   { href: "/admin/questions", label: "Questions", icon: "list", adminOnly: true },
-  { href: "/admin/promos", label: "Promos", icon: "building", adminOnly: false, ambassadorLabel: "Ma promo" },
-  { href: "/admin/signalements", label: "Signalements", icon: "flag", adminOnly: false },
-  { href: "/admin/photos", label: "Photos", icon: "camera", adminOnly: false },
+  { href: "/admin/promos", label: "Communautés", icon: "building", adminOnly: false, ambassadorLabel: "Ma communauté" },
+  { href: "/admin/signalements", label: "Signalements", icon: "flag", adminOnly: true },
+  { href: "/admin/journal", label: "Journal", icon: "list", adminOnly: true },
   { href: "/admin/reglages", label: "Réglages", icon: "sliders", adminOnly: true },
 ];
 
 function Brand() {
   return (
     <div className="flex items-center gap-2.5">
-      <FlameMark size={28} />
-      <span className="font-serif text-[22px] leading-none text-fg">Flamme</span>
-      <span className="rounded-full border border-line px-2 py-0.5 text-[12px] font-medium text-muted">Admin</span>
+      <span className="text-fg-strong">
+        <KudoLogo size={24} />
+      </span>
+      <span className="rounded-[var(--r-sm)] border border-line px-2 py-0.5 text-[12px] text-muted">Admin</span>
     </div>
   );
 }
@@ -77,9 +80,10 @@ function Login({ onDone }: { onDone: () => void }) {
   return (
     <Frame>
       <Brand />
+      <AuthErrorNotice context="admin" className="mt-6" />
       <h1 className="mt-10 text-[32px] leading-[1.1] text-fg">Espace d&apos;administration</h1>
       <p className="mt-3 text-[16px] leading-relaxed text-muted">
-        Réservé à l&apos;équipe Flamme et aux ambassadeurs de promo. Connecte-toi avec le compte Google déclaré par l&apos;équipe.
+        Réservé à l&apos;équipe Kudo et aux ambassadeurs de communauté. Connecte-toi avec le compte Google déclaré par l&apos;équipe.
       </p>
       <div className="mt-8 space-y-3">
         <Button variant="primary" size="lg" fullWidth iconNode={<GoogleG size={20} />} loading={busy} onClick={google}>
@@ -132,7 +136,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     return (
       <Frame>
         <Skeleton className="h-8 w-48" />
-        <Skeleton className="mt-8 h-40 w-full rounded-[18px]" />
+        <Skeleton className="mt-8 h-40 w-full rounded-[var(--r-lg)]" />
       </Frame>
     );
   }
@@ -216,6 +220,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </header>
           <main className="mx-auto w-full max-w-[1040px] px-4 py-6 md:px-8 md:py-10">
             <AmbassadorGuard isAdmin={isAdmin} />
+            <AuthErrorNotice context="admin" className="mb-6" />
             {children}
           </main>
         </div>
@@ -224,12 +229,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** Un ambassadeur n'a que sa promo, ses signalements et ses photos : on l'y envoie s'il tape une autre adresse. */
+/** Un ambassadeur n'a que sa communauté (les signalements et le journal sont réservés aux administrateurs) : on l'y renvoie s'il tape une autre adresse. */
 function AmbassadorGuard({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   useEffect(() => {
-    if (!isAdmin && !["/admin/signalements", "/admin/photos", "/admin/promos"].some((p) => pathname.startsWith(p))) router.replace("/admin/signalements");
+    if (!isAdmin && !pathname.startsWith("/admin/promos")) router.replace("/admin/promos");
   }, [isAdmin, pathname, router]);
   return null;
 }
@@ -247,7 +252,7 @@ export function AdminTitle({ title, subtitle, action }: { title: string; subtitl
   );
 }
 
-/** Page réservée aux administrateurs (un ambassadeur est renvoyé vers les signalements). */
+/** Page réservée aux administrateurs (un ambassadeur est renvoyé vers sa communauté). */
 export function AdminOnly({ children }: { children: ReactNode }) {
   const { isAdmin } = useAdmin();
   if (!isAdmin) {
@@ -255,8 +260,8 @@ export function AdminOnly({ children }: { children: ReactNode }) {
       <Card>
         <p className="text-[16px] text-fg">Cette page est réservée aux administrateurs.</p>
         <div className="mt-4">
-          <Button href="/admin/signalements" variant="secondary" size="md">
-            Voir les signalements
+          <Button href="/admin/promos" variant="secondary" size="md">
+            Ma communauté
           </Button>
         </div>
       </Card>

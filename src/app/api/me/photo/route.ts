@@ -1,5 +1,5 @@
 import { ApiError, Errors } from "@/lib/server/errors";
-import { json, noContent, rateLimit, requireUser, route } from "@/lib/server/http";
+import { json, noContent, photosDisabledResponse, rateLimit, requireUser, route } from "@/lib/server/http";
 import { photoUrl } from "@/lib/server/mappers";
 import { PHOTO_MAX_BYTES, validatePhoto } from "@/lib/server/photo";
 
@@ -12,6 +12,7 @@ const MAX_REQUEST_BYTES = PHOTO_MAX_BYTES + 64 * 1024;
  * Stockage privé : la photo n'est servie qu'aux membres du périmètre via GET /api/photos/{userId}.
  */
 export const POST = route(async (req, _ctx, deps) => {
+  if (!deps.config.photosEnabled) return photosDisabledResponse();
   const user = await requireUser(req, deps);
   await rateLimit(deps, req, { name: "photo", limit: 10, windowSeconds: 3600 }, { userId: user.id });
   await rateLimit(deps, req, { name: "photo-ip", limit: 150, windowSeconds: 3600 }, { ip: true });
@@ -54,6 +55,7 @@ export const POST = route(async (req, _ctx, deps) => {
 });
 
 export const DELETE = route(async (req, _ctx, deps) => {
+  if (!deps.config.photosEnabled) return photosDisabledResponse();
   const user = await requireUser(req, deps);
   const result = await deps.db.rpc<{ oldPath: string | null }>("fl_clear_photo", { p_user: user.id });
   if (result.oldPath) await deps.storage.remove([result.oldPath]).catch(() => undefined);

@@ -26,6 +26,6 @@ export const PATCH = route<{ params: Promise<{ id: string }> }>(async (req, { pa
     });
     return json(toAdminPromoRow(row));
   }
-  const row = await deps.db.rpc<AdminPromoRow>("fl_admin_promo_update", { p_id: id, p_patch: patch });
+  const row = await deps.db.rpc<AdminPromoRow>("fl_admin_promo_update", { p_id: id, p_patch: patch, p_actor: mod.user.id });
   return json(toAdminPromoRow(row));
 });

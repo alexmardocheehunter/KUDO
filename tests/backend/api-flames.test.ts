@@ -1,12 +1,13 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { AnswerRequest, FlamesResponse, LeaderboardResponse, Me, SessionState } from "@/lib/contracts/types";
+import type { AnswerRequest, FlamesResponse, Me, SessionState } from "@/lib/contracts/types";
 import { GET as getSession } from "@/app/api/session/route";
 import { POST as answerRoute } from "@/app/api/session/answer/route";
 import { GET as getFlames } from "@/app/api/flames/route";
 import { GET as getMe } from "@/app/api/me/route";
 import { POST as seenRoute } from "@/app/api/flames/[id]/seen/route";
 import { POST as sharedRoute } from "@/app/api/flames/[id]/shared/route";
-import { GET as getLeaderboard } from "@/app/api/leaderboard/route";
 import { GET as flameCard } from "@/app/api/share/flame/[id]/route";
 import { GET as counterCard } from "@/app/api/share/promo-counter/route";
 import { createApp, call, type TestApp, type TestUser } from "./helpers/app";
@@ -64,25 +65,29 @@ describe("GET /api/flames", () => {
     expect(flame).toMatchObject({
       id: expect.any(String),
       question: { id: expect.any(String), text: expect.any(String), theme: expect.any(String) },
-      hintLocked: false,
       shared: false,
       seen: false,
       cardUrl: expect.stringMatching(/^\/api\/share\/flame\/.+/),
     });
     expect(new Date(flame.receivedAt).getTime()).toBeLessThanOrEqual(Date.now());
-    // indice : jamais le prénom du votant
+    // ADAPTÉ (v2) : plus d'indice (`hint`, `hintLocked`) ; un Kudo ne porte ni votant, ni vote, ni genre
+    expect(after.body.items.some((f) => f.kind === "vote")).toBe(true); // Kudo de vote (le Kudo de bienvenue a kind « welcome »)
+    for (const f of after.body.items) {
+      for (const key of ["hint", "hintLocked", "voterId", "voter", "voteId", "vote_id", "gender"]) expect(f, key).not.toHaveProperty(key);
+    }
     const raw = JSON.stringify(after.body);
     expect(raw).not.toContain(voter.id);
     expect(raw).not.toContain(voter.name);
   });
 
-  it("indice générique tant que la promo compte moins de 10 personnes du genre du votant", async () => {
+  it("ADAPTÉ (v2) : plus aucun indice, quelle que soit la taille de la promo ; la flamme de bienvenue est un Kudo « welcome »", async () => {
     const { users } = await makeCrowd(app.t, 4, 4);
     const { candidate } = await voteFor(users[0]);
     await deliverNow(candidate);
     const r = await call<FlamesResponse>(getFlames, "GET", "/api/flames", { user: { id: candidate } });
-    const hints = r.body.items.map((f) => f.hint);
-    expect(hints).toContain("Quelqu'un de ta promo");
+    expect(r.body.items.length).toBeGreaterThanOrEqual(1);
+    expect(JSON.stringify(r.body)).not.toMatch(/hint|Quelqu'un de ta promo|genre|gender/i);
+    expect(r.body.items.map((f) => f.kind ?? "vote").every((k) => k === "vote" || k === "welcome")).toBe(true);
   });
 
   it("vue / partagée : 204, comptage mis à jour ; la flamme d'un autre est introuvable", async () => {
@@ -114,22 +119,9 @@ describe("GET /api/flames", () => {
   });
 });
 
-describe("GET /api/leaderboard", () => {
-  it("forme du contrat : semaine, remise à zéro, top 3 par question ; les comptes < 48 h sont exclus", async () => {
-    const { users } = await makeCrowd(app.t, 8, 8);
-    const [a, b, c] = users;
-    await voteFor(b, a.id);
-    await voteFor(c, a.id);
-    const r = await call<LeaderboardResponse>(getLeaderboard, "GET", "/api/leaderboard", { user: { id: a.id } });
-    expect(r.status).toBe(200);
-    expect(new Date(r.body.resetsAt).getTime()).toBeGreaterThan(new Date(r.body.weekStart).getTime());
-    expect(new Date(r.body.weekStart).getUTCDay()).toBe(1);
-    expect(Array.isArray(r.body.questions)).toBe(true);
-    for (const q of r.body.questions) {
-      expect(q.top3.length).toBeLessThanOrEqual(3);
-      q.top3.forEach((e, i) => expect(e.rank).toBe(i + 1));
-    }
-    expect((await call(getLeaderboard, "GET", "/api/leaderboard")).status).toBe(401);
+describe("classement supprimé", () => {
+  it("ADAPTÉ (v2) : /api/leaderboard n'existe plus (aucune route, aucun type de contrat)", () => {
+    expect(existsSync(path.resolve(__dirname, "../../src/app/api/leaderboard"))).toBe(false);
   });
 });
 

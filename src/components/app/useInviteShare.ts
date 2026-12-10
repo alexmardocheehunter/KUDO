@@ -8,7 +8,7 @@ import { useAsync } from "@/lib/ui/hooks";
 import { copyText, inviteShareText, shareLink } from "@/lib/ui/share";
 import { track } from "@/lib/ui/track";
 
-/** Lien d'invitation personnel : lecture + partage (menu natif, sinon copie). */
+/** Lien personnel d'invitation : lecture + partage (menu natif, sinon copie). */
 export function useInviteShare(initial?: InviteInfo) {
   const toast = useToast();
   const state = useAsync(() => (initial ? Promise.resolve(initial) : getInvite()), initial ? "initial" : "fetch");
@@ -18,11 +18,12 @@ export function useInviteShare(initial?: InviteInfo) {
   const share = useCallback(async () => {
     if (!invite) return;
     setSharing(true);
-    track("share_clicked");
+    // Intention seulement (jamais une preuve de diffusion) : les inscriptions via ton lien sont mesurées côté serveur.
+    track("share_intent");
     try {
       const r = await shareLink({ url: invite.url, text: inviteShareText(invite.promo.label) });
       if (r === "copied") toast("Lien copié. Colle-le dans ton statut ou ton groupe");
-      else if (r === "shared") toast("Lien partagé. Chaque inscrit te débloque une session", "flame");
+      else if (r === "shared") toast("Menu de partage ouvert. Merci d'inviter ta communauté !", "flame");
       else if (r === "error") toast("Le partage n'a pas marché. Copie le lien à la main.");
     } catch (e) {
       toast(friendlyError(e));

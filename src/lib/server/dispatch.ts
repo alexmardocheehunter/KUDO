@@ -1,5 +1,5 @@
 import type { Deps } from "./deps";
-import { buildPushPayload, isPushKind } from "./push-messages";
+import { buildPushPayload, normalizePushKind } from "./push-messages";
 import type { PushTarget } from "./push";
 
 /** Un message proposé par `fl_push_plan` (au plus un par joueur). */
@@ -39,8 +39,11 @@ export interface DispatchOptions {
  * elles sont visibles dès `deliver_at`, calculé à la lecture.
  *
  *  1. entretien (ouverture des promos, purge des compteurs) ;
- *  2. plan : au plus un message par joueur éligible (2/jour max, 3 h d'écart, pas la nuit) ;
- *  3. pour chaque message : réservation atomique, puis envoi aux appareils du joueur.
+ *  2. plan (`fl_push_plan`) : au plus un message par joueur éligible. La base applique le plafond de 2 par jour toutes
+ *     catégories confondues (jour civil Africa/Abidjan), les heures calmes (22 h – 7 h Africa/Abidjan par défaut,
+ *     réglables), l'opt-in « Nouveau Kudo » (notifications activées + abonnement) et un seul envoi par lot livré ;
+ *  3. pour chaque message : réservation atomique (`fl_push_reserve`, qui revérifie plafond et heures calmes et renvoie
+ *     `false` sinon), puis envoi aux appareils du joueur. Aucun envoi sans réservation acceptée.
  *
  * Sans VAPID, on s'arrête après l'entretien : on ne « consomme » aucun message.
  */
@@ -65,7 +68,9 @@ export async function runDispatch(deps: Deps, opts: DispatchOptions = {}): Promi
   const plan = await deps.db.rpc<PlanItem[]>("fl_push_plan", { p_now: nowIso, p_limit: opts.limit ?? 300 });
   summary.planned = plan.length;
 
-  const queue = [...plan];
+  // Défense en profondeur : un seul message par joueur et par passage, même si le plan en contenait deux.
+  const seenUsers = new Set<string>();
+  const queue = plan.filter((p) => !seenUsers.has(p.userId) && !!seenUsers.add(p.userId));
   const worker = async () => {
     for (;;) {
       if (Date.now() - started > budgetMs) {
@@ -83,7 +88,9 @@ export async function runDispatch(deps: Deps, opts: DispatchOptions = {}): Promi
 }
 
 async function deliverOne(deps: Deps, item: PlanItem, nowIso: string, summary: DispatchSummary): Promise<void> {
-  if (!isPushKind(item.kind)) {
+  // Catégorie inconnue ou supprimée (ex. ancien classement) : rien n'est envoyé ni réservé.
+  const kind = normalizePushKind(item.kind);
+  if (!kind) {
     summary.skipped++;
     return;
   }
@@ -99,7 +106,7 @@ async function deliverOne(deps: Deps, item: PlanItem, nowIso: string, summary: D
       return;
     }
     const targets = await deps.db.rpc<PushTarget[]>("fl_push_subscriptions", { p_user: item.userId });
-    const payload = buildPushPayload(item.kind, item.count);
+    const payload = buildPushPayload(kind, item.count, item.tag);
     let delivered = false;
     for (const target of targets) {
       const outcome = await deps.push.send(target, payload);

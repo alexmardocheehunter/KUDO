@@ -2,15 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Candidate, ReportKind, SessionState } from "@/lib/contracts/types";
-import { answer, block, friendlyError, getSession, report, setRelation } from "@/lib/api";
+import { answer, block, friendlyError, getSession, isApiError, report, setRelation } from "@/lib/api";
 import { Button, IconButton } from "@/components/ui/Button";
 import { Avatar, ErrorState, Pill, Skeleton } from "@/components/ui/Display";
 import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { useAsync } from "@/lib/ui/hooks";
-import { LockedView, NoCandidatesView, PauseView } from "./PollStates";
+import { prefersReducedMotion } from "@/lib/ui/motion";
+import { memberStatus } from "@/lib/ui/member";
+import { LockedView, MemberStateView, NoCandidatesView, PauseView } from "./PollStates";
 import { NotifBanner } from "./NotifBanner";
+import { useMe } from "./AppShell";
 
 type Active = Extract<SessionState, { status: "active" }>;
 
@@ -26,7 +29,15 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /* ───────── Écran de sondage ───────── */
 
+/** Profil en vérification (24 h) ou retiré : on affiche l'état, sans appeler le sondage (le serveur reste l'autorité). */
 export function PollScreen() {
+  const me = useMe();
+  const status = memberStatus(me);
+  if (status.state !== "active") return <MemberStateView status={status} />;
+  return <PollContent />;
+}
+
+function PollContent() {
   const toast = useToast();
   const session = useAsync(() => getSession(), "session");
   const { mutate, reload } = session;
@@ -41,8 +52,8 @@ export function PollScreen() {
     try {
       const next = await getSession();
       const cur = stateRef.current;
-      if (cur?.status === "pause" && next.status === "active") toast("C'est reparti ! Nouvelle session débloquée", "flame");
-      if (cur?.status === "locked" && next.status === "active") toast("Ta promo est ouverte, à toi de jouer !", "flame");
+      if (cur?.status === "pause" && next.status === "active") toast("C'est reparti ! Une nouvelle session est disponible", "flame");
+      if (cur?.status === "locked" && next.status === "active") toast("Ta communauté est ouverte, à toi de jouer !", "flame");
       mutate(() => next);
     } catch {
       /* réseau coupé : on réessaiera au prochain tour */
@@ -71,9 +82,9 @@ function PollSkeleton() {
     <div aria-busy="true" aria-label="Chargement du sondage" className="px-4 pt-6">
       <Skeleton className="h-2 w-full rounded-full" />
       <Skeleton className="mt-6 h-24 w-full" />
-      <div className="mt-6 grid grid-cols-2 gap-3">
+      <div className="mt-6 flex flex-col gap-2.5">
         {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-[150px] rounded-[20px]" />
+          <Skeleton key={i} className="h-14 rounded-[var(--r)]" />
         ))}
       </div>
     </div>
@@ -97,6 +108,8 @@ function QuestionView({
   const [removed, setRemoved] = useState<string[]>([]);
   const [menuFor, setMenuFor] = useState<Candidate | null>(null);
   const [shuffleKey, setShuffleKey] = useState(0);
+  /** Sortie de la question (350 ms) : elle part à gauche, la suivante arrive par la droite. */
+  const [leaving, setLeaving] = useState(false);
   const lock = useRef(false);
 
   const { question, candidates, index, total, sessionId } = state;
@@ -108,19 +121,25 @@ function QuestionView({
       setBusy(true);
       try {
         const base = { sessionId, questionId: question.id };
-        // Le vote laisse le temps à l'animation (flamme qui s'envole) avant la question suivante.
+        // Le vote laisse le temps au remplissage de l'option et au point qui s'allume (ondes) avant la question suivante.
+        const reduced = prefersReducedMotion();
         const [next] = await Promise.all([
           answer({ ...base, ...req }),
-          req.action === "vote" ? sleep(750) : req.action === "skip" ? sleep(120) : Promise.resolve(),
+          req.action === "vote" ? sleep(reduced ? 300 : 620) : req.action === "skip" ? sleep(120) : Promise.resolve(),
         ]);
         if (req.action === "shuffle") {
           setRemoved([]);
           setShuffleKey((k) => k + 1);
+        } else if (!reduced) {
+          setLeaving(true);
+          await sleep(350);
         }
         onState(next);
+        setLeaving(false);
         setSelected(null);
       } catch (e) {
         setSelected(null);
+        setLeaving(false);
         toast(friendlyError(e));
         onResync();
       } finally {
@@ -134,6 +153,8 @@ function QuestionView({
   const choose = (c: Candidate) => {
     if (lock.current || removed.includes(c.userId)) return;
     setSelected(c.userId);
+    // Retour tactile léger quand l'appareil le permet (jamais obligatoire).
+    if (typeof navigator !== "undefined" && "vibrate" in navigator && !prefersReducedMotion()) navigator.vibrate(12);
     void send({ action: "vote", candidateId: c.userId });
   };
 
@@ -144,18 +165,24 @@ function QuestionView({
           <p className="fl-label" aria-live="polite">
             Question {index}/{total}
           </p>
-          <Pill>{THEME_LABEL[question.theme] ?? question.theme}</Pill>
+          {selected ? (
+            <Pill tone="success">
+              <Icon name="check" size={13} /> Vote enregistré
+            </Pill>
+          ) : (
+            <Pill>{THEME_LABEL[question.theme] ?? question.theme}</Pill>
+          )}
         </div>
         <ProgressTicks index={index} total={total} />
       </div>
 
       {/* La clé relance l'animation d'entrée à chaque nouvelle question. */}
-      <div key={`${sessionId}-${index}`} className="a-slide flex flex-1 flex-col">
-        <h1 className="px-4 pt-5 pb-5 text-[30px] leading-[1.15] text-balance text-fg">{question.text}</h1>
+      <div key={`${sessionId}-${index}`} className={`${leaving ? "a-q-out" : "a-q-in"} flex flex-1 flex-col`}>
+        <h1 className="px-4 pt-6 pb-5 text-[28px] leading-[32px] text-balance text-fg-strong">{question.text}</h1>
 
-        <div key={shuffleKey} className="grid grid-cols-2 gap-3 px-4" role="group" aria-label="Choisis un prénom">
+        <div key={shuffleKey} className="flex flex-col gap-2.5 px-4" role="group" aria-label="Choisis un prénom">
           {candidates.map((c, i) => (
-            <CandidateCard
+            <CandidateRow
               key={c.userId}
               candidate={c}
               index={i}
@@ -204,13 +231,13 @@ function ProgressTicks({ index, total }: { index: number; total: number }) {
       aria-valuemin={1}
       aria-valuemax={total}
       aria-valuenow={index}
-      className="mt-3 flex gap-1"
+      className="mt-3 flex gap-1.5"
     >
       {Array.from({ length: total }, (_, i) => (
         <span
           key={i}
-          className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
-            i + 1 < index ? "bg-flame" : i + 1 === index ? "bg-fg" : "bg-track"
+          className={`h-1.5 flex-1 rounded-full transition-colors duration-[320ms] ${
+            i + 1 < index ? "bg-ink" : i + 1 === index ? "bg-acc" : "bg-track"
           }`}
         />
       ))}
@@ -218,9 +245,9 @@ function ProgressTicks({ index, total }: { index: number; total: number }) {
   );
 }
 
-/* ───────── Carte d'un prénom ───────── */
+/* ───────── Option : une ligne par prénom (remplissage de gauche à droite, coche qui rebondit, ondes au vote) ───────── */
 
-function CandidateCard({
+function CandidateRow({
   candidate,
   index,
   state,
@@ -237,40 +264,46 @@ function CandidateCard({
 }) {
   if (state === "removed") {
     return (
-      <div className="a-fade flex min-h-[150px] flex-col items-center justify-center rounded-[20px] border border-dashed border-line px-3 text-center text-[14px] text-muted">
-        <Icon name="check" size={20} className="mb-1" />
+      <div className="a-fade flex h-14 items-center gap-2 rounded-[var(--r)] border border-dashed border-line px-4 text-[15px] text-muted">
+        <Icon name="check" size={18} />
         Plus dans tes tirages
       </div>
     );
   }
   return (
-    <div className="a-pop a-stagger relative" style={{ "--i": index } as CSSProperties}>
+    <div className="a-rise a-stagger relative flex items-center gap-2" style={{ "--i": index } as CSSProperties}>
       <button
         type="button"
         onClick={onChoose}
         disabled={disabled}
-        aria-label={`Choisir ${candidate.displayName}${candidate.classNickname ? `, surnommé ${candidate.classNickname}` : ""}`}
-        className={`fl-card relative flex min-h-[150px] w-full flex-col items-center justify-center overflow-hidden px-2 pt-4 pb-3 text-center transition-[opacity,border-color,background-color] duration-200 active:scale-[0.98] ${
-          state === "selected" ? "a-choose !border-accent bg-accent/10" : ""
-        } ${state === "faded" ? "opacity-40" : ""}`}
+        aria-pressed={state === "selected"}
+        aria-label={`Choisir ${candidate.displayName}`}
+        className={`fl-opt flex h-14 min-w-0 flex-1 items-center gap-3 rounded-[var(--r)] px-3.5 text-left text-[17px] text-fg-strong ${
+          state === "faded" ? "opacity-50" : ""
+        }`}
       >
-        <Avatar name={candidate.displayName} photoUrl={candidate.photoUrl} size={68} />
-        <span className="mt-2.5 max-w-full truncate text-[17px] leading-tight font-bold text-fg">{candidate.displayName}</span>
-        <span className="mt-0.5 h-[18px] max-w-full truncate text-[13px] leading-[18px] text-muted">
-          {candidate.classNickname ? `« ${candidate.classNickname} »` : ""}
+        <Avatar name={candidate.displayName} size={34} />
+        <span className="min-w-0 flex-1 truncate">{candidate.displayName}</span>
+        <span aria-hidden="true" className="fl-opt-chk flex size-6 shrink-0 items-center justify-center rounded-full bg-acc text-white">
+          <Icon name="check" size={14} strokeWidth={2.8} />
         </span>
-        {state === "selected" && (
-          <span aria-hidden="true" className="a-fly pointer-events-none absolute top-1/2 left-1/2 -ml-5 -mt-5 text-flame">
-            <Icon name="flame" size={40} filled />
-          </span>
-        )}
       </button>
+      {/* Vote confirmé : le point s'allume au niveau de la coche et 3 ondes concentriques s'en échappent (une seule fois). */}
+      {state === "selected" && (
+        <span aria-hidden="true" className="pointer-events-none absolute top-1/2 -mt-[60px]" style={{ right: 18 }}>
+          <span className="fl-burst go block">
+            <i className="wv" />
+            <i className="wv" />
+            <i className="wv" />
+          </span>
+        </span>
+      )}
       <button
         type="button"
         onClick={onMenu}
         disabled={disabled}
         aria-label={`Options pour ${candidate.displayName} : je connais, je ne connais pas, signaler`}
-        className="absolute top-0 right-0 flex size-11 items-center justify-center rounded-full text-muted active:text-fg"
+        className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:text-fg active:text-fg"
       >
         <Icon name="more" size={20} />
       </button>
@@ -280,12 +313,12 @@ function CandidateCard({
 
 /* ───────── Je connais / Je ne connais pas / Signaler / Bloquer ───────── */
 
+/** Motifs prédéfinis uniquement (aucun texte libre). Les deux premiers comptent pour la mise en vérification ; le serveur décide. */
 const REPORTS: Array<{ kind: ReportKind; label: string }> = [
-  { kind: "not_in_promo", label: "Cette personne n'est pas de ma promo" },
+  { kind: "not_in_promo", label: "Cette personne n'est pas de ma communauté" },
   { kind: "fake_profile", label: "Faux profil" },
-  // La vraie personne peut réclamer son nom (SPEC : usurpation) : signalement traité en priorité côté modération.
+  // La vraie personne peut réclamer son nom (usurpation) : motif enregistré et lu par l'équipe.
   { kind: "claim_name", label: "Ce profil utilise mon nom, ce n'est pas moi" },
-  { kind: "inappropriate_photo", label: "Photo inappropriée" },
 ];
 
 function CandidateSheet({
@@ -306,7 +339,7 @@ function CandidateSheet({
     onClose();
   };
 
-  async function run(fn: () => Promise<void>, okMessage: string, removeAfter = false) {
+  async function run(fn: () => Promise<void>, okMessage: string, removeAfter = false, limitMessage?: string) {
     if (!candidate) return;
     setBusy(true);
     try {
@@ -315,7 +348,7 @@ function CandidateSheet({
       if (removeAfter) onRemoved(candidate.userId);
       close();
     } catch (e) {
-      toast(friendlyError(e));
+      toast(limitMessage && isApiError(e) && e.code === "rate_limited" ? limitMessage : friendlyError(e));
     } finally {
       setBusy(false);
     }
@@ -326,10 +359,9 @@ function CandidateSheet({
       {candidate && (
         <div className="px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <div className="flex items-center gap-3">
-            <Avatar name={candidate.displayName} photoUrl={candidate.photoUrl} size={52} />
+            <Avatar name={candidate.displayName} size={52} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-[20px] font-bold text-fg">{candidate.displayName}</p>
-              {candidate.classNickname && <p className="truncate text-[14px] text-muted">« {candidate.classNickname} »</p>}
             </div>
             <IconButton icon="x" label="Fermer" onClick={close} />
           </div>
@@ -342,7 +374,7 @@ function CandidateSheet({
                 fullWidth
                 icon="check"
                 disabled={busy}
-                onClick={() => run(() => setRelation(candidate.userId, "know"), "Noté ! On te la proposera plus souvent.")}
+                onClick={() => run(() => setRelation(candidate.userId, "know"), "Noté ! On te proposera cette personne plus souvent.")}
               >
                 Je connais
               </Button>
@@ -352,7 +384,7 @@ function CandidateSheet({
                 fullWidth
                 icon="ban"
                 disabled={busy}
-                onClick={() => run(() => setRelation(candidate.userId, "unknown"), "OK, on ne te la proposera plus.", true)}
+                onClick={() => run(() => setRelation(candidate.userId, "unknown"), "OK, on ne te proposera plus cette personne.", true)}
               >
                 Je ne connais pas
               </Button>
@@ -370,7 +402,14 @@ function CandidateSheet({
                   size="md"
                   fullWidth
                   disabled={busy}
-                  onClick={() => run(() => report(r.kind, candidate.userId), "Merci, on s'en occupe.", true)}
+                  onClick={() =>
+                    run(
+                      () => report(r.kind, candidate.userId),
+                      "Merci, ton signalement est enregistré.",
+                      true,
+                      "Tu as atteint la limite de 3 signalements par 24 h. Réessaie plus tard.",
+                    )
+                  }
                 >
                   {r.label}
                 </Button>
@@ -381,7 +420,7 @@ function CandidateSheet({
                 fullWidth
                 icon="ban"
                 disabled={busy}
-                onClick={() => run(() => block(candidate.userId), "Bloquée : tu ne la verras plus.", true)}
+                onClick={() => run(() => block(candidate.userId), "Bloqué(e) : tu ne verras plus cette personne.", true)}
               >
                 Bloquer cette personne
               </Button>

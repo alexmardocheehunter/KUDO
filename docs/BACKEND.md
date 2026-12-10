@@ -1,12 +1,53 @@
-# Flamme — notes du back-end
+# KUDO — notes du back-end (v2)
 
-Zone du back : `supabase/**`, `src/app/api/**`, `src/lib/server/**`, `src/lib/supabase/{server,admin}.ts`, `src/proxy.ts`, `vercel.json`,
-`.env.example`, `scripts/**`, `tests/backend/**`, `docs/BACKEND.md`, `docs/QUESTIONS-A-VALIDER.md`. Le contrat avec le front est `docs/CONTRACT.md` +
+Zone du back : `src/app/api/**`, `src/app/auth/**`, `src/lib/server/**`, `src/lib/contracts/**`, `src/proxy.ts`, `next.config.ts`, `vercel.json`,
+`.env.example`, `scripts/**`, `tests/backend/{api-*,unit*,contract-conformance,smoke-script}.test.ts`, `tests/contract/**`, `docs/BACKEND.md`, `docs/CONTRACT.md` (la base `supabase/**` appartient à l'agent DB : contrat `docs/DB-CONTRACT.md`). Le contrat avec le front est `docs/CONTRACT.md` +
 `src/lib/contracts/types.ts` ; `src/lib/contracts/schemas.ts` en est le miroir zod (validation des réponses réelles des handlers par `tests/backend/contract-conformance.test.ts`, égalité avec les types vérifiée à la compilation).
+
+## KUDO v2 : ce qui a changé (lire d'abord)
+
+Le produit est désormais **KUDO**. Le contrat passe en **v2** (`docs/CONTRACT.md`, *Changelog* du 2026-12-09 : une ligne par suppression ou ajout). Ce document décrit l'état **réel** ; là où une section plus bas parle encore de « flamme », de classement ou d'indice, **cette section prime**.
+
+| Sujet | v2 |
+| --- | --- |
+| Retraits | Classement (`/api/leaderboard` supprimé, `fl_leaderboard` supprimée), genre (plus de `gender` dans l'API), indices (`hint`/`hintLocked`), crédits / déblocage par invitation (la pause finit à l'horloge), règle des 48 h des réglages. |
+| Photos | **Désactivées par défaut** : `PHOTOS_ENABLED` absent = `410 { "error": "photos_disabled" }` sur `POST/DELETE /api/me/photo`, `GET /api/photos/*`, `GET /api/admin/photos`, `POST /api/admin/photos/*/review` ; `photoUrl` toujours `null` ; cartes de partage sans photo. Le code reste derrière `PHOTOS_ENABLED=true` (testé avec le drapeau activé). Le point bloquant « modération automatique des photos » ci-dessous ne s'applique donc qu'au jour où l'on réactive les photos. |
+| Signalements | `POST /api/reports` répond **toujours** `204` (aucun indice). 3 signaleurs distincts **éligibles** (compte Auth ≥ 48 h, lu côté serveur depuis `auth.users`, jamais depuis le client) = **quarantaine de 24 h**, jamais de suppression ; un compte < 48 h est enregistré mais ne compte pas ; plafond 3 nouvelles cibles / 24 h (`429`). Le membre en quarantaine lit son profil et ses Kudos mais reçoit `403` sur la séance. Expiration paresseuse + `fl_housekeeping`. |
+| Modération | `GET /api/admin/reports`, `POST /api/admin/reports/{id}/resolve` (`dismiss` / `restore_member` / `remove_member`) et `GET /api/admin/audit` : **admin seulement** (l'ambassadeur reçoit `403`). Toutes les mutations admin passent `p_actor` à la base et sont journalisées (table `admin_audit_log`, append-only). |
+| KPI | `GET /api/admin/kpis` : `growth` (KPI principal = parrainages activés / utilisateurs actifs ; ventilation lien personnel / communauté : visites, inscriptions attribuées, activés ; `shareIntents`) et `retention` (J7 strict et J7–J13, jours civils Africa/Abidjan). |
+| Attribution | `GET /api/promos/by-invite/{code}` : la base écrit `referral_visit` (type de lien `personal` / `community`, dédoublonné par visiteur + lien ; pas pour `?preview=1`, robots, ni sans cookie visiteur). `POST /api/join` : `join` + `signup_attributed` (type de lien, parrain). 1re session terminée : `session_completed` puis `referral_qualified` (filleul avec identifiant d'appareil, différent du parrain, un appareil ne qualifie qu'une fois). `POST /api/events` accepte `share_intent` (**intention**, jamais preuve de diffusion ; `share_clicked` est enregistré comme `share_intent`) et refuse les événements réservés au serveur (`422`). |
+| Push | Titre **« Kudo »** ; catégories `new_kudo` (« Nouveau Kudo », générique, **opt-in**, **un seul envoi par lot** livré), `welcome`, `session_ready`, `promo_new_members` ; **2 par jour** (jour civil Africa/Abidjan) ; **heures calmes 22 h – 7 h** (Africa/Abidjan) appliquées au plan **et** à la réservation ; aucun push à un membre en quarantaine ; le dispatcher n'envoie qu'un message par joueur et par passage. |
+| Google | `GET /auth/callback` est un **Route Handler serveur** (`src/app/auth/callback/route.ts`, logique testable dans `src/lib/server/auth-callback.ts`) : échange du code PKCE, vérifie que le compte reste le MÊME (`linkIdentity` ajoute une identité au compte anonyme : mêmes votes, mêmes Kudos), restaure la session précédente et renvoie `?auth_error=session_mismatch` sinon, `identity_already_exists` si ce Google est déjà lié à un autre profil. Jamais un second profil. |
+| Démo | Le code `demo2026` (promo de seed publique) répond `404` quand `VERCEL_ENV=production` (`GET by-invite` et `POST join`) ; il reste utilisable en local, en test et en prévisualisation. |
+| En-têtes de sécurité | `next.config.ts` : CSP (statique ; `script-src 'unsafe-inline'` nécessaire car un CSP à nonce rendrait toutes les pages dynamiques et casserait le rendu statique / `cacheComponents` ; origine Supabase déduite de `NEXT_PUBLIC_SUPABASE_URL`, Turnstile et Google autorisés), HSTS 2 ans, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` fermée. Test : `tests/backend/unit-security-headers.test.ts`. |
+
+### Variables d'environnement v2 (voir `.env.example`, aucune valeur secrète dans le dépôt)
+
+Inchangées : voir le tableau plus bas. Nouvelles ou précisées : `PHOTOS_ENABLED` (absent = photos désactivées ; `true` pour les réactiver), `VERCEL_ENV` (posée par Vercel : `production` active la garde démo), `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (clé **publique** Cloudflare Turnstile pour la création du compte anonyme ; le secret Turnstile se renseigne dans Supabase, jamais ici).
+
+### Étapes MANUELLES à faire par Alex (rien n'a été créé à distance)
+
+1. **Supabase > Authentication** : activer *Anonymous sign-ins* ; activer *Manual linking* (obligatoire pour `linkIdentity`) ; **Attack Protection > CAPTCHA** : activer Cloudflare Turnstile avec le **secret** Turnstile (la clé de site va dans `NEXT_PUBLIC_TURNSTILE_SITE_KEY` côté Vercel) : c'est la protection de fond contre la création en masse de comptes anonymes ; fournisseur Google (client ID / secret) ; *URL Configuration* : `Site URL` = domaine de production, URL de redirection `https://<domaine>/auth/callback` (et celle des prévisualisations si utilisées).
+2. **Supabase > migrations** : appliquer **tous** les fichiers de `supabase/migrations/` dans l'ordre (les `20261210…` ajoutent quarantaine, journal, attribution, KPI, push `new_kudo`) ; **ne pas** exécuter `supabase/seed/dev.sql` en production (contient `demo2026`).
+3. **Vercel > Environment Variables** (Production **et** Preview) : `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (serveur seulement), `ADMIN_EMAILS`, `CRON_SECRET`, `RATE_LIMIT_SALT`, clés VAPID, `NEXT_PUBLIC_TURNSTILE_SITE_KEY` ; laisser `PHOTOS_ENABLED` **absent**.
+4. **Cron** : exécuter `supabase/cron/dispatch.sql` (toutes les 15 min) : sans lui, les notifications ne partent qu'une fois par jour.
+5. **Après déploiement** : `SMOKE_BASE_URL=https://<domaine> SMOKE_INVITE_CODE=<code d'une promo de test ouverte> npm run smoke` (vérifie aussi les en-têtes de sécurité, `/api/leaderboard` = 404 et les photos en 410).
+
+### Checklist MANUELLE (à faire sur de vrais appareils : non automatisable ici)
+
+* **iPhone réel, PWA installée** (Safari > Partager > Sur l'écran d'accueil) : ouvrir un lien d'invitation, s'inscrire, voter ; activer les notifications depuis l'app installée (iOS n'autorise le push que pour une PWA installée) ; recevoir « Nouveau Kudo » (pas avant la livraison du lot, pas entre 22 h et 7 h, pas plus de 2 par jour) ; « Sécuriser mon compte » avec Google : on revient dans l'app avec les **mêmes** votes et Kudos (si on atterrit dans Safari au lieu de l'app installée, noter le comportement : le cookie de session de la PWA et celui de Safari sont séparés).
+* **Android, Chrome** : mêmes parcours (installation depuis la bannière, notification, retour de Google) ; vérifier qu'un Google déjà lié à un autre profil affiche l'erreur explicite (`?auth_error=identity_already_exists`) sans fusionner.
+* Vérifier en production : `curl -sI https://<domaine>/ | grep -i -E 'content-security|strict-transport|x-frame|nosniff|referrer|permissions'`, et que `https://<domaine>/j/demo2026` est un 404.
+* **Ce que les tests automatiques ne prouvent pas** : le vrai Supabase Auth (`linkIdentity`, `exchangeCodeForSession`, captcha), le vrai Web Push (FCM / APNs), le rendu réel des en-têtes sur Vercel, le comportement des PWA iOS.
+
+### Limites connues
+
+* Le cookie visiteur `fl_vid` identifie un navigateur, pas une personne : vider les cookies donne un nouvel identifiant (un parrain peut alors faire qualifier plusieurs faux comptes). Protections de fond : captcha Turnstile à la création du compte anonyme, règle « 1re session terminée » avant toute qualification, plafonds de débit. À surveiller dans `growth.activationRate`.
+* `Kpis.funnel.session_completed` vaut 0 tant que `fl_admin_kpis` ne le ventile pas (les 4 autres événements v2 sont déduits de `growth`).
 
 ## À lire en premier : ce qui bloque le lancement public
 
-1. **BLOQUANT avant le lancement PUBLIC : modération automatique des photos.** Aucun contrôle automatique de contenu n'est branché
+1. **(Photos désactivées en v2 : ne bloque plus tant que `PHOTOS_ENABLED` est absent.) BLOQUANT avant de RÉACTIVER les photos : modération automatique.** Aucun contrôle automatique de contenu n'est branché
    (`NoopModerator`, `src/lib/server/moderation.ts`) : toute photo valide techniquement (JPEG/PNG/WebP, carrée, 64 à 1024 px, ≤ 300 Ko) est acceptée avec le statut
    `unchecked`. **Le choix du fournisseur de détection (nudité, violence, visages d'enfants...) appartient à Alex** : aucun service tiers d'analyse
    d'image n'est branché ni recommandé ici. Pour le brancher : implémenter l'interface `ImageModerator` et remplacer `new NoopModerator()` dans
@@ -72,13 +113,13 @@ Suppression de compte : `fl_delete_account` + cascade sur toutes les tables du j
 | Équité | Places réservées aux membres sous `min_draws_per_week` (8) d'après `draw_counts` ; poids ×4 « je connais », ×3 lien personnel du votant (ou de celui qui l'a invité), ×0,05 prénoms déjà proposés dans la séance |
 | Séance de 12, pause d'1 h | `fl_session_state` / `fl_session_answer` ; `questions_per_session`, `pause_minutes` réglables |
 | Mélanger : une fois par question ; passer : illimité | `session_items.shuffled` → `409 shuffle_used` ; `skip` sans limite |
-| Déblocage par invitation | Un inscrit venu par le lien personnel du joueur débloque aussitôt la séance suivante (`invite_unlocks`) |
+| ~~Déblocage par invitation~~ | **Supprimé en v2** : aucun crédit, la pause finit à l'horloge (`tests/backend/api-session.test.ts`, matrice 9). |
 | Seuil d'ouverture 20 | `fl_refresh_open` (par promo, `open_threshold` propre ou réglage global) ; une promo ouverte le reste ; sous le seuil : `Session.status = "locked"`. Après 7 jours sous le seuil : `PromoPublic.suggestWiden` (élargir à la filière / l'établissement, `promos.scope`) ; décision de l'admin ou de l'**ambassadeur de la promo** (`PATCH /api/admin/promos/{id}` avec `scope`, voir `fl_promo_set_scope` : il ne peut élargir que si `suggestWiden` est vrai, resserrer à tout moment) |
 | Périmètre de tirage symétrique | Deux promos se voient seulement si **les deux** ont accepté l'élargissement |
 | Flammes par lots | `fl_flame_deliver_at` : délai entre `flame_delivery_delay_hours_min/max` (2–6 h), arrondi sur une grille (`flame_batch_minutes`, 60). Visibilité = `deliver_at <= now()` calculée **à la lecture** : aucun cron nécessaire |
-| Indice sur le votant | Calculé à la lecture : « Une fille de L3 Droit » seulement si ≥ 10 membres du même genre dans la promo ; sinon « Quelqu'un de ta promo ». Option `hint_requires_notifications` (`hintLocked`) |
-| Classement hebdomadaire top 3 par question | `fl_leaderboard`, semaine = lundi 00:00 UTC (= Abidjan) ; les votes d'un compte de moins de 48 h (`new_account_vote_delay_hours`) sont enregistrés mais **hors classement** (`votes.ranked = false`) |
-| 3 signalements distincts = retrait | `fl_report` : retrait automatique de la promo (statut `removed`), l'ambassadeur ou l'admin confirme ou rétablit (`fl_admin_resolve_report`). « Réclamer son nom » ne retire personne |
+| ~~Indice sur le votant~~ | **Supprimé en v2** : un Kudo ne révèle rien sur son auteur (ni genre, ni filière, ni indice) ; `hint`, `hintLocked` n'existent plus. |
+| ~~Classement hebdomadaire~~ | **Supprimé en v2** (`/api/leaderboard` → 404). |
+| 3 signaleurs éligibles = quarantaine 24 h | v2 : `fl_report` (compte Auth ≥ 48 h, motifs `fake_profile` / `not_in_promo`) → `memberships.status = 'quarantined'` pendant 24 h, jamais de suppression ; l'**admin** (seul) classe, lève ou retire (`fl_admin_resolve_report`), journalisé. Voir « KUDO v2 » en haut. |
 | Un compte par navigateur | Cookie visiteur `fl_vid` (posé à la lecture du lien, lié au profil à l'inscription) → `409 conflict`. **Contournable** en vidant les cookies : dissuasion, pas une garantie |
 | Filtre de prénoms | `src/lib/server/names.ts` : accents, casse, séparateurs, chiffres (leet), lettres répétées. Mots de 6 lettres et plus refusés aussi à l'intérieur d'un mot ; les plus courts seulement s'ils sont seuls. Liste en base, complétée par l'admin |
 | Entonnoir et KPI | `events` (+ `fl_admin_kpis`) : les 6 indicateurs, l'entonnoir, les tailles d'échantillon. `invite_click` posé par le serveur à la lecture du lien (pas pour `?preview=1` ni pour les robots d'aperçu) ; `return_d7` calculé par le serveur à la première activité à partir du 7e jour |
@@ -96,8 +137,8 @@ Suppression de compte : `fl_delete_account` + cascade sur toutes les tables du j
 ## Notifications push
 
 * Abonnements : `PUT/DELETE /api/me/push-subscription` (5 appareils maximum par joueur). Seuls les services push des navigateurs sont acceptés (FCM, Mozilla, Apple, Windows ; ajouter d'autres hôtes avec `PUSH_EXTRA_HOSTS`) : le serveur ne poste jamais vers une adresse choisie par un client (anti-SSRF).
-* Messages autorisés uniquement (`src/lib/server/push-messages.ts`), toujours signés « Flamme », texte construit côté serveur à partir du type :
-  `welcome`, `session_ready` (« Nouvelle session disponible »), `promo_new_members` (« Ta promo a N nouveaux inscrits »), `weekly_leaderboard` (« Le classement de la semaine est sorti »), `flame_delivered` (« Tu as reçu une nouvelle flamme »).
+* **v2** — messages autorisés uniquement (`src/lib/server/push-messages.ts`), toujours signés « Kudo », texte construit côté serveur à partir du type :
+  `new_kudo` (« Nouveau Kudo », générique, opt-in, un envoi par lot), `welcome` (« Un Kudo de bienvenue de l'équipe t'attend »), `session_ready` (« Nouvelle session disponible »), `promo_new_members` (« Ta communauté a N nouveaux inscrits »). Le classement n'existe plus. (Le texte v1 « Flamme » / `flame_delivered` / `weekly_leaderboard` est obsolète.)
 * **2 par jour maximum** par joueur (réservation atomique `fl_push_reserve`, même si plusieurs instances de la fonction tournent en même temps), 3 h d'écart minimum, pas de message pendant les **heures calmes** (22 h – 7 h UTC par défaut ; réglables par `pushQuietStartHour` / `pushQuietEndHour` dans `/api/admin/settings` ; début = fin les désactive), jamais deux fois le même événement (`tag`), jamais un message périmé (> 24 h).
 * Sans clés VAPID : le dispatcher fait l'entretien mais **ne réserve et n'envoie rien**.
 * Dispatcher : `GET|POST /api/cron/dispatch`, `Authorization: Bearer ${CRON_SECRET}` (comparaison à temps constant ; 401 si le secret n'est pas configuré). Deux déclencheurs :
@@ -148,6 +189,9 @@ Dépassement : `429 rate_limited` + `Retry-After`. Les requêtes d'écriture ven
 | `RATE_LIMIT_SALT` | Sel du hachage des IP | recommandé |
 | `SINGLE_ACCOUNT_PER_BROWSER` | `0` pour autoriser plusieurs comptes par navigateur (tests manuels) | non (défaut 1) |
 | `PUSH_EXTRA_HOSTS` | Hôtes push supplémentaires acceptés | non |
+| `PHOTOS_ENABLED` | `true` réactive les photos (v2 : absent = désactivées, routes en `410`) | non (défaut : désactivées) |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Clé **publique** Turnstile (captcha de la création du compte anonyme) | recommandé en production |
+| `VERCEL_ENV` | Posée par Vercel ; `production` active la garde démo (`demo2026` → 404) | automatique |
 
 Les valeurs de `CRON_SECRET` et des clés VAPID qui contiennent « placeholder » sont traitées comme non configurées (dispatcher refusé, push désactivé).
 
@@ -189,6 +233,7 @@ Les migrations réelles sont rejouées dans PGlite (Postgres en WebAssembly) ave
 * **Revue des photos** (`api-admin-photos.test.ts`) : file `unchecked` / `approved`, approbation, refus (fichier supprimé), portée admin / ambassadeur, accès refusés.
 * **Audit SPEC** (`spec-audit.test.ts`) : cibles et seuils d'arrêt du tableau de la SPEC (lus dans `docs/SPEC.md`) = ceux de l'API ; valeurs par défaut (20, 12, 1 h, 7 jours, 10, 3, 48 h) ; un seul ambassadeur par promo ; ni téléphone ni texte libre en base ; aucune route pour révéler le votant, payer, importer une liste de classe ni aucune dépendance de paiement ou d'IA ; `vercel.json` (une région, crons quotidiens) et `maxDuration` ≤ 60 s.
 * **Test de fumée** (`smoke-script.test.ts`) : `scripts/smoke.mjs` exécuté tel quel dans un processus séparé contre un double local (voir « Test de fumée »).
+* **v2** (agent BACK) : `api-moderation` (quarantaine, éligibilité 48 h, plafond 3/24 h, réponse `204` identique, admin seul, journal), `api-attribution` (matrice 14 : deux liens de la visite à l'activation, KPI de croissance, pas de contournement, `share_intent`), `api-push` (matrices 12 et 13 : heures calmes, plafond de 2 par jour, un envoi par lot, opt-in, quarantaine), `api-auth-callback` (matrice 10 : Google rattaché sans perte de données, même compte garanti), `api-anonymity-scan` (matrice 11 + scan des clés interdites `vote_id`/`voterId`/`voter_id`/`hint`/`gender`), `api-photos-disabled` (410), `api-demo-guard` (`demo2026`), `unit-security-headers` (en-têtes).
 
 **Non vérifié** (aucun service distant, pas de `next build` ni de serveur de développement) : l'exécution réelle de `supabase-js`/`@supabase/ssr` côté serveur (adaptateurs d'authentification et de stockage, vérification des jetons par `getClaims()` avec les vraies clés de signature), l'envoi réel via `web-push` à de vrais navigateurs, `supabase/cron/dispatch.sql` (pg_cron, pg_net, Vault), la compilation de production Next (typage des routes), le comportement réel de Vercel (région, durée des fonctions, polices des cartes, cron), les limites réelles des offres gratuites, les performances sous charge réelle, la configuration Google OAuth, **et le test de fumée contre un vrai Supabase et un vrai Vercel** (il n'a tourné que contre le double local ; première exécution réelle = étape 10 de la mise en ligne).
 
@@ -205,7 +250,9 @@ Les migrations réelles sont rejouées dans PGlite (Postgres en WebAssembly) ave
 | `SMOKE_NO_CLICK=1` | Consulte le lien avec `?preview=1` : aucun clic compté dans l'entonnoir (mais le cookie `fl_vid` n'est alors pas vérifié) |
 | `SMOKE_TIMEOUT_MS` | Délai par requête (défaut 30 000 : démarrage à froid compris) |
 
-Étapes : session anonyme Supabase (cookies `@supabase/ssr`) → lecture du lien (cookie visiteur `fl_vid`) → inscription (`201`) → profil → séance (12 questions, 4 prénoms, hors soi) → « Mélanger » (une seule fois : le second appel doit renvoyer `409 shuffle_used`) → vote(s) → « Passer » → flammes → classement (semaine du lundi 00:00 UTC) → carte de partage PNG (rendu `next/og` sur Vercel) → suppression du compte de test, **toujours tentée** (même si une étape a échoué), puis contrôle que la session ne donne plus accès. Si le lien, la session Supabase ou l'inscription échouent, les étapes qui en dépendent sont marquées « non exécuté ».
+**v2** : le script vérifie aussi les en-têtes de sécurité de la page d'accueil, l'absence de `gender` / `hint` dans les réponses, `GET /api/leaderboard` = `404` et les photos en `410 photos_disabled` (sauter cette dernière avec `SMOKE_EXPECT_PHOTOS=1` si le déploiement visé a `PHOTOS_ENABLED=true`). L'inscription n'envoie plus de genre.
+
+Étapes (v1, complétées par la note ci-dessus) : session anonyme Supabase (cookies `@supabase/ssr`) → lecture du lien (cookie visiteur `fl_vid`) → inscription (`201`) → profil → séance (12 questions, 4 prénoms, hors soi) → « Mélanger » (une seule fois : le second appel doit renvoyer `409 shuffle_used`) → vote(s) → « Passer » → flammes → classement (semaine du lundi 00:00 UTC) → carte de partage PNG (rendu `next/og` sur Vercel) → suppression du compte de test, **toujours tentée** (même si une étape a échoué), puis contrôle que la session ne donne plus accès. Si le lien, la session Supabase ou l'inscription échouent, les étapes qui en dépendent sont marquées « non exécuté ».
 
 **Effets de bord à connaître** : le script crée un VRAI compte « Smoke Test » dans la promo visée et y émet de VRAIS votes : un vote donne une flamme à un vrai membre de cette promo, et elle reste chez lui après la suppression du compte (le votant est alors anonymisé). **N'utiliser qu'une promo de test réservée à l'équipe.** Chaque exécution ajoute un clic dans l'entonnoir (sauf `SMOKE_NO_CLICK=1`), et la promo de test compte comme une promo ouverte dans l'indicateur « Promos ouvertes » (à soustraire à la main : l'API ne permet pas de supprimer une promo). Si le compte n'a pas pu être supprimé, le script le dit et donne son identifiant.
 

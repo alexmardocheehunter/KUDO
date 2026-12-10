@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 
 /**
  * Accès sûr à localStorage (navigation privée, stockage plein, rendu serveur) + hook réactif.
- * Les clés de Flamme commencent toutes par `fl_`.
+ * Les clés de Kudo (ex-Flamme, préfixe technique conservé) commencent toutes par `fl_`.
  */
 
 const listeners = new Set<() => void>();

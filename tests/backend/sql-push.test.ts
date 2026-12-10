@@ -66,9 +66,9 @@ describe("notifications : plafond de 2 par jour", () => {
     expect(await reserve(u.id, "session_ready", "session:a", at(8))).toBe(true);
     expect(await reserve(u.id, "session_ready", "session:a", at(9))).toBe(false); // même tag
     expect(await reserve(u.id, "promo_new_members", "members:x", at(13))).toBe(true);
-    expect(await reserve(u.id, "weekly_leaderboard", "lb:y", at(18))).toBe(false); // 3e du jour
+    expect(await reserve(u.id, "new_kudo", "kudo:y", at(18))).toBe(false); // 3e du jour
     // le lendemain, le plafond repart à zéro
-    expect(await reserve(u.id, "weekly_leaderboard", "lb:y", new Date(NOON.getTime() + 86_400_000).toISOString())).toBe(true);
+    expect(await reserve(u.id, "new_kudo", "kudo:y", new Date(NOON.getTime() + 86_400_000).toISOString())).toBe(true);
   });
 
   it("le plan n'inclut plus un joueur ayant atteint 2 envois aujourd'hui", async () => {
@@ -87,7 +87,7 @@ describe("notifications : plafond de 2 par jour", () => {
     await giveFlame(u.id, at(10));
     await t.q("insert into push_log (user_id, kind, tag, sent_at) values ($1,'session_ready','s1',$2)", [u.id, at(10)]);
     expect((await plan(at(12))).find((p) => p.userId === u.id)).toBeUndefined(); // 2 h après
-    expect((await plan(at(13, 5))).find((p) => p.userId === u.id)?.kind).toBe("flame_delivered"); // > 3 h
+    expect((await plan(at(13, 5))).find((p) => p.userId === u.id)?.kind).toBe("new_kudo"); // > 3 h
   });
 
   it("simulation d'une journée complète de dispatcher : jamais plus de 2 par joueur", async () => {
@@ -110,14 +110,14 @@ describe("notifications : plafond de 2 par jour", () => {
 });
 
 describe("notifications : seulement des messages réels, au bon moment", () => {
-  it("nouvelle flamme livrée -> un message « flame_delivered » (regroupé), puis plus rien tant qu'il n'y a rien de neuf", async () => {
+  it("nouveau Kudo livré -> un message « new_kudo » (regroupé par lot), puis plus rien tant qu'il n'y a rien de neuf", async () => {
     const { users } = await makeCrowd(t, 4, 4);
     const u = users[0];
     await subscribed([u]);
     await giveFlame(u.id, at(10));
     await giveFlame(u.id, at(11));
     const first = (await plan(NOON.toISOString())).find((p) => p.userId === u.id)!;
-    expect(first).toMatchObject({ kind: "flame_delivered", count: 2 });
+    expect(first).toMatchObject({ kind: "new_kudo", count: 2 });
     expect(await reserve(u.id, first.kind, first.tag, NOON.toISOString())).toBe(true);
     // les flammes sont marquées notifiées : rien de nouveau à annoncer
     const [{ n }] = await t.q<{ n: string }>("select count(*)::text n from flames where recipient_id=$1 and kind='vote' and notified_at is null", [u.id]);
@@ -155,17 +155,18 @@ describe("notifications : seulement des messages réels, au bon moment", () => {
     expect((await plan(NOON.toISOString())).find((p) => p.userId === users[0].id)).toBeUndefined();
   });
 
-  it("le classement hebdomadaire n'est annoncé que le dimanche soir et seulement s'il y a des votes", async () => {
+  // ADAPTATION (classement supprimé) : le dimanche soir n'annonce plus rien, même avec des votes dans la semaine.
+  it("plus aucune annonce de classement hebdomadaire, même le dimanche soir avec des votes", async () => {
     const { promo, users } = await makeCrowd(t, 5, 5);
     await subscribed([users[0]]);
     await t.q("update promos set opened_at = now() where id=$1", [promo.id]);
-    const sunday = (h: number) => new Date(Date.UTC(2027, 2, 14, h)).toISOString();
-    expect((await plan(sunday(18))).find((p) => p.userId === users[0].id)).toBeUndefined(); // aucun vote cette semaine
     await t.q("insert into votes (voter_id, candidate_id, question_id, promo_id, ranked, created_at) values ($1,$2,$3,$4,true,$5)", [
       users[1].id, users[2].id, qid, promo.id, new Date(Date.UTC(2027, 2, 12, 10)).toISOString(),
     ]);
-    expect((await plan(sunday(12))).find((p) => p.userId === users[0].id && p.kind === "weekly_leaderboard")).toBeUndefined();
-    expect((await plan(sunday(18))).find((p) => p.userId === users[0].id)?.kind).toBe("weekly_leaderboard");
+    const sunday = (h: number) => new Date(Date.UTC(2027, 2, 14, h)).toISOString();
+    for (const h of [12, 18, 20]) {
+      expect((await plan(sunday(h))).filter((p) => p.userId === users[0].id && p.kind === "weekly_leaderboard")).toEqual([]);
+    }
   });
 
   it("reprise de session : annoncée une fois la pause écoulée, sauf si le joueur est déjà revenu", async () => {
@@ -222,7 +223,7 @@ describe("notifications : les messages de la liste de la SPEC", () => {
     await giveFlame(u.id, at(10), "welcome");
     await giveFlame(u.id, at(10, 30));
     const mine = (await plan(NOON.toISOString())).filter((x) => x.userId === u.id);
-    expect(mine.map((x) => x.kind)).toEqual(["flame_delivered"]);
+    expect(mine.map((x) => x.kind)).toEqual(["new_kudo"]);
   });
 });
 
@@ -250,5 +251,181 @@ describe("entretien", () => {
     await t.rpc("fl_rate_limit", { p_key: "k:test", p_limit: 5, p_window_seconds: 60, p_now: new Date(Date.now() - 5 * 86_400_000).toISOString() });
     const r = await t.rpc<{ rateLimitsPurged: number }>("fl_housekeeping", {});
     expect(r.rateLimitsPurged).toBeGreaterThanOrEqual(1);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Matrice du plan §6, points 12 et 13 : heures calmes, plafond quotidien, un envoi par lot, opt-in,
+// aucun indice dans le plan. Fuseau et jour civil : Africa/Abidjan, quel que soit le fuseau de la session SQL.
+// ---------------------------------------------------------------------------------------------
+describe("matrice 12 : aucune notification pendant les heures calmes (22 h - 7 h, Africa/Abidjan)", () => {
+  it("bornes exactes : 21:59 envoie, 22:00 se tait, 06:59 se tait, 07:00 reprend ; la réservation refuse aussi la nuit", async () => {
+    const { users } = await makeCrowd(t, 4, 4);
+    const u = users[0];
+    await subscribed([u]);
+    await giveFlame(u.id, at(20));
+    const day2 = (h: number, m = 0) => new Date(Date.UTC(2027, 2, 10, h, m)).toISOString();
+    expect((await plan(at(21, 59))).some((p) => p.userId === u.id)).toBe(true);
+    for (const now of [at(22), at(23, 30), day2(0), day2(3), day2(6, 59)]) {
+      expect(await plan(now), now).toEqual([]);
+      expect(await reserve(u.id, "new_kudo", "kudo:night", now), now).toBe(false);
+    }
+    // rien n'a été consommé par les tentatives de nuit : ni journal, ni Kudo marqué notifié
+    const [{ n }] = await t.q<{ n: string }>("select count(*)::text n from push_log where user_id=$1", [u.id]);
+    expect(Number(n)).toBe(0);
+    const [{ k }] = await t.q<{ k: string }>("select count(*)::text k from flames where recipient_id=$1 and kind='vote' and notified_at is null", [u.id]);
+    expect(Number(k)).toBe(1);
+    // 07:00 : le Kudo de 20:00 (11 h plus tôt, donc encore frais) part en un seul message
+    const morning = (await plan(day2(7))).filter((p) => p.userId === u.id);
+    expect(morning).toHaveLength(1);
+    expect(morning[0]).toMatchObject({ kind: "new_kudo", count: 1 });
+    expect(await reserve(u.id, morning[0].kind, morning[0].tag, day2(7))).toBe(true);
+  });
+
+  it("le fuseau de la session SQL est sans effet : les heures calmes sont toujours celles d'Africa/Abidjan", async () => {
+    const { users } = await makeCrowd(t, 4, 4);
+    const u = users[0];
+    await subscribed([u]);
+    await giveFlame(u.id, at(9));
+    await t.q("set timezone to 'Asia/Tokyo'"); // 12:00 UTC = 21:00 à Tokyo, 23:00 UTC = 08:00 à Tokyo
+    try {
+      expect((await plan(at(12))).some((p) => p.userId === u.id)).toBe(true);
+      expect(await plan(at(23))).toEqual([]);
+      expect(await reserve(u.id, "new_kudo", "kudo:tz", at(23))).toBe(false);
+    } finally {
+      await t.q("set timezone to 'UTC'");
+    }
+  });
+
+  it("les heures calmes sont réglables (admin) et appliquées au plan comme à la réservation", async () => {
+    const { users } = await makeCrowd(t, 4, 4);
+    const u = users[0];
+    await subscribed([u]);
+    await giveFlame(u.id, at(12));
+    await t.rpc("fl_admin_settings_update", { p_patch: { pushQuietStartHour: 14, pushQuietEndHour: 16 } });
+    try {
+      expect((await plan(at(13))).some((p) => p.userId === u.id)).toBe(true);
+      expect(await plan(at(14, 30))).toEqual([]);
+      expect(await reserve(u.id, "new_kudo", "kudo:cfg", at(15))).toBe(false);
+      expect((await plan(at(16))).some((p) => p.userId === u.id)).toBe(true);
+    } finally {
+      await t.rpc("fl_admin_settings_update", { p_patch: { pushQuietStartHour: 22, pushQuietEndHour: 7 } });
+    }
+  });
+});
+
+describe("matrice 13 : plafond quotidien de 2 notifications, toutes catégories, jour civil Africa/Abidjan", () => {
+  it("2 envois de catégories différentes remplissent la journée ; un 3e est refusé quelle que soit sa catégorie ; le lendemain repart", async () => {
+    const { promo, users } = await makeCrowd(t, 5, 5);
+    const u = users[0];
+    await subscribed([u]);
+    expect(await reserve(u.id, "new_kudo", "kudo:1", at(8))).toBe(true);
+    expect(await reserve(u.id, "session_ready", "session:1", at(12))).toBe(true);
+    for (const [kind, tag] of [["new_kudo", "kudo:2"], ["welcome", "welcome"], ["promo_new_members", "members:1"], ["session_ready", "session:2"]]) {
+      expect(await reserve(u.id, kind, tag, at(18)), kind).toBe(false);
+    }
+    // à 16:00 UTC il est déjà le lendemain à Tokyo : le jour civil reste celui d'Abidjan
+    await t.q("set timezone to 'Asia/Tokyo'");
+    try {
+      expect(await reserve(u.id, "new_kudo", "kudo:3", at(16))).toBe(false);
+    } finally {
+      await t.q("set timezone to 'UTC'");
+    }
+    // le plan est cohérent avec la réservation : un joueur au plafond n'apparaît plus
+    await giveFlame(u.id, at(17));
+    expect((await plan(at(19))).find((p) => p.userId === u.id)).toBeUndefined();
+    // lendemain (07:00 UTC = après les heures calmes) : le compteur repart à zéro
+    const next = new Date(Date.UTC(2027, 2, 10, 7, 0)).toISOString();
+    expect(await reserve(u.id, "new_kudo", "kudo:4", next)).toBe(true);
+    expect(promo.id).toBeTruthy();
+  });
+
+  it("aucune boucle de dispatcher toutes les 15 min pendant 48 h ne dépasse 2 messages par jour civil et par joueur", async () => {
+    const { users } = await makeCrowd(t, 6, 6);
+    await subscribed(users);
+    for (const u of users) {
+      for (const h of [1, 7, 9, 13, 20]) await giveFlame(u.id, at(h));
+      await giveFlame(u.id, new Date(Date.UTC(2027, 2, 10, 9)).toISOString());
+    }
+    const perDay = new Map<string, number>();
+    for (let q = 0; q < 48 * 4; q++) {
+      const now = new Date(Date.UTC(2027, 2, 9, 0, q * 15)).toISOString();
+      for (const p of await plan(now)) {
+        if (await reserve(p.userId, p.kind, p.tag, now)) {
+          const key = `${p.userId}:${now.slice(0, 10)}`;
+          perDay.set(key, (perDay.get(key) ?? 0) + 1);
+        }
+      }
+    }
+    expect(perDay.size).toBeGreaterThan(0);
+    for (const [key, n] of perDay) expect(n, key).toBeLessThanOrEqual(2);
+  });
+});
+
+describe("« Nouveau Kudo » : opt-in, un envoi par lot, aucun indice dans le message", () => {
+  it("un lot de 3 Kudos = un seul élément de plan ; le même lot ne repart jamais ; un nouveau Kudo = un nouveau lot", async () => {
+    const { users } = await makeCrowd(t, 4, 4);
+    const u = users[0];
+    await subscribed([u]);
+    for (const h of [8, 9, 10]) await giveFlame(u.id, at(h));
+    const items = (await plan(at(11))).filter((p) => p.userId === u.id);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ kind: "new_kudo", count: 3 });
+    expect(items[0].tag).toMatch(/^kudo:\d+$/);
+    expect(await reserve(u.id, items[0].kind, items[0].tag, at(11))).toBe(true);
+    expect(await reserve(u.id, items[0].kind, items[0].tag, at(11, 30))).toBe(false); // même lot
+    expect((await plan(at(15))).find((p) => p.userId === u.id)).toBeUndefined();
+    await giveFlame(u.id, at(14));
+    const next = (await plan(at(15))).find((p) => p.userId === u.id)!;
+    expect(next).toMatchObject({ kind: "new_kudo", count: 1 });
+    expect(next.tag).not.toBe(items[0].tag);
+  });
+
+  it("le plan ne porte que { userId, kind, tag, count } : ni question, ni prénom, ni identité ou indice sur le votant", async () => {
+    const { users } = await makeCrowd(t, 4, 4);
+    const u = users[0];
+    await subscribed([u]);
+    await giveFlame(u.id, at(9));
+    const [it0] = (await plan(at(10))).filter((p) => p.userId === u.id);
+    expect(Object.keys(it0).sort()).toEqual(["count", "kind", "tag", "userId"]);
+    const voterRows = await t.q<{ voter_id: string }>("select v.voter_id from votes v join flames f on f.vote_id = v.id where f.recipient_id=$1", [u.id]);
+    const json = JSON.stringify(await plan(at(10)));
+    for (const v of voterRows) expect(json).not.toContain(v.voter_id);
+    expect(json).not.toMatch(/hint|indice|voter|question|garçon|fille/i);
+  });
+
+  it("opt-in : abonnement sans notifications activées, ou membre en quarantaine / retiré : ni plan, ni réservation", async () => {
+    const { users } = await makeCrowd(t, 5, 5);
+    const [off, quarantined, removed, ok] = users;
+    await subscribed([off, quarantined, removed, ok]);
+    for (const u of [off, quarantined, removed, ok]) await giveFlame(u.id, at(9));
+    await t.q("update profiles set notifications_enabled=false where id=$1", [off.id]);
+    await t.q("update memberships set status='quarantined', quarantined_until = $2 where user_id=$1", [quarantined.id, at(23)]);
+    await t.q("update memberships set status='removed', removed_reason='moderator' where user_id=$1", [removed.id]);
+    const ids = (await plan(at(10))).map((p) => p.userId);
+    expect(ids).toContain(ok.id);
+    for (const u of [off, quarantined, removed]) {
+      expect(ids).not.toContain(u.id);
+      expect(await reserve(u.id, "new_kudo", `kudo:${u.id}`, at(10))).toBe(false);
+    }
+  });
+});
+
+describe("entretien : fin des quarantaines", () => {
+  it("fl_housekeeping lève les quarantaines échues, une seule fois, avec trace dans le journal", async () => {
+    const { users } = await makeCrowd(t, 5, 5);
+    const target = users[0];
+    for (const i of [1, 2, 3]) await t.rpc("fl_report", { p_user: users[i].id, p_kind: "not_in_promo", p_target: target.id });
+    const [{ until }] = await t.q<{ until: string }>("select quarantined_until until from memberships where user_id=$1", [target.id]);
+    const early = await t.rpc<{ quarantinesLifted: number }>("fl_housekeeping", { p_now: new Date(new Date(until).getTime() - 60_000).toISOString() });
+    expect(early.quarantinesLifted).toBe(0);
+    const late = await t.rpc<{ quarantinesLifted: number }>("fl_housekeeping", { p_now: new Date(new Date(until).getTime() + 60_000).toISOString() });
+    expect(late.quarantinesLifted).toBeGreaterThanOrEqual(1);
+    const [m] = await t.q<{ status: string; quarantined_until: string | null }>("select status, quarantined_until from memberships where user_id=$1", [target.id]);
+    expect(m).toEqual({ status: "active", quarantined_until: null });
+    const again = await t.rpc<{ quarantinesLifted: number }>("fl_housekeeping", { p_now: new Date(new Date(until).getTime() + 120_000).toISOString() });
+    expect(again.quarantinesLifted).toBe(0);
+    const a = await t.q<{ n: string }>("select count(*)::text n from admin_audit_log where action='quarantine_expired' and target_user_id=$1", [target.id]);
+    expect(Number(a[0].n)).toBe(1);
   });
 });

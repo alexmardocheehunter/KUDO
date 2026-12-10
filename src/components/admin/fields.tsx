@@ -5,7 +5,7 @@ import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttribu
 /** Champs compacts de l'espace d'administration (desktop d'abord, restent utilisables à 360 px). */
 
 const CONTROL =
-  "h-11 w-full rounded-[12px] border border-line bg-transparent px-3 text-[15px] text-fg outline-none placeholder:text-muted focus-visible:border-[var(--focus)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]";
+  "h-11 w-full rounded-[12px] border border-line bg-transparent px-3 text-[15px] text-fg outline-none placeholder:text-muted focus-visible:border-[var(--focus)] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]";
 
 export function Field({ label, hint, children, htmlFor }: { label: string; hint?: string; children: ReactNode; htmlFor: string }) {
   return (
@@ -95,7 +95,7 @@ export function SelectInput<T extends string>({
   );
 }
 
-/** Pastille filtre (actif = jaune plein, comme le sélecteur segmenté). */
+/** Pastille filtre (actif = chocolat plein, comme le sélecteur segmenté). */
 export function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
@@ -103,7 +103,7 @@ export function Chip({ active, onClick, children }: { active: boolean; onClick: 
       aria-pressed={active}
       onClick={onClick}
       className={`inline-flex h-11 items-center rounded-full border px-4 text-[14px] font-medium whitespace-nowrap transition-colors ${
-        active ? "fl-accent-edge border-transparent bg-accent text-on-accent" : "border-line text-muted hover:text-fg"
+        active ? "border-transparent bg-ink text-on-ink" : "border-line text-muted hover:text-fg"
       }`}
     >
       {children}

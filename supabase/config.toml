@@ -68,10 +68,35 @@ enable_anonymous_sign_ins = true
 enable_manual_linking = true
 minimum_password_length = 8
 
-# Aucun mot de passe dans Flamme : l'e-mail + mot de passe est désactivé.
+# Aucun mot de passe dans Kudo : l'e-mail + mot de passe est désactivé.
 [auth.email]
 enable_signup = false
 enable_confirmations = false
+
+# ---------------------------------------------------------------------------------------------
+# Anti-abus des comptes anonymes (faille F1 : faux comptes en série)
+#
+# 1) CAPTCHA Cloudflare Turnstile sur `signInAnonymously({ options: { captchaToken } })`.
+#    DÉSACTIVÉ en local : avec enabled = true, `supabase start` exige le secret et le front exige un jeton.
+#    En PRODUCTION (Dashboard Supabase > Authentication > Attack Protection > Captcha) :
+#      provider = Turnstile, secret = la clé secrète Turnstile (jamais dans ce dépôt) ;
+#      côté site : NEXT_PUBLIC_TURNSTILE_SITE_KEY (clé publique). Le secret n'est lu que depuis la variable
+#      d'environnement SUPABASE_AUTH_CAPTCHA_SECRET (supabase/.env, non versionné).
+# ---------------------------------------------------------------------------------------------
+[auth.captcha]
+enabled = false
+provider = "turnstile"
+secret = "env(SUPABASE_AUTH_CAPTCHA_SECRET)"
+
+# 2) Limite de connexions anonymes PAR ADRESSE IP et par heure (défaut Supabase : 30).
+#    Attention NAT de campus : toute une salle (40 à 300 étudiants) sort souvent par UNE SEULE adresse IP
+#    publique ; 30/heure bloquerait de vrais étudiants le jour de la rentrée. On relève donc la limite à 300 :
+#    la protection principale est le captcha ci-dessus (un faux compte coûte une résolution Turnstile), le
+#    plafond par IP ne sert plus qu'à stopper un script qui ignorerait le captcha. À réajuster dans le tableau de
+#    bord en production (Authentication > Rate Limits > « Allow anonymous sign-ins ») ; ce fichier ne pousse
+#    pas la section [auth] vers le projet hébergé.
+[auth.rate_limit]
+anonymous_users = 300
 
 # Google (liaison de compte + connexion de l'admin). DÉSACTIVÉ en local : le placeholder ci-dessous
 # fait échouer `supabase start` tant que les identifiants Google n'existent pas. Pour l'activer :

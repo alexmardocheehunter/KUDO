@@ -41,7 +41,6 @@ import { GET as getSession } from "@/app/api/session/route";
 import { POST as answerRoute } from "@/app/api/session/answer/route";
 import { POST as relationRoute } from "@/app/api/people/[userId]/relation/route";
 import { GET as getFlames } from "@/app/api/flames/route";
-import { GET as getLeaderboard } from "@/app/api/leaderboard/route";
 import { POST as reportRoute } from "@/app/api/reports/route";
 import { POST as blockRoute } from "@/app/api/blocks/route";
 import { POST as eventRoute } from "@/app/api/events/route";
@@ -53,6 +52,7 @@ import { PATCH as patchPromo } from "@/app/api/admin/promos/[id]/route";
 import { GET as adminMembers } from "@/app/api/admin/promos/[id]/members/route";
 import { POST as inviteLink } from "@/app/api/admin/promos/[id]/invite-link/route";
 import { GET as adminReports } from "@/app/api/admin/reports/route";
+import { GET as adminAudit } from "@/app/api/admin/audit/route";
 import { GET as getSettings, PATCH as patchSettings } from "@/app/api/admin/settings/route";
 import { GET as listForbidden, POST as addForbidden } from "@/app/api/admin/forbidden-names/route";
 import { GET as listPhotos } from "@/app/api/admin/photos/route";
@@ -82,7 +82,9 @@ function mustParse<S extends z.ZodType>(schema: S, value: unknown, label: string
 }
 
 beforeAll(async () => {
-  app = await createApp();
+  // ADAPTÉ (v2) : les photos sont désactivées par défaut (410) ; ce fichier valide les formes du contrat, y compris celles des photos
+  // (code conservé derrière PHOTOS_ENABLED). Le comportement « désactivé » est testé dans api-photos-disabled.test.ts.
+  app = await createApp({ PHOTOS_ENABLED: "true" });
   await addQuestions(app.t, 40, { prefix: "contract" });
   const u = await app.newAuthUser();
   admin = { id: u.id, googleEmail: ADMIN_EMAIL };
@@ -114,7 +116,7 @@ describe("promo, profil, invitation", () => {
       expect(p).toMatchObject({ memberCount: 0, openThreshold: 20, isOpen: false, missing: 20, ambassadorName: null });
     }
 
-    const joinBody = mustParse(joinRequestSchema, { inviteCode: promo.code, displayName: "Awa K.", gender: "girl", isAdult: true, classNickname: "La Reine" }, "JoinRequest");
+    const joinBody = mustParse(joinRequestSchema, { inviteCode: promo.code, displayName: "Awa K.", isAdult: true, classNickname: "La Reine" }, "JoinRequest");
     const newcomer = await app.newAuthUser();
     const joined = await call(join, "POST", "/api/join", { user: newcomer, body: joinBody });
     expect(joined.status).toBe(201);
@@ -133,7 +135,7 @@ describe("promo, profil, invitation", () => {
     expect(conform("GET /api/promos/{promoId}", byId.body).id).toBe(promo.id);
   });
 
-  it("Me : compte lié à Google, ambassadeur, admin sans profil, membre retiré", async () => {
+  it("Me : compte lié à Google, ambassadeur, admin sans profil, membre en quarantaine", async () => {
     const { promo, users } = await makeCrowd(app.t, 5, 5);
     // ambassadeur : « Fondateur de promo » visible dans la promo
     await app.t.rpc("fl_admin_set_ambassador", { p_promo: promo.id, p_user: users[0].id });
@@ -147,10 +149,11 @@ describe("promo, profil, invitation", () => {
     // admin sans profil : Me synthétique
     const adminMe = mustParse(meSchema, (await call(getMe, "GET", "/api/me", { user: admin })).body, "Me admin");
     expect(adminMe).toMatchObject({ isAdmin: true, promo: null });
-    // membre retiré après 3 signalements
+    // ADAPTÉ (v2) : 3 signalements éligibles = quarantaine de 24 h (plus de retrait automatique)
     for (const r of users.slice(3, 6)) await call(reportRoute, "POST", "/api/reports", { user: { id: r.id }, body: { kind: "fake_profile", targetUserId: users[6].id } });
-    const removed = mustParse(meSchema, (await call(getMe, "GET", "/api/me", { user: { id: users[6].id } })).body, "Me retiré");
-    expect(removed.membershipStatus).toBe("removed");
+    const quarantined = mustParse(meSchema, (await call(getMe, "GET", "/api/me", { user: { id: users[6].id } })).body, "Me en quarantaine");
+    expect(quarantined.membershipStatus).toBe("quarantined");
+    expect(quarantined.quarantinedUntil).toMatch(/Z$/);
   });
 
   it("photo : réponse d'envoi", async () => {
@@ -205,7 +208,8 @@ describe("sondage", () => {
     expect((await call(reportRoute, "POST", "/api/reports", { user: me, body: rep })).status).toBe(204);
     const blk = mustParse(blockRequestSchema, { targetUserId: users[3].id }, "BlockRequest");
     expect((await call(blockRoute, "POST", "/api/blocks", { user: me, body: blk })).status).toBe(204);
-    for (const event of ["join", "first_vote", "install_prompt_shown", "install_accepted", "notif_prompt_shown", "notif_accepted", "share_clicked", "share_completed", "account_secured"] as const) {
+    // ADAPTÉ (v2) : `join` et `first_vote` sont écrits par le serveur seul ; le client déclare share_intent (intention de partage)
+    for (const event of ["install_prompt_shown", "install_accepted", "notif_prompt_shown", "notif_accepted", "share_intent", "share_clicked", "share_completed", "account_secured"] as const) {
       const body = mustParse(eventRequestSchema, { event }, "EventRequest");
       expect((await call(eventRoute, "POST", "/api/events", { user: me, body })).status, event).toBe(204);
     }
@@ -214,7 +218,7 @@ describe("sondage", () => {
   });
 });
 
-describe("flammes et classement", () => {
+describe("Kudos", () => {
   async function votesTo(target: UserFixture, voters: UserFixture[]) {
     for (const v of voters) {
       const s = await sessionOf(v);
@@ -224,33 +228,23 @@ describe("flammes et classement", () => {
     }
   }
 
-  it("flammes livrées (vote + bienvenue), indice générique ou précis, carte, indice verrouillé", async () => {
+  it("ADAPTÉ (v2) : Kudos livrés (vote + bienvenue), sans indice ni lien vers un vote, carte", async () => {
     const { promo, users } = await makeCrowd(app.t, 12, 12);
     const [target, ...rest] = users;
     await votesTo(target, rest.slice(0, 10));
     await app.t.q("update flames set deliver_at = now() - interval '1 minute' where kind = 'welcome' and recipient_id = $1", [target.id]);
-    // flammes reçues par n'importe quel destinataire de la promo
+    // Kudos reçus par n'importe quel destinataire de la promo
     const recipients = (await app.t.q<{ recipient_id: string }>("select distinct recipient_id from flames where kind='vote'")).map((r) => r.recipient_id);
     expect(recipients.length).toBeGreaterThan(0);
     for (const r of recipients) await deliverNow(r);
 
-    let withHint = 0;
     for (const r of recipients) {
       const res = await call(getFlames, "GET", "/api/flames", { user: { id: r } });
       expect(res.status).toBe(200);
       const parsed = conform("GET /api/flames", res.body);
       expect(parsed.items.length).toBeGreaterThan(0);
-      if (parsed.items.some((f) => f.hint && f.hint !== "Quelqu'un de ta promo")) withHint++;
+      for (const f of parsed.items) for (const key of ["hint", "hintLocked", "voterId", "voteId", "vote_id"]) expect(f, key).not.toHaveProperty(key);
     }
-    // la promo compte 12 garçons et 12 filles : les indices précis sont autorisés
-    expect(withHint).toBeGreaterThan(0);
-
-    // indice réservé aux joueurs avec notifications
-    await call(patchSettings, "PATCH", "/api/admin/settings", { user: admin, body: { hintRequiresNotifications: true } });
-    const locked = await call(getFlames, "GET", "/api/flames", { user: { id: recipients[0] } });
-    const parsedLocked = mustParse(flamesResponseSchema, locked.body, "flammes avec indice verrouillé");
-    expect(parsedLocked.items.some((f) => f.hintLocked && f.hint === null)).toBe(true);
-    await call(patchSettings, "PATCH", "/api/admin/settings", { user: admin, body: { hintRequiresNotifications: false } });
 
     // données des cartes de partage
     const rows = await app.t.q<{ id: string }>("select id from flames where recipient_id=$1 and kind='vote' limit 1", [recipients[0]]);
@@ -260,17 +254,6 @@ describe("flammes et classement", () => {
     const pc = await app.t.rpc<{ promoLabel: string; memberCount: number; openThreshold: number; inviteCode: string }>("fl_promo_card_data", { p_user: recipients[0] });
     mustParse(promoCounterCardPropsSchema, buildPromoCounterCardProps(pc, "https://flamme.test", "light"), "PromoCounterCardProps");
     expect(promo.id).toBeTruthy();
-  });
-
-  it("classement : top 3 par question, rangs 1 à 3, photo ou null", async () => {
-    const { users } = await makeCrowd(app.t, 10, 10);
-    const [star, ...rest] = users;
-    await votesTo(star, rest);
-    const r = await call(getLeaderboard, "GET", "/api/leaderboard", { user: { id: star.id } });
-    expect(r.status).toBe(200);
-    const board = conform("GET /api/leaderboard", r.body);
-    expect(board.questions.length).toBeGreaterThan(0);
-    expect(board.questions.every((q) => q.top3.length >= 1 && q.top3.length <= 3)).toBe(true);
   });
 });
 
@@ -304,10 +287,13 @@ describe("administration", () => {
 
     for (const r of users.slice(1, 4)) await call(reportRoute, "POST", "/api/reports", { user: { id: r.id }, body: { kind: "fake_profile", targetUserId: users[5].id } });
     const reports = conform("GET /api/admin/reports", (await call(adminReports, "GET", "/api/admin/reports?status=open", { user: admin })).body);
-    expect(reports.some((r) => r.targetUserId === users[5].id && r.reportCount === 3)).toBe(true);
+    expect(reports.some((r) => r.targetUserId === users[5].id && r.reportCount === 3 && r.eligibleReporters === 3 && r.targetStatus === "quarantined")).toBe(true);
+    const audit = conform("GET /api/admin/audit", (await call(adminAudit, "GET", "/api/admin/audit?limit=20", { user: admin })).body);
+    expect(audit.length).toBeGreaterThan(0);
 
     const settings = conform("GET /api/admin/settings", (await call(getSettings, "GET", "/api/admin/settings", { user: admin })).body);
     expect(settings).toMatchObject({ pushQuietStartHour: 22, pushQuietEndHour: 7, pushFlameEnabled: true });
+    expect(settings).not.toHaveProperty("minHintGroupSize"); // ADAPTÉ (v2)
     conform("PATCH /api/admin/settings", (await call(patchSettings, "PATCH", "/api/admin/settings", { user: admin, body: { pauseMinutes: 45 } })).body);
     await call(patchSettings, "PATCH", "/api/admin/settings", { user: admin, body: { pauseMinutes: 60 } });
 
@@ -339,13 +325,13 @@ describe("erreurs et notifications", () => {
       }],
       ["403 adult_required", 403, "adult_required", async () => {
         const fresh = await app.newAuthUser();
-        return call(join, "POST", "/api/join", { user: fresh, body: { inviteCode: (await makePromo(app.t)).code, displayName: "Awa K.", gender: "girl", isAdult: false } });
+        return call(join, "POST", "/api/join", { user: fresh, body: { inviteCode: (await makePromo(app.t)).code, displayName: "Awa K.", isAdult: false } });
       }],
       ["422 name_not_allowed", 422, "name_not_allowed", async () => {
         const fresh = await app.newAuthUser();
-        return call(join, "POST", "/api/join", { user: fresh, body: { inviteCode: (await makePromo(app.t)).code, displayName: "Salope", gender: "girl", isAdult: true } });
+        return call(join, "POST", "/api/join", { user: fresh, body: { inviteCode: (await makePromo(app.t)).code, displayName: "Salope", isAdult: true } });
       }],
-      ["409 already_member", 409, "already_member", () => call(join, "POST", "/api/join", { user: me, body: { inviteCode: "abcdefg", displayName: "Awa K.", gender: "girl", isAdult: true } })],
+      ["409 already_member", 409, "already_member", () => call(join, "POST", "/api/join", { user: me, body: { inviteCode: "abcdefg", displayName: "Awa K.", isAdult: true } })],
       ["422 photo_rejected", 422, "photo_rejected", () => call(postPhoto, "POST", "/api/me/photo", { user: me, form: photoForm(new TextEncoder().encode("pas une image".repeat(20))) })],
       ["403 promo_not_open", 403, "promo_not_open", async () => {
         const p = await makePromo(app.t, { openThreshold: 20 });
@@ -366,7 +352,7 @@ describe("erreurs et notifications", () => {
     expect(mustParse(apiErrorBodySchema, last.body, "corps d'erreur 429").error.code).toBe("rate_limited");
   });
 
-  it("toutes les notifications ont la forme PushPayload (signées « Flamme »)", () => {
+  it("ADAPTÉ (v2) : toutes les notifications ont la forme PushPayload (signées « Kudo »)", () => {
     for (const kind of PUSH_KINDS) for (const count of [1, 4]) mustParse(pushPayloadSchema, buildPushPayload(kind, count), `PushPayload ${kind}`);
   });
 });
@@ -374,19 +360,23 @@ describe("erreurs et notifications", () => {
 describe("les schémas eux-mêmes", () => {
   it("sont stricts : champ inconnu, champ manquant et date sans « Z » sont refusés", () => {
     const valid = {
-      id: "u1", displayName: "Awa K.", gender: "girl", photoUrl: null, classNickname: null, isAnonymous: true, notificationsEnabled: false,
+      id: "u1", displayName: "Awa K.", photoUrl: null, classNickname: null, isAnonymous: true, notificationsEnabled: false,
       appInstalled: false, hiddenFromPolls: false, role: "player", isAdmin: false, promo: null, flamesUnread: 0, flamesTotal: 0,
     };
     expect(meSchema.safeParse(valid).success).toBe(true);
     expect(meSchema.safeParse({ ...valid, surprise: 1 }).success).toBe(false);
-    const { gender, ...missing } = valid;
-    void gender;
+    const { displayName, ...missing } = valid;
+    void displayName;
     expect(meSchema.safeParse(missing).success).toBe(false);
+    // v2 : les champs supprimés sont refusés comme n'importe quel champ inconnu
+    expect(meSchema.safeParse({ ...valid, gender: "girl" }).success).toBe(false);
     expect(meSchema.safeParse({ ...valid, flamesUnread: -1 }).success).toBe(false);
-    expect(flamesResponseSchema.safeParse({ items: [{ id: "f", question: { id: "q", text: "Qui ?", theme: "style" }, hint: null, hintLocked: false, receivedAt: "2026-12-08T09:30:00", shared: false, cardUrl: "/x" }], unreadCount: 0 }).success).toBe(false);
-    expect(flamesResponseSchema.safeParse({ items: [{ id: "f", question: { id: "q", text: "Qui ?", theme: "style" }, hint: null, hintLocked: false, receivedAt: "2026-12-08T09:30:00.000Z", shared: false, cardUrl: "/x" }], unreadCount: 0 }).success).toBe(true);
+    expect(flamesResponseSchema.safeParse({ items: [{ id: "f", question: { id: "q", text: "Qui ?", theme: "style" }, receivedAt: "2026-12-08T09:30:00", shared: false, cardUrl: "/x" }], unreadCount: 0 }).success).toBe(false);
+    expect(flamesResponseSchema.safeParse({ items: [{ id: "f", question: { id: "q", text: "Qui ?", theme: "style" }, receivedAt: "2026-12-08T09:30:00.000Z", shared: false, cardUrl: "/x" }], unreadCount: 0 }).success).toBe(true);
+    expect(flamesResponseSchema.safeParse({ items: [{ id: "f", question: { id: "q", text: "Qui ?", theme: "style" }, hint: null, receivedAt: "2026-12-08T09:30:00.000Z", shared: false, cardUrl: "/x" }], unreadCount: 0 }).success).toBe(false); // v2 : plus d'indice
     expect(kpisSchema.safeParse({}).success).toBe(false);
     expect(pushPayloadSchema.safeParse({ title: "Autre", body: "x", url: "/flammes", tag: "t" }).success).toBe(false);
+    expect(pushPayloadSchema.safeParse({ title: "Flamme", body: "x", url: "/flammes", tag: "t" }).success).toBe(false); // v2 : signé « Kudo »
   });
 
   it("le contrôle de compilation détecte une divergence entre un schéma et son type", () => {

@@ -1,18 +1,11 @@
-import { useId, type ReactNode, type SVGProps } from "react";
+import type { ReactNode, SVGProps } from "react";
+import { KudoMark } from "./Brand";
 
 /** Icônes SVG en ligne (trait 1,8 px, 24×24). Aucune dépendance, décoratives par défaut (aria-hidden). */
 const PATHS = {
-  flame: (
-    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
-  ),
+  // « flame » = nom technique conservé ; l'icône dessine le symbole KUDO (voir Icon() : cas particulier).
+  flame: <path d="" />,
   star: <path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />,
-  trophy: (
-    <>
-      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16" />
-      <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
-      <path d="M18 2H6v7a6 6 0 0 0 12 0V2z" />
-    </>
-  ),
   sliders: <path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4" />,
   share: <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13" />,
   x: <path d="M18 6 6 18M6 6l12 12" />,
@@ -71,12 +64,6 @@ const PATHS = {
       <path d="m4.93 4.93 14.14 14.14" />
     </>
   ),
-  camera: (
-    <>
-      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
-      <circle cx="12" cy="13" r="3" />
-    </>
-  ),
   external: <path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />,
   clock: (
     <>
@@ -118,13 +105,6 @@ const PATHS = {
       <path d="M12 9v4M12 17h.01" />
     </>
   ),
-  image: (
-    <>
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <circle cx="9" cy="9" r="2" />
-      <path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21" />
-    </>
-  ),
   refresh: <path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5" />,
 } satisfies Record<string, ReactNode>;
 
@@ -139,6 +119,8 @@ interface IconProps extends Omit<SVGProps<SVGSVGElement>, "name"> {
 }
 
 export function Icon({ name, size = 24, filled = false, title, ...rest }: IconProps) {
+  // Plus aucun pictogramme de flamme : l'icône historique « flame » est le symbole KUDO (point aux couleurs du thème).
+  if (name === "flame") return <KudoMark size={size} className={typeof rest.className === "string" ? rest.className : ""} title={title} />;
   return (
     <svg
       width={size}
@@ -146,7 +128,7 @@ export function Icon({ name, size = 24, filled = false, title, ...rest }: IconPr
       viewBox="0 0 24 24"
       fill={filled ? "currentColor" : "none"}
       stroke="currentColor"
-      strokeWidth={1.8}
+      strokeWidth={1.75}
       strokeLinecap="round"
       strokeLinejoin="round"
       role={title ? "img" : undefined}
@@ -172,24 +154,7 @@ export function GoogleG({ size = 20 }: { size?: number }) {
   );
 }
 
-/** Marque Flamme : flamme dégradée + nom en serif. */
+/** Ancien nom du symbole : renvoie le symbole KUDO (`KudoMark`). Préférer `KudoMark` / `KudoLogo` (ui/Brand.tsx). */
 export function FlameMark({ size = 28 }: { size?: number }) {
-  // Identifiant unique par instance : un dégradé défini dans une zone masquée (display:none) ne s'applique pas aux autres copies.
-  const gid = useId();
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id={gid} x1="0.3" y1="0" x2="0.7" y2="1">
-          <stop offset="0" stopColor="#F6CB4E" />
-          <stop offset="0.55" stopColor="#ED6636" />
-          <stop offset="1" stopColor="#D9482A" />
-        </linearGradient>
-      </defs>
-      <path
-        fill={`url(#${gid})`}
-        d="M16.6 2.2c.5 4.1 2.7 6.9 5.2 9.5 2.4 2.5 4.4 5 4.4 8.6 0 5.6-4.3 9.7-10.2 9.7S5.8 25.9 5.8 20.4c0-2.7 1.1-4.9 2.6-6.6.4 1.7 1.5 3 3.1 3.4-.9-3.5-.1-7.3 2.2-10.6 1.1-1.6 2.1-3 2.9-4.4z"
-      />
-      <path fill="#FFE9A8" opacity=".85" d="M16.2 17.5c.2 2 1.9 2.9 2.9 4.5.8 1.3.5 3.5-1.2 4.5-2 1.1-4.9.1-5.5-2.2-.5-1.9.6-3.1 1.5-4.1.9-1 2.1-1.5 2.3-2.7z" />
-    </svg>
-  );
+  return <KudoMark size={size} />;
 }

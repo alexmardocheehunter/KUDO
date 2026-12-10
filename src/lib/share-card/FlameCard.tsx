@@ -1,15 +1,16 @@
 import type { FlameCardProps } from "@/lib/contracts/types";
-import { Backdrop, FlameGlyph, LinkButton, PromoPill, Wordmark, palette, questionSize } from "./Parts";
-import { CARD_HEIGHT, CARD_WIDTH, SAFE_BOTTOM, SAFE_TOP, SANS, SERIF } from "./tokens";
+import { AccentText, Backdrop, KudoSymbol, LinkButton, PromoPill, Wordmark, palette, questionSize } from "./Parts";
+import { CARD_HEIGHT, CARD_WIDTH, SAFE_BOTTOM, SAFE_TOP, SERIF, type CardAccent } from "./tokens";
 
 /**
- * Carte « flamme » 1080×1920 (statut WhatsApp / TikTok).
- * Anonymat : jamais le nom du votant ; on montre la question, la promo et le nombre de flammes du joueur.
+ * Carte « Kudo » 1080×1920 (statut WhatsApp / TikTok) : modèle graphique de la marque « La Voix », sans photo
+ * (la photo locale facultative est reportée après le pilote, voir docs/FRONTEND.md).
+ * Anonymat : jamais le nom du votant. On montre la question et la communauté, JAMAIS un décompte de Kudos reçus
+ * (pas d'affichage public des votes) : `flameCount` du contrat est volontairement ignoré.
+ * `accent` (corail par défaut) n'est pas dans le contrat : le serveur n'en passe pas, la carte reste corail.
  */
-export function FlameCard({ question, promoLabel, flameCount, inviteLink, theme }: FlameCardProps) {
-  const p = palette(theme);
-  const count = Math.max(0, Math.round(flameCount));
-  const countLabel = count <= 1 ? `${count} flamme` : `${count} flammes`;
+export function FlameCard({ question, promoLabel, inviteLink, theme, accent }: FlameCardProps & { accent?: CardAccent }) {
+  const p = palette(theme, accent);
 
   return (
     <div
@@ -25,61 +26,45 @@ export function FlameCard({ question, promoLabel, flameCount, inviteLink, theme 
         paddingLeft: 84,
         paddingRight: 84,
         backgroundColor: p.bg,
-        fontFamily: SANS,
+        fontFamily: SERIF,
       }}
     >
       <Backdrop p={p} />
 
-      <Wordmark p={p} />
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 18 }}>
+        <Wordmark p={p} size={92} />
+        <AccentText text="La hype se vote ici." p={p} size={36} lineHeight={1.2} />
+      </div>
 
       <div style={{ display: "flex", flex: 1, flexDirection: "column", alignItems: "center", justifyContent: "center", width: "100%" }}>
-        <FlameGlyph size={250} id="hero" />
+        <KudoSymbol size={250} p={p} rings />
 
         <div
           style={{
             display: "flex",
-            marginTop: 40,
-            fontFamily: SANS,
-            fontWeight: 700,
-            fontSize: 32,
-            letterSpacing: 5,
+            marginTop: 44,
+            fontFamily: SERIF,
+            fontWeight: 400,
+            fontSize: 30,
+            letterSpacing: 4.2,
             textTransform: "uppercase",
             color: p.muted,
             textAlign: "center",
           }}
         >
-          Quelqu&apos;un de ma promo m&apos;a choisi(e)
+          Ma communauté a voté
         </div>
 
-        <div
-          style={{
-            display: "flex",
-            marginTop: 36,
-            maxWidth: 912,
-            textAlign: "center",
-            justifyContent: "center",
-            fontFamily: SERIF,
-            fontWeight: 500,
-            fontSize: questionSize(question),
-            lineHeight: 1.14,
-            color: p.text,
-            letterSpacing: -1,
-          }}
-        >
-          {question}
+        <div style={{ display: "flex", marginTop: 34 }}>
+          <AccentText text={question} p={p} size={questionSize(question)} lineHeight={1.12} />
         </div>
 
         <div style={{ display: "flex", marginTop: 56 }}>
-          <PromoPill p={p} label={promoLabel} size={promoLabel.length > 40 ? 30 : 38} />
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 16, marginTop: 36 }}>
-          <FlameGlyph size={52} id="cnt" />
-          <div style={{ display: "flex", fontFamily: SANS, fontWeight: 700, fontSize: 46, color: p.text }}>{countLabel}</div>
+          <PromoPill p={p} label={promoLabel} size={promoLabel.length > 40 ? 30 : 36} />
         </div>
       </div>
 
-      <LinkButton p={p} link={inviteLink} caption="Et toi, qui te choisit ? Rejoins la promo" />
+      <LinkButton p={p} link={inviteLink} caption="Et toi, qui te choisit ? Rejoins la communauté." />
     </div>
   );
 }

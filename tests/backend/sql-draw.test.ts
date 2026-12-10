@@ -62,13 +62,17 @@ describe("tirage : exclusions", () => {
     }
   });
 
-  it("filtre d'audience : garçons / filles", async () => {
+  // ADAPTATION (F3 : plus de ciblage par genre) : p_audience reste dans la signature (compatibilité) mais est ignoré.
+  it("l'audience est ignorée : « girls » et « boys » tirent des deux genres, sans erreur", async () => {
     const { users } = await makeCrowd(t, 6, 6);
     const genders = new Map(users.map((u) => [u.id, u.gender]));
-    for (let i = 0; i < 10; i++) {
-      expect((await draw(users[0].id, "girls")).every((id) => genders.get(id) === "girl")).toBe(true);
-      expect((await draw(users[0].id, "boys")).every((id) => genders.get(id) === "boy")).toBe(true);
+    const seen = { girls: new Set<string>(), boys: new Set<string>() };
+    for (let i = 0; i < 30; i++) {
+      for (const g of (await draw(users[0].id, "girls")).map((id) => genders.get(id)!)) seen.girls.add(g);
+      for (const g of (await draw(users[0].id, "boys")).map((id) => genders.get(id)!)) seen.boys.add(g);
     }
+    expect([...seen.girls].sort()).toEqual(["boy", "girl"]);
+    expect([...seen.boys].sort()).toEqual(["boy", "girl"]);
   });
 
   it("respecte les prénoms écartés d'office (« forbid »)", async () => {

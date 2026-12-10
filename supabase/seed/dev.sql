@@ -1,6 +1,13 @@
 -- =====================================================================
--- Flamme — données de DÉVELOPPEMENT LOCAL (jamais en production).
+-- Kudo — données de DÉVELOPPEMENT LOCAL (jamais en production).
 -- Exécuté par `supabase db reset` (voir supabase/config.toml, [db.seed]).
+--
+-- GARDE : ce script ÉCHOUE hors base locale. Il exige, au choix,
+--   * le secret JWT public de la pile locale `supabase start` (`app.settings.jwt_secret`), ou
+--   * l'accord explicite  set kudo.allow_demo_seed = 'on';  (autre base de développement jetable),
+-- ET refuse toujours une base contenant déjà de vraies données (comptes non anonymes, ou une promo autre que
+-- la promo de démonstration). Un projet hébergé n'a jamais le secret local ; aucune variable n'est à
+-- définir en production : il suffit de ne pas exécuter ce fichier.
 --
 --   * promo de démonstration « Université Démo · Droit · L3 · 2026-2027 » : 25 membres, ouverte ;
 --   * lien de promo stable : /j/demo2026 ;
@@ -10,6 +17,7 @@
 -- =====================================================================
 do $$
 declare
+  c_local_jwt constant text := 'super-secret-jwt-token-with-at-least-32-characters-long'; -- valeur PUBLIQUE de la pile locale
   v_promo uuid;
   v_first uuid;
   v_ref_code text;
@@ -22,14 +30,22 @@ declare
     'Moussa L.', 'Nadia G.', 'Cédric M.', 'Esther B.', 'Landry O.', 'Sandra Y.', 'Franck K.', 'Grace A.',
     'Didier T.', 'Rosine N.', 'Romaric S.', 'Carine D.', 'Boris Z.', 'Nathalie K.', 'Hervé B.', 'Linda M.'
   ];
-  v_genders text[] := array[
-    'girl', 'boy', 'girl', 'boy', 'girl', 'boy', 'girl', 'boy', 'girl',
-    'boy', 'girl', 'boy', 'girl', 'boy', 'girl', 'boy', 'girl',
-    'boy', 'girl', 'boy', 'girl', 'boy', 'girl', 'boy', 'girl'
-  ];
   v_nicks text[] := array['La Boss', null, null, 'Le Pro', null, null, null, 'Prof', null];
   i int;
 begin
+  -- 1. garde « base locale » (échoue avant toute écriture)
+  if coalesce(current_setting('app.settings.jwt_secret', true), '') <> c_local_jwt
+     and coalesce(current_setting('kudo.allow_demo_seed', true), '') <> 'on' then
+    raise exception 'dev.sql refusé : ce n''est pas une base locale (secret JWT local absent, kudo.allow_demo_seed non activé). Ce seed ne doit jamais tourner en production.'
+      using errcode = 'P0001';
+  end if;
+  -- 2. jamais sur de vraies données : comptes non anonymes ou promo autre que la démonstration
+  if exists (select 1 from auth.users u where not coalesce(u.is_anonymous, false))
+     or exists (select 1 from public.promos pr where pr.etablissement <> 'Université Démo') then
+    raise exception 'dev.sql refusé : la base contient de vraies données (comptes non anonymes ou promo réelle).'
+      using errcode = 'P0001';
+  end if;
+
   if exists (select 1 from public.promos where etablissement = 'Université Démo') then
     raise notice 'dev.sql : la promo de démonstration existe déjà, rien à faire.';
     return;
@@ -52,7 +68,7 @@ begin
       v_code := v_ref_code;
     end if;
     perform public.fl_join(
-      v_user, v_code, v_names[i], v_genders[i], v_nicks[((i - 1) % 9) + 1], null, now() - interval '10 days'
+      v_user, v_code, v_names[i], null, v_nicks[((i - 1) % 9) + 1], null, now() - interval '10 days'
     );
     if i = 1 then
       v_first := v_user;

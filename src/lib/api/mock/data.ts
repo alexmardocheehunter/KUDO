@@ -1,17 +1,15 @@
 import type {
+  AdminAuditEntry,
   AdminForbiddenName,
-  AdminPhoto,
   AdminPromoRow,
   AdminQuestion,
   AdminReport,
   AdminSettings,
-  Gender,
   Kpis,
-  QuestionAudience,
   QuestionTheme,
 } from "@/lib/contracts/types";
 
-/** Jeux de données simulés (NEXT_PUBLIC_API_MOCKS=1). Réalistes, en français avec une touche de nouchi. */
+/** Jeux de données simulés (NEXT_PUBLIC_API_MOCKS=1), alignés sur le contrat v2 (ni genre, ni photo, ni indice, ni classement). Réalistes, en français avec une touche de nouchi. */
 
 // ───────── Promos ─────────
 
@@ -66,50 +64,36 @@ export function promoLabel(p: Pick<MockPromoSeed, "etablissement" | "filiere" | 
   return `${p.etablissement} · ${p.filiere} · ${p.niveau} · ${p.annee}`;
 }
 
-// ───────── Camarades ─────────
+// ───────── Membres de la communauté ─────────
 
 export interface MockPerson {
   id: string;
   first: string;
   initial: string;
-  gender: Gender;
-  nickname: string | null;
+  /** Teinte de départ de l'avatar graphique (l'interface la dérive du prénom : aucune photo). */
   hue: number;
-  photo: boolean;
 }
 
 export const PEOPLE: MockPerson[] = [
-  { id: "u_awa", first: "Awa", initial: "K", gender: "girl", nickname: "Awa la Reine", hue: 24, photo: true },
-  { id: "u_koffi", first: "Koffi", initial: "A", gender: "boy", nickname: "Le Cerveau", hue: 38, photo: true },
-  { id: "u_aya", first: "Aya", initial: "T", gender: "girl", nickname: null, hue: 12, photo: false },
-  { id: "u_yao", first: "Yao", initial: "D", gender: "boy", nickname: "DJ Yao", hue: 44, photo: true },
-  { id: "u_mariam", first: "Mariam", initial: "S", gender: "girl", nickname: "Mimi", hue: 8, photo: true },
-  { id: "u_serge", first: "Serge", initial: "N", gender: "boy", nickname: "Le Délégué", hue: 30, photo: false },
-  { id: "u_fatou", first: "Fatou", initial: "C", gender: "girl", nickname: null, hue: 18, photo: true },
-  { id: "u_kevin", first: "Kévin", initial: "B", gender: "boy", nickname: "KB", hue: 50, photo: false },
-  { id: "u_adjoua", first: "Adjoua", initial: "L", gender: "girl", nickname: "Adjo", hue: 4, photo: true },
-  { id: "u_ibrahim", first: "Ibrahim", initial: "T", gender: "boy", nickname: "Ibou", hue: 34, photo: true },
-  { id: "u_prisca", first: "Prisca", initial: "M", gender: "girl", nickname: null, hue: 20, photo: false },
-  { id: "u_junior", first: "Junior", initial: "Z", gender: "boy", nickname: "Junior le Sage", hue: 42, photo: true },
-  { id: "u_nadege", first: "Nadège", initial: "F", gender: "girl", nickname: "Nana", hue: 14, photo: true },
-  { id: "u_cedric", first: "Cédric", initial: "A", gender: "boy", nickname: null, hue: 28, photo: false },
-  { id: "u_olivia", first: "Olivia", initial: "D", gender: "girl", nickname: null, hue: 10, photo: true },
-  { id: "u_brice", first: "Brice", initial: "K", gender: "boy", nickname: "Le Boss", hue: 46, photo: true },
-  { id: "u_salimata", first: "Salimata", initial: "B", gender: "girl", nickname: "Sali", hue: 6, photo: false },
-  { id: "u_moussa", first: "Moussa", initial: "D", gender: "boy", nickname: null, hue: 36, photo: true },
+  { id: "u_awa", first: "Awa", initial: "K", hue: 24 },
+  { id: "u_koffi", first: "Koffi", initial: "A", hue: 38 },
+  { id: "u_aya", first: "Aya", initial: "T", hue: 12 },
+  { id: "u_yao", first: "Yao", initial: "D", hue: 44 },
+  { id: "u_mariam", first: "Mariam", initial: "S", hue: 8 },
+  { id: "u_serge", first: "Serge", initial: "N", hue: 30 },
+  { id: "u_fatou", first: "Fatou", initial: "C", hue: 18 },
+  { id: "u_kevin", first: "Kévin", initial: "B", hue: 50 },
+  { id: "u_adjoua", first: "Adjoua", initial: "L", hue: 4 },
+  { id: "u_ibrahim", first: "Ibrahim", initial: "T", hue: 34 },
+  { id: "u_prisca", first: "Prisca", initial: "M", hue: 20 },
+  { id: "u_junior", first: "Junior", initial: "Z", hue: 42 },
+  { id: "u_nadege", first: "Nadège", initial: "F", hue: 14 },
+  { id: "u_cedric", first: "Cédric", initial: "A", hue: 28 },
+  { id: "u_olivia", first: "Olivia", initial: "D", hue: 10 },
+  { id: "u_brice", first: "Brice", initial: "K", hue: 46 },
+  { id: "u_salimata", first: "Salimata", initial: "B", hue: 6 },
+  { id: "u_moussa", first: "Moussa", initial: "D", hue: 36 },
 ];
-
-/** « Photo » simulée : buste stylisé sur dégradé chaud (data URI, aucun fichier ni réseau). */
-export function avatarDataUrl(hue: number): string {
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">` +
-    `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
-    `<stop offset="0" stop-color="hsl(${hue} 70% 62%)"/><stop offset="1" stop-color="hsl(${(hue + 18) % 360} 60% 38%)"/></linearGradient></defs>` +
-    `<rect width="96" height="96" fill="url(#g)"/>` +
-    `<circle cx="48" cy="38" r="17" fill="hsl(${hue} 35% 22%)" opacity=".9"/>` +
-    `<path d="M14 96c2-22 16-30 34-30s32 8 34 30z" fill="hsl(${hue} 35% 22%)" opacity=".9"/></svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-}
 
 // ───────── Questions ─────────
 
@@ -117,46 +101,40 @@ export interface MockQuestion {
   id: string;
   text: string;
   theme: QuestionTheme;
-  audience: QuestionAudience;
 }
 
 export const QUESTIONS: MockQuestion[] = [
-  { id: "q01", text: "Qui va devenir boss en premier ?", theme: "ambition", audience: "all" },
-  { id: "q02", text: "Qui est le plus enjaillé de l'amphi ?", theme: "ambiance", audience: "all" },
-  { id: "q03", text: "Avec qui tu montes un business ?", theme: "ambition", audience: "all" },
-  { id: "q04", text: "Qui met l'ambiance dès qu'il arrive ?", theme: "ambiance", audience: "all" },
-  { id: "q05", text: "Qui a toujours le meilleur drip de la promo ?", theme: "style", audience: "all" },
-  { id: "q06", text: "Qui te fait rire sans même essayer ?", theme: "humour", audience: "all" },
-  { id: "q07", text: "Qui partage ses cours sans jamais râler ?", theme: "entraide", audience: "all" },
-  { id: "q08", text: "Qui te sauve la veille des exams ?", theme: "entraide", audience: "all" },
-  { id: "q09", text: "Qui ferait un délégué en or ?", theme: "ambition", audience: "all" },
-  { id: "q10", text: "Qui a le meilleur humour de la promo ?", theme: "humour", audience: "all" },
-  { id: "q11", text: "Qui trouve toujours le bon plan sur le campus ?", theme: "ambiance", audience: "all" },
-  { id: "q12", text: "Qui reste solide quand ça chauffe ?", theme: "entraide", audience: "all" },
-  { id: "q13", text: "Qui est le garçon le mieux sapé de la promo ?", theme: "style", audience: "boys" },
-  { id: "q14", text: "Qui est la fille la plus stylée de la promo ?", theme: "style", audience: "girls" },
-  { id: "q15", text: "Qui va sortir major de la promo ?", theme: "ambition", audience: "all" },
-  { id: "q16", text: "Qui a la meilleure énergie le lundi matin ?", theme: "ambiance", audience: "all" },
-  { id: "q17", text: "Qui est ton partenaire idéal pour un exposé ?", theme: "entraide", audience: "all" },
-  { id: "q18", text: "Qui raconte les meilleures anecdotes ?", theme: "humour", audience: "all" },
-  { id: "q19", text: "Qui a le style le plus original ?", theme: "style", audience: "all" },
-  { id: "q20", text: "Qui aura sa propre entreprise avant 30 ans ?", theme: "ambition", audience: "all" },
+  { id: "q01", text: "Qui va devenir boss en premier ?", theme: "ambition" },
+  { id: "q02", text: "Qui est le plus enjaillé de l'amphi ?", theme: "ambiance" },
+  { id: "q03", text: "Avec qui tu montes un business ?", theme: "ambition" },
+  { id: "q04", text: "Qui met l'ambiance dès qu'il arrive ?", theme: "ambiance" },
+  { id: "q05", text: "Qui a toujours le meilleur drip ?", theme: "style" },
+  { id: "q06", text: "Qui te fait rire sans même essayer ?", theme: "humour" },
+  { id: "q07", text: "Qui partage ses cours sans jamais râler ?", theme: "entraide" },
+  { id: "q08", text: "Qui te sauve la veille des exams ?", theme: "entraide" },
+  { id: "q09", text: "Qui ferait un délégué en or ?", theme: "ambition" },
+  { id: "q10", text: "Qui a le meilleur humour du groupe ?", theme: "humour" },
+  { id: "q11", text: "Qui trouve toujours le bon plan sur le campus ?", theme: "ambiance" },
+  { id: "q12", text: "Qui reste solide quand ça chauffe ?", theme: "entraide" },
+  { id: "q13", text: "Qui est le mieux sapé du groupe ?", theme: "style" },
+  { id: "q14", text: "Qui a toujours la classe, même sans effort ?", theme: "style" },
+  { id: "q15", text: "Qui va sortir major ?", theme: "ambition" },
+  { id: "q16", text: "Qui a la meilleure énergie le lundi matin ?", theme: "ambiance" },
+  { id: "q17", text: "Qui est ton partenaire idéal pour un exposé ?", theme: "entraide" },
+  { id: "q18", text: "Qui raconte les meilleures anecdotes ?", theme: "humour" },
+  { id: "q19", text: "Qui a le style le plus original ?", theme: "style" },
+  { id: "q20", text: "Qui aura sa propre entreprise avant 30 ans ?", theme: "ambition" },
 ];
 
-/** Flammes de départ (la dernière est la « flamme de bienvenue » de l'équipe). */
-export const SEED_FLAMES: Array<{ qId: string; hint: string; hoursAgo: number; seen: boolean }> = [
-  { qId: "q01", hint: "Une fille de L3 Droit", hoursAgo: 3, seen: false },
-  { qId: "q02", hint: "Quelqu'un de ta promo", hoursAgo: 1.2, seen: false },
-  { qId: "q04", hint: "Un compliment de l'équipe Flamme", hoursAgo: 26, seen: true },
+/** Kudos de départ (aucun indice sur le votant ; le dernier est le Kudo de bienvenue de l'équipe). */
+export const SEED_FLAMES: Array<{ qId: string; hoursAgo: number; seen: boolean }> = [
+  { qId: "q01", hoursAgo: 3, seen: false },
+  { qId: "q02", hoursAgo: 1.2, seen: false },
+  { qId: "q04", hoursAgo: 26, seen: true },
 ];
 
-/** Flammes qui « arrivent » après chaque session terminée (démo). */
-export const ARRIVING_FLAMES: Array<{ qId: string; hint: string }> = [
-  { qId: "q10", hint: "Un garçon de L3 Droit" },
-  { qId: "q12", hint: "Quelqu'un de ta promo" },
-  { qId: "q03", hint: "Une fille de L3 Droit" },
-  { qId: "q06", hint: "Un garçon de L3 Droit" },
-];
+/** Kudos qui « arrivent » après chaque session terminée (démo). */
+export const ARRIVING_FLAMES: Array<{ qId: string }> = [{ qId: "q10" }, { qId: "q12" }, { qId: "q03" }, { qId: "q06" }];
 
 // ───────── Admin ─────────
 
@@ -174,20 +152,55 @@ export function seedAdminQuestions(): AdminQuestion[] {
     id: q.id,
     text: q.text,
     theme: q.theme,
-    audience: q.audience,
     active: i !== 16 && i !== 18,
     createdAt: `2026-11-${String(10 + (i % 15)).padStart(2, "0")}T09:00:00Z`,
   }));
 }
 
-export function seedAdminReports(): AdminReport[] {
+/** Signalements : `targetStatus`, `eligibleReporters` et `quarantinedUntil` suivent le contrat v2 (admin seulement). */
+export function seedAdminReports(now = Date.now()): AdminReport[] {
   return [
-    { id: "r1", kind: "not_in_promo", status: "open", promoId: "p_droit_l3", targetUserId: "u_cedric", targetDisplayName: "Cédric A.", targetPhotoUrl: null, reportCount: 3, createdAt: "2026-12-07T18:20:00Z" },
-    { id: "r2", kind: "fake_profile", status: "open", promoId: "p_droit_l3", targetUserId: "u_prisca", targetDisplayName: "Prisca M.", targetPhotoUrl: avatarDataUrl(20), reportCount: 1, createdAt: "2026-12-08T07:05:00Z" },
-    { id: "r3", kind: "inappropriate_photo", status: "open", promoId: "p_rt_l3", targetUserId: "u_kevin", targetDisplayName: "Kévin B.", targetPhotoUrl: avatarDataUrl(50), reportCount: 2, createdAt: "2026-12-08T09:40:00Z" },
-    { id: "r4", kind: "claim_name", status: "open", promoId: "p_rt_l3", targetUserId: "u_olivia", targetDisplayName: "Olivia D.", targetPhotoUrl: null, reportCount: 1, createdAt: "2026-12-08T11:12:00Z" },
-    { id: "r5", kind: "not_in_promo", status: "actioned", promoId: "p_rt_l3", targetUserId: "u_moussa", targetDisplayName: "Moussa D.", targetPhotoUrl: null, reportCount: 3, createdAt: "2026-12-05T12:00:00Z" },
-    { id: "r6", kind: "fake_profile", status: "dismissed", promoId: "p_droit_l3", targetUserId: "u_junior", targetDisplayName: "Junior Z.", targetPhotoUrl: null, reportCount: 1, createdAt: "2026-12-04T15:30:00Z" },
+    {
+      id: "r1", kind: "not_in_promo", status: "open", promoId: "p_droit_l3", targetUserId: "u_cedric", targetDisplayName: "Cédric A.", targetPhotoUrl: null,
+      targetStatus: "quarantined", reportCount: 4, eligibleReporters: 3, quarantinedUntil: new Date(now + 17 * 3_600_000).toISOString(), createdAt: "2026-12-07T18:20:00Z",
+    },
+    {
+      id: "r2", kind: "fake_profile", status: "open", promoId: "p_droit_l3", targetUserId: "u_prisca", targetDisplayName: "Prisca M.", targetPhotoUrl: null,
+      targetStatus: "active", reportCount: 2, eligibleReporters: 1, quarantinedUntil: null, createdAt: "2026-12-08T07:05:00Z",
+    },
+    {
+      id: "r3", kind: "inappropriate_photo", status: "open", promoId: "p_rt_l3", targetUserId: "u_kevin", targetDisplayName: "Kévin B.", targetPhotoUrl: null,
+      targetStatus: "active", reportCount: 2, eligibleReporters: 2, quarantinedUntil: null, createdAt: "2026-12-08T09:40:00Z",
+    },
+    {
+      id: "r4", kind: "claim_name", status: "open", promoId: "p_rt_l3", targetUserId: "u_olivia", targetDisplayName: "Olivia D.", targetPhotoUrl: null,
+      targetStatus: "active", reportCount: 1, eligibleReporters: 1, quarantinedUntil: null, createdAt: "2026-12-08T11:12:00Z",
+    },
+    {
+      id: "r5", kind: "not_in_promo", status: "actioned", promoId: "p_rt_l3", targetUserId: "u_moussa", targetDisplayName: "Moussa D.", targetPhotoUrl: null,
+      targetStatus: "removed", reportCount: 3, eligibleReporters: 3, quarantinedUntil: null, createdAt: "2026-12-05T12:00:00Z",
+    },
+    {
+      id: "r6", kind: "fake_profile", status: "dismissed", promoId: "p_droit_l3", targetUserId: "u_junior", targetDisplayName: "Junior Z.", targetPhotoUrl: null,
+      targetStatus: "active", reportCount: 1, eligibleReporters: 1, quarantinedUntil: null, createdAt: "2026-12-04T15:30:00Z",
+    },
+  ];
+}
+
+/** Journal d'administration de départ (id décroissants, plus récent d'abord comme le serveur). */
+export function seedAudit(now = Date.now()): AdminAuditEntry[] {
+  const ago = (h: number) => new Date(now - h * 3_600_000).toISOString();
+  const admin = { actorId: "me_admin", actorEmail: "admin@kudo.example" };
+  return [
+    { id: 9, ...admin, action: "report_remove_member", targetUserId: "u_moussa", promoId: "p_rt_l3", reportId: "r5", details: { reportKind: "not_in_promo" }, createdAt: ago(30) },
+    { id: 8, actorId: null, actorEmail: null, action: "quarantine_started", targetUserId: "u_cedric", promoId: "p_droit_l3", reportId: "r1", details: { until: ago(-17) }, createdAt: ago(7) },
+    { id: 7, ...admin, action: "report_dismiss", targetUserId: "u_junior", promoId: "p_droit_l3", reportId: "r6", details: {}, createdAt: ago(52) },
+    { id: 6, ...admin, action: "settings_update", targetUserId: null, promoId: null, reportId: null, details: { patch: { pauseMinutes: 60 } }, createdAt: ago(70) },
+    { id: 5, ...admin, action: "ambassador_set", targetUserId: "u_koffi", promoId: "p_droit_l3", reportId: null, details: {}, createdAt: ago(96) },
+    { id: 4, ...admin, action: "question_create", targetUserId: null, promoId: null, reportId: null, details: { count: 20 }, createdAt: ago(120) },
+    { id: 3, ...admin, action: "promo_create", targetUserId: null, promoId: "p_rt_l3", reportId: null, details: { label: "ESATIC" }, createdAt: ago(140) },
+    { id: 2, ...admin, action: "invite_link_create", targetUserId: null, promoId: "p_rt_l3", reportId: null, details: { kind: "community" }, createdAt: ago(141) },
+    { id: 1, actorId: null, actorEmail: null, action: "quarantine_expired", targetUserId: "u_serge", promoId: "p_droit_l3", reportId: null, details: {}, createdAt: ago(160) },
   ];
 }
 
@@ -195,10 +208,7 @@ export const DEFAULT_SETTINGS: AdminSettings = {
   openThreshold: 20,
   questionsPerSession: 12,
   pauseMinutes: 60,
-  minHintGroupSize: 10,
   reportsBeforeRemoval: 3,
-  newAccountVoteDelayHours: 48,
-  hintRequiresNotifications: false,
   flameDeliveryDelayHoursMin: 2,
   flameDeliveryDelayHoursMax: 6,
   flameBatchMinutes: 60,
@@ -210,18 +220,7 @@ export const DEFAULT_SETTINGS: AdminSettings = {
   pushQuietEndHour: 7,
 };
 
-/** Photos à vérifier (file « unchecked »), plus anciennes d'abord. */
-export function seedAdminPhotos(): AdminPhoto[] {
-  return [
-    { userId: "u_prisca", displayName: "Prisca M.", photoUrl: avatarDataUrl(20), promoId: "p_droit_l3", promoLabel: "Université FHB · Droit · L3", createdAt: "2026-12-08T07:05:00Z" },
-    { userId: "u_kevin", displayName: "Kévin B.", photoUrl: avatarDataUrl(50), promoId: "p_rt_l3", promoLabel: "ESATIC · Réseaux & Télécoms · L3", createdAt: "2026-12-08T09:40:00Z" },
-    { userId: "u_brice", displayName: "Brice K.", photoUrl: avatarDataUrl(210), promoId: "p_droit_l3", promoLabel: "Université FHB · Droit · L3", createdAt: "2026-12-08T10:15:00Z" },
-    { userId: "u_nadege", displayName: "Nadège F.", photoUrl: avatarDataUrl(330), promoId: "p_rt_l3", promoLabel: "ESATIC · Réseaux & Télécoms · L3", createdAt: "2026-12-08T11:02:00Z" },
-    { userId: "u_ibrahim", displayName: "Ibrahim T.", photoUrl: avatarDataUrl(120), promoId: "p_droit_l3", promoLabel: "Université FHB · Droit · L3", createdAt: "2026-12-08T12:30:00Z" },
-  ];
-}
-
-export const SEED_FORBIDDEN: AdminForbiddenName[] = ["admin", "flamme", "connard", "merde", "putain", "salope"].map((word, i) => ({
+export const SEED_FORBIDDEN: AdminForbiddenName[] = ["admin", "kudo", "connard", "merde", "putain", "salope"].map((word, i) => ({
   id: `fw${i + 1}`,
   word,
 }));
@@ -245,12 +244,31 @@ export function mockKpis(days: number): Kpis {
       install_accepted: n(301),
       notif_prompt_shown: n(640),
       notif_accepted: n(288),
-      share_clicked: n(241),
-      share_completed: n(168),
+      share_clicked: 0,
+      share_completed: 0,
       account_secured: n(117),
       return_d7: n(244),
+      share_intent: n(241),
+      referral_visit: n(1840),
+      signup_attributed: n(1090),
+      session_completed: n(930),
+      referral_qualified: n(610),
+    },
+    sampleSizes: { playersInWindow: n(1126), playersTotal: 1480, joinsInWindow: n(1126), d7Cohort: n(420), clickToFirstVote: n(982) },
+    growth: {
+      activationRate: 0.27,
+      activatedReferrals: n(610),
+      activeUsers: n(2260),
+      shareIntents: n(241),
+      personal: { visits: n(1240), signupsAttributed: n(760), activated: n(402) },
+      community: { visits: n(600), signupsAttributed: n(330), activated: n(208) },
+    },
+    retention: {
+      timezone: "Africa/Abidjan",
+      d7Strict: { cohort: n(420), retained: n(96), rate: 0.2286 },
+      d7to13: { cohort: n(310), retained: n(118), rate: 0.3806 },
     },
   };
 }
 
-export const FORBIDDEN_NAME_RE = /admin|flamme|connard|merde|putain|salope/i;
+export const FORBIDDEN_NAME_RE = /admin|kudo|connard|merde|putain|salope/i;

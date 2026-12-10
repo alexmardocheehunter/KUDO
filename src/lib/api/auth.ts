@@ -10,21 +10,39 @@ async function supabase() {
   return getSupabaseBrowser();
 }
 
+/** Clé publique Cloudflare Turnstile. Absente (développement, mode simulé) : aucun widget, aucun jeton. */
+export const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
+
 export class AuthFlowError extends Error {
-  constructor(message: string) {
+  /** `captcha` : la vérification Turnstile est à refaire (jeton absent, expiré ou refusé). */
+  readonly kind: "captcha" | "other";
+  constructor(message: string, kind: "captcha" | "other" = "other") {
     super(message);
     this.name = "AuthFlowError";
+    this.kind = kind;
   }
 }
 
-/** Compte anonyme créé en silence au premier « Commencer » (aucune connexion demandée avant le premier vote). */
-export async function ensureAnonymousSession(): Promise<void> {
+/**
+ * Compte anonyme créé en silence au premier « Commencer » (aucune connexion demandée avant le premier vote, aucun mot de passe).
+ * Si `NEXT_PUBLIC_TURNSTILE_SITE_KEY` est défini, le jeton Turnstile est transmis à Supabase Auth (`captchaToken`) ;
+ * sinon aucun jeton n'est envoyé (dev). Une session existante est réutilisée : aucun second compte.
+ */
+export async function ensureAnonymousSession(captchaToken?: string): Promise<void> {
   if (API_MOCKS) return;
   const sb = await supabase();
   const { data } = await sb.auth.getSession();
   if (data.session) return;
-  const { error } = await sb.auth.signInAnonymously();
-  if (error) throw new AuthFlowError("Impossible de démarrer ta session. Réessaie dans un instant.");
+  if (TURNSTILE_SITE_KEY && !captchaToken) {
+    throw new AuthFlowError("La vérification de sécurité n'est pas terminée. Patiente un instant ou relance-la.", "captcha");
+  }
+  const { error } = await sb.auth.signInAnonymously({ options: captchaToken ? { captchaToken } : undefined });
+  if (error) {
+    if (/captcha/i.test(error.message)) {
+      throw new AuthFlowError("La vérification de sécurité a échoué ou expiré. Relance-la puis réessaie.", "captcha");
+    }
+    throw new AuthFlowError("Impossible de démarrer ta session. Réessaie dans un instant.");
+  }
 }
 
 function callbackUrl(next: string): string {
@@ -32,8 +50,8 @@ function callbackUrl(next: string): string {
 }
 
 /**
- * « Ne perds pas tes flammes » : lie le compte anonyme à Google (`linkIdentity`).
- * Renvoie "done" (mode simulé) ou "redirecting" (le navigateur part vers Google).
+ * « Sécuriser mon compte » : rattache Google au MÊME compte anonyme (`linkIdentity`), jamais un second compte :
+ * les Kudos et les votes sont conservés. Renvoie "done" (mode simulé) ou "redirecting" (le navigateur part vers Google).
  */
 export async function linkGoogle(next = "/reglages"): Promise<"done" | "redirecting"> {
   if (API_MOCKS) {
@@ -44,7 +62,7 @@ export async function linkGoogle(next = "/reglages"): Promise<"done" | "redirect
   const { error } = await sb.auth.linkIdentity({ provider: "google", options: { redirectTo: callbackUrl(next) } });
   if (error) {
     const msg = /already|exist/i.test(error.message)
-      ? "Ce compte Google est déjà utilisé par un autre profil Flamme."
+      ? "Ce compte Google est déjà rattaché à un autre profil Kudo. Rien n'a été fusionné : tes Kudos et tes votes restent sur ce compte."
       : "La connexion avec Google n'a pas marché. Réessaie.";
     throw new AuthFlowError(msg);
   }
@@ -58,14 +76,6 @@ export async function signInWithGoogle(next = "/admin"): Promise<"done" | "redir
   const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: callbackUrl(next) } });
   if (error) throw new AuthFlowError("La connexion avec Google n'a pas marché. Réessaie.");
   return "redirecting";
-}
-
-/** Fin du retour OAuth : le client échange le code contre une session (détection auto dans l'URL). */
-export async function completeAuthCallback(): Promise<boolean> {
-  if (API_MOCKS) return true;
-  const sb = await supabase();
-  const { data, error } = await sb.auth.getSession();
-  return !error && !!data.session;
 }
 
 export async function signOut(): Promise<void> {

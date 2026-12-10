@@ -1,7 +1,8 @@
-# Flamme
+# Kudo
 
-Sondages de compliments anonymes entre étudiants d'une même promo (18 ans et plus). On vote pour des prénoms, on reçoit des
-« flammes », on les partage en statut WhatsApp ou TikTok. Pilote campus, mobile d'abord (écran de référence : 360 px).
+Kudo : plateforme de reconnaissance sociale pour les communautés (pilote : promotions étudiantes, 18 ans et plus). On vote pour des
+prénoms, on reçoit des Kudos (compliments anonymes), on les partage en statut WhatsApp ou TikTok. Mobile d'abord (écran de référence : 360 px).
+Plan et décisions de la finalisation : `docs/KUDO-PLAN.md` ; rapport des agents : `docs/KUDO-HANDOFF.md`.
 
 - **Front** : Next.js 16 (App Router, Cache Components), React 19, Tailwind 4, TypeScript. Interface en français, thème **clair
   (beige) par défaut**, sombre en option. PWA (installation, notifications push).

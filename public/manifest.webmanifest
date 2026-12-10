@@ -1,16 +1,16 @@
 {
   "id": "/",
-  "name": "Flamme",
-  "short_name": "Flamme",
-  "description": "Les compliments anonymes de ta promo. Choisis, reçois des flammes, partage en statut.",
+  "name": "Kudo",
+  "short_name": "Kudo",
+  "description": "La hype se vote ici. Vote en anonyme pour les prénoms de ta communauté, reçois des Kudos, partage-les en statut. 18 ans et plus.",
   "lang": "fr",
   "dir": "ltr",
   "start_url": "/sondage?source=pwa",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F4EDE0",
-  "theme_color": "#F4EDE0",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
   "categories": ["social", "lifestyle"],
   "icons": [
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
@@ -19,7 +19,7 @@
     { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ],
   "shortcuts": [
-    { "name": "Mes flammes", "short_name": "Flammes", "url": "/flammes", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Classement", "short_name": "Classement", "url": "/classement", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Mes Kudos", "short_name": "Mes Kudos", "url": "/flammes", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Sondage", "short_name": "Sondage", "url": "/sondage", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

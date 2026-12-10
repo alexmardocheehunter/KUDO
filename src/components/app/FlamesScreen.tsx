@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { Fragment, useEffect, type CSSProperties } from "react";
 import type { Flame } from "@/lib/contracts/types";
 import { friendlyError, getFlames, markFlameSeen } from "@/lib/api";
@@ -11,10 +10,9 @@ import { useAsync, useInterval, useNowCoarse, useOnVisible } from "@/lib/ui/hook
 import { plural, timeAgo } from "@/lib/ui/format";
 import { useApp } from "./AppProvider";
 import { useMe } from "./AppShell";
-import { usePrompts } from "./PromptProvider";
 import { SecureAccountCard } from "./SecureAccountCard";
 
-/** Mes flammes : compliments reçus avec leur indice (jamais le nom du votant), prêts à partager. */
+/** Mes Kudos : compliments reçus, prêts à partager. Aucun indice sur la personne qui a voté, aucun compteur public. */
 export function FlamesScreen() {
   const me = useMe();
   const { refreshMe } = useApp();
@@ -41,9 +39,15 @@ export function FlamesScreen() {
   return (
     <div>
       <ScreenHeader
-        title="Mes flammes"
+        title="Mes Kudos"
         subtitle={
-          items ? (items.length > 0 ? `${items.length} ${plural(items.length, "compliment reçu", "compliments reçus")}` : "Elles arrivent ici") : "Chargement…"
+          items
+            ? items.length > 0
+              ? unread > 0
+                ? `Tu fais sensation : ${unread} ${plural(unread, "nouveau", "nouveaux")}`
+                : `${items.length} ${plural(items.length, "compliment reçu", "compliments reçus")}`
+              : "Ils arrivent ici"
+            : "Chargement…"
         }
       />
       {!items ? (
@@ -53,37 +57,22 @@ export function FlamesScreen() {
           {items.length === 0 ? (
             <EmptyState
               icon="flame"
-              title="Pas encore de flamme"
+              title="Pas encore de Kudo"
               action={
                 <Button href="/sondage" variant="primary" size="lg" fullWidth icon="flame">
                   Aller voter
                 </Button>
               }
             >
-              Quand quelqu&apos;un te choisit, ta flamme arrive ici. Jamais en direct : par lots, quelques heures après le vote.
+              Quand quelqu&apos;un te choisit, ton Kudo arrive ici. Jamais en direct : par lots, quelques heures après le vote.
             </EmptyState>
           ) : (
             <>
               {items.map((f, i) => (
                 <Fragment key={f.id}>
                   <FlameItem flame={f} index={i} isNew={f.seen === undefined ? i < unread : !f.seen} primary={i === 0} />
-                  {/* Dès la 1re flamme : « Ne perds pas tes flammes » (Google) puis l'invitation à ajouter une photo. */}
-                  {i === 0 && (
-                    <>
-                      {me.isAnonymous && <SecureAccountCard />}
-                      {!me.photoUrl && (
-                        <Link href="/reglages" className="fl-card flex min-h-14 items-center gap-3 px-4 py-3">
-                          <span className="flex size-10 shrink-0 items-center justify-center rounded-full border border-line text-muted">
-                            <Icon name="camera" size={20} />
-                          </span>
-                          <span className="flex-1 text-[15px] leading-snug text-fg">
-                            <strong className="font-bold">Avec une photo, on te choisit plus.</strong> Ajoute la tienne.
-                          </span>
-                          <Icon name="chevron-right" size={20} className="text-muted" />
-                        </Link>
-                      )}
-                    </>
-                  )}
+                  {/* Dès le 1er Kudo : « Sécuriser mon compte » (Google, même compte). */}
+                  {i === 0 && me.isAnonymous && <SecureAccountCard />}
                 </Fragment>
               ))}
             </>
@@ -96,45 +85,34 @@ export function FlamesScreen() {
 
 function FlameItem({ flame, index, isNew, primary }: { flame: Flame; index: number; isNew: boolean; primary: boolean }) {
   const now = useNowCoarse();
-  const { openNotifs } = usePrompts();
   return (
+    // Un Kudo qu'on découvre se révèle : la carte se retourne (1000 ms) puis un reflet traverse la couverture (1400 ms). Une seule fois.
+    <div className={isNew ? "fl-flip-scene" : undefined}>
     <article
-      className="a-arrive a-stagger fl-card relative overflow-hidden p-4"
+      className={`${isNew ? "a-flip a-shine" : "a-rise"} a-stagger fl-card relative overflow-hidden p-4`}
       style={{ "--i": Math.min(index, 6) } as CSSProperties}
-      aria-label={`Flamme : ${flame.question.text}`}
+      aria-label={`Kudo : ${flame.question.text}`}
     >
-      {isNew && <span aria-hidden="true" className="a-glow pointer-events-none absolute -top-8 -right-8 size-28 rounded-full bg-flame/25 blur-2xl" />}
+      {isNew && <span aria-hidden="true" className="a-glow pointer-events-none absolute -top-8 -right-8 size-28 rounded-full bg-dot/25 blur-2xl" />}
       <div className="relative flex items-center justify-between">
         {isNew ? (
           <Pill tone="flame">
-            <Icon name="flame" size={13} filled className="text-flame" /> Nouvelle
+            <Icon name="flame" size={13} /> Nouveau
           </Pill>
         ) : (
-          <span className="flex items-center gap-1.5 text-[13px] text-muted">
-            <Icon name="flame" size={14} filled className="text-flame" /> Flamme
-          </span>
+          <Pill>
+            <Icon name="flame" size={13} /> Anonyme
+          </Pill>
         )}
         <span className="text-[13px] text-muted">{now === 0 ? "" : timeAgo(flame.receivedAt, now)}</span>
       </div>
 
-      <h2 className="relative mt-3 text-[23px] leading-[1.2] text-balance text-fg">« {flame.question.text} »</h2>
+      <h2 className="relative mt-3 text-[22px] leading-[26px] text-balance text-fg-strong italic">« {flame.question.text} »</h2>
 
-      {flame.hintLocked ? (
-        <button
-          type="button"
-          onClick={openNotifs}
-          className="relative mt-3 flex min-h-11 w-full items-center gap-2 rounded-full border border-dashed border-line px-4 text-left text-[15px] text-muted"
-        >
-          <Icon name="lock" size={16} /> Indice caché. Active les notifs pour le voir
-        </button>
-      ) : (
-        <p className="relative mt-3 flex items-center gap-2 text-[16px] text-muted">
-          <Icon name="user-plus" size={18} className="shrink-0" />
-          <span>
-            Choisi(e) par <span className="font-medium text-fg">{flame.hint ?? "quelqu'un de ta promo"}</span>
-          </span>
-        </p>
-      )}
+      <p className="relative mt-3 flex items-center gap-2 text-[16px] text-muted">
+        <Icon name="user-plus" size={18} className="shrink-0" />
+        <span>Choisi(e) par quelqu&apos;un de ta communauté</span>
+      </p>
 
       <div className="relative mt-4">
         <Button
@@ -148,18 +126,19 @@ function FlameItem({ flame, index, isNew, primary }: { flame: Flame; index: numb
         </Button>
       </div>
     </article>
+    </div>
   );
 }
 
 function FlamesSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Chargement des flammes" className="space-y-3 px-4">
+    <div aria-busy="true" aria-label="Chargement des Kudos" className="space-y-3 px-4">
       {[0, 1, 2].map((i) => (
         <Card key={i}>
           <Skeleton className="h-4 w-24" />
           <Skeleton className="mt-4 h-7 w-4/5" />
           <Skeleton className="mt-3 h-4 w-3/5" />
-          <Skeleton className="mt-5 h-11 w-full rounded-full" />
+          <Skeleton className="mt-5 h-11 w-full rounded-[var(--r)]" />
         </Card>
       ))}
     </div>

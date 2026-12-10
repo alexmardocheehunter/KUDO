@@ -1,16 +1,17 @@
 import type {
+  AdminAuditEntry,
   AdminMember,
   AdminPhoto,
   AdminPromoRow,
   AdminQuestion,
   AdminReport,
+  AdminSettings,
   Candidate,
   Flame,
   FlamesResponse,
   FunnelEvent,
   InviteInfo,
   Kpis,
-  LeaderboardResponse,
   Me,
   PromoPublic,
   QuestionPublic,
@@ -19,17 +20,23 @@ import type {
 
 /**
  * Passage des JSON renvoyés par les fonctions SQL aux types du contrat.
- * Les photos sont servies par GET /api/photos/{userId}?v={version} (contrôle d'appartenance).
+ * Les photos sont désactivées par défaut (PHOTOS_ENABLED absent) : `photoUrl` vaut alors toujours `null`.
+ * Activées, elles sont servies par GET /api/photos/{userId}?v={version} (contrôle d'appartenance).
+ * Aucune clé `gender`, `hint`, `vote_id` / `voterId` n'est jamais recopiée dans une réponse : chaque mapper
+ * construit l'objet champ par champ (liste blanche).
  */
 
-export const photoUrl = (userId: string, version: number | string | null | undefined): string | null =>
-  version ? `/api/photos/${userId}?v=${version}` : null;
+export const photoUrl = (
+  userId: string,
+  version: number | string | null | undefined,
+  enabled = true,
+): string | null => (enabled && version ? `/api/photos/${userId}?v=${version}` : null);
 
 export const iso = (v: string | Date): string => new Date(v).toISOString();
 
 export const inviteUrl = (siteUrl: string, code: string): string => `${siteUrl}/j/${code}`;
 
-/** Lien court affiché sur les cartes : « flamme.app/j/ab12 » (sans protocole). */
+/** Lien court affiché sur les cartes : « kudo.app/j/ab12 » (sans protocole). */
 export function shortInviteLink(siteUrl: string, code: string): string {
   return `${siteUrl.replace(/^https?:\/\//, "")}/j/${code}`;
 }
@@ -39,25 +46,25 @@ type Num = number;
 export interface SqlMe {
   id: string;
   displayName: string;
-  gender: "boy" | "girl";
   photoV: Num | null;
   classNickname: string | null;
   notificationsEnabled: boolean;
   appInstalled: boolean;
   hiddenFromPolls: boolean;
   role: "player" | "ambassador";
-  membershipStatus?: "active" | "removed";
+  membershipStatus?: "active" | "quarantined" | "removed";
+  quarantinedUntil?: string | null;
   promo: PromoPublic;
   flamesUnread: Num;
   flamesTotal: Num;
 }
 
-export function toMe(sql: SqlMe, flags: { isAnonymous: boolean; isAdmin: boolean }): Me {
+export function toMe(sql: SqlMe, flags: { isAnonymous: boolean; isAdmin: boolean; photos?: boolean }): Me {
+  const status = sql.membershipStatus;
   return {
     id: sql.id,
     displayName: sql.displayName,
-    gender: sql.gender,
-    photoUrl: photoUrl(sql.id, sql.photoV),
+    photoUrl: photoUrl(sql.id, sql.photoV, flags.photos === true),
     classNickname: sql.classNickname,
     isAnonymous: flags.isAnonymous,
     notificationsEnabled: sql.notificationsEnabled,
@@ -68,7 +75,9 @@ export function toMe(sql: SqlMe, flags: { isAnonymous: boolean; isAdmin: boolean
     promo: sql.promo,
     flamesUnread: Number(sql.flamesUnread),
     flamesTotal: Number(sql.flamesTotal),
-    ...(sql.membershipStatus === "removed" ? { membershipStatus: "removed" as const } : {}),
+    // Absent = actif.
+    ...(status === "removed" || status === "quarantined" ? { membershipStatus: status } : {}),
+    ...(status === "quarantined" && sql.quarantinedUntil ? { quarantinedUntil: iso(sql.quarantinedUntil) } : {}),
   };
 }
 
@@ -77,7 +86,6 @@ export function adminOnlyMe(id: string, label: string, flags: { isAnonymous: boo
   return {
     id,
     displayName: label,
-    gender: "boy",
     photoUrl: null,
     classNickname: null,
     isAnonymous: flags.isAnonymous,
@@ -114,10 +122,10 @@ interface SqlCandidate {
   classNickname: string | null;
 }
 
-const toCandidate = (c: SqlCandidate): Candidate => ({
+const toCandidate = (c: SqlCandidate, photos: boolean): Candidate => ({
   userId: c.userId,
   displayName: c.displayName,
-  photoUrl: photoUrl(c.userId, c.photoV),
+  photoUrl: photoUrl(c.userId, c.photoV, photos),
   classNickname: c.classNickname,
 });
 
@@ -135,7 +143,7 @@ type SqlSession =
       shuffleAvailable: boolean;
     };
 
-export function toSessionState(sql: SqlSession, siteUrl: string): SessionState {
+export function toSessionState(sql: SqlSession, siteUrl: string, photos = false): SessionState {
   switch (sql.status) {
     case "locked":
     case "no_candidates":
@@ -149,7 +157,7 @@ export function toSessionState(sql: SqlSession, siteUrl: string): SessionState {
         index: Number(sql.index),
         total: Number(sql.total),
         question: sql.question,
-        candidates: sql.candidates.map(toCandidate),
+        candidates: sql.candidates.map((c) => toCandidate(c, photos)),
         shuffleAvailable: sql.shuffleAvailable,
       };
   }
@@ -159,8 +167,7 @@ interface SqlFlames {
   items: Array<{
     id: string;
     question: QuestionPublic;
-    hint: string | null;
-    hintLocked: boolean;
+    kind?: "vote" | "welcome";
     receivedAt: string;
     shared: boolean;
     seen?: boolean;
@@ -168,14 +175,14 @@ interface SqlFlames {
   unreadCount: Num;
 }
 
+/** Liste blanche : même si la base renvoyait un indice ou un identifiant de vote, rien ne sort d'ici. */
 export function toFlamesResponse(sql: SqlFlames): FlamesResponse {
   return {
     items: sql.items.map(
       (f): Flame => ({
         id: f.id,
-        question: f.question,
-        hint: f.hint,
-        hintLocked: f.hintLocked,
+        question: { id: f.question.id, text: f.question.text, theme: f.question.theme },
+        ...(f.kind === "welcome" || f.kind === "vote" ? { kind: f.kind } : {}),
         receivedAt: iso(f.receivedAt),
         shared: f.shared,
         seen: f.seen === true,
@@ -186,46 +193,20 @@ export function toFlamesResponse(sql: SqlFlames): FlamesResponse {
   };
 }
 
-interface SqlLeaderboard {
-  weekStart: string;
-  resetsAt: string;
-  questions: Array<{
-    question: QuestionPublic;
-    top3: Array<{ rank: 1 | 2 | 3; userId: string; displayName: string; photoV: Num | null; flames: Num }>;
-  }>;
-}
-
-export function toLeaderboard(sql: SqlLeaderboard): LeaderboardResponse {
-  return {
-    weekStart: iso(sql.weekStart),
-    resetsAt: iso(sql.resetsAt),
-    questions: sql.questions.map((q) => ({
-      question: q.question,
-      top3: q.top3.map((e) => ({
-        rank: Number(e.rank) as 1 | 2 | 3,
-        userId: e.userId,
-        displayName: e.displayName,
-        photoUrl: photoUrl(e.userId, e.photoV),
-        flames: Number(e.flames),
-      })),
-    })),
-  };
-}
-
 interface SqlAdminMember {
   userId: string;
   displayName: string;
   photoV: Num | null;
   role: "player" | "ambassador";
-  status: "active" | "removed";
+  status: "active" | "quarantined" | "removed";
   joinedAt: string;
 }
 
-export function toAdminMember(m: SqlAdminMember): AdminMember {
+export function toAdminMember(m: SqlAdminMember, photos = false): AdminMember {
   return {
     userId: m.userId,
     displayName: m.displayName,
-    photoUrl: photoUrl(m.userId, m.photoV),
+    photoUrl: photoUrl(m.userId, m.photoV, photos),
     role: m.role,
     joinedAt: iso(m.joinedAt),
     status: m.status,
@@ -252,27 +233,90 @@ export function toAdminPhoto(p: SqlAdminPhotoRow): AdminPhoto {
   };
 }
 
+/** `audience` reste en base (ignorée : toute question est « tous ») mais ne sort plus. */
 export function toAdminQuestion(q: AdminQuestion): AdminQuestion {
-  return { ...q, createdAt: iso(q.createdAt) };
+  return { id: q.id, text: q.text, theme: q.theme, active: q.active, createdAt: iso(q.createdAt) };
 }
 
 export function toAdminPromoRow(r: AdminPromoRow): AdminPromoRow {
   return { ...r, createdAt: iso(r.createdAt) };
 }
 
-interface SqlAdminReport extends Omit<AdminReport, "targetPhotoUrl"> {
+interface SqlAdminReport extends Omit<AdminReport, "targetPhotoUrl" | "quarantinedUntil" | "targetStatus"> {
   photoV: Num | null;
+  memberStatus?: "active" | "quarantined" | "removed" | null;
+  quarantinedUntil?: string | null;
 }
 
-export function toAdminReport(r: SqlAdminReport): AdminReport {
-  const { photoV, ...rest } = r;
+export function toAdminReport(r: SqlAdminReport, photos = false): AdminReport {
   return {
-    ...rest,
+    id: r.id,
+    kind: r.kind,
+    status: r.status,
+    promoId: r.promoId,
+    targetUserId: r.targetUserId,
+    targetDisplayName: r.targetDisplayName,
+    targetPhotoUrl: r.targetUserId ? photoUrl(r.targetUserId, r.photoV, photos) : null,
+    ...(r.memberStatus ? { targetStatus: r.memberStatus } : {}),
+    reportCount: Number(r.reportCount),
+    ...(r.eligibleReporters !== undefined ? { eligibleReporters: Number(r.eligibleReporters) } : {}),
+    ...(r.quarantinedUntil !== undefined ? { quarantinedUntil: r.quarantinedUntil ? iso(r.quarantinedUntil) : null } : {}),
     createdAt: iso(r.createdAt),
-    targetPhotoUrl: r.targetUserId ? photoUrl(r.targetUserId, photoV) : null,
   };
 }
 
+const SETTINGS_KEYS = [
+  "openThreshold",
+  "questionsPerSession",
+  "pauseMinutes",
+  "reportsBeforeRemoval",
+  "flameDeliveryDelayHoursMin",
+  "flameDeliveryDelayHoursMax",
+  "flameBatchMinutes",
+  "minDrawsPerWeek",
+  "widenAfterDays",
+  "welcomeFlameEnabled",
+  "pushFlameEnabled",
+  "pushQuietStartHour",
+  "pushQuietEndHour",
+] as const;
+
+/** Réglages : liste blanche (les anciens réglages d'indice et de règle des 48 h ne sortent plus). */
+export function toAdminSettings(sql: Record<string, unknown>): AdminSettings {
+  const out: Record<string, unknown> = {};
+  for (const k of SETTINGS_KEYS) if (sql[k] !== undefined && sql[k] !== null) out[k] = sql[k];
+  return out as unknown as AdminSettings;
+}
+
+const FUNNEL_EVENTS: FunnelEvent[] = [
+  "invite_click",
+  "join",
+  "first_vote",
+  "install_prompt_shown",
+  "install_accepted",
+  "notif_prompt_shown",
+  "notif_accepted",
+  "share_clicked",
+  "share_completed",
+  "account_secured",
+  "return_d7",
+  "share_intent",
+  "referral_visit",
+  "signup_attributed",
+  "session_completed",
+  "referral_qualified",
+];
+
+interface SqlBreakdown {
+  visits?: Num;
+  signupsAttributed?: Num;
+  activated?: Num;
+}
+interface SqlRetention {
+  cohort?: Num;
+  retained?: Num;
+  rate?: Num;
+}
 interface SqlKpis {
   windowDays: Num;
   promosOpen: Num;
@@ -281,14 +325,38 @@ interface SqlKpis {
   d7Retention: Num;
   viralCoefficient: Num;
   medianSecondsClickToFirstVote: Num;
-  funnel: Record<FunnelEvent, Num>;
+  funnel: Partial<Record<FunnelEvent, Num>>;
   sampleSizes: Record<string, Num>;
+  growth?: {
+    activationRate?: Num;
+    activatedReferrals?: Num;
+    activeUsers?: Num;
+    shareIntents?: Num;
+    personal?: SqlBreakdown;
+    community?: SqlBreakdown;
+  } | null;
+  retention?: { timezone?: string; d7Strict?: SqlRetention; d7to13?: SqlRetention } | null;
 }
 
+const n = (v: Num | undefined | null) => Number(v ?? 0);
+const breakdown = (b: SqlBreakdown | undefined) => ({ visits: n(b?.visits), signupsAttributed: n(b?.signupsAttributed), activated: n(b?.activated) });
+
 export function toKpis(sql: SqlKpis): Kpis & { sampleSizes: Record<string, number> } {
-  const n = (v: Num) => Number(v);
-  const funnel = Object.fromEntries(Object.entries(sql.funnel).map(([k, v]) => [k, n(v)])) as Record<FunnelEvent, number>;
-  return {
+  // Toutes les clés de l'entonnoir sont présentes. Valeur de la base si elle la fournit ; sinon, pour les événements d'attribution
+  // v2, la valeur déduite de `growth` (la base ne les ventile pas encore dans `funnel`) ; sinon 0.
+  const g = sql.growth;
+  const derived: Partial<Record<FunnelEvent, number>> = g
+    ? {
+        share_intent: n(g.shareIntents),
+        referral_visit: n(g.personal?.visits) + n(g.community?.visits),
+        signup_attributed: n(g.personal?.signupsAttributed) + n(g.community?.signupsAttributed),
+        referral_qualified: n(g.activatedReferrals),
+      }
+    : {};
+  const funnel = Object.fromEntries(
+    FUNNEL_EVENTS.map((k) => [k, sql.funnel?.[k] !== undefined && sql.funnel[k] !== null ? n(sql.funnel[k]) : (derived[k] ?? 0)]),
+  ) as Record<FunnelEvent, number>;
+  const out: Kpis & { sampleSizes: Record<string, number> } = {
     windowDays: n(sql.windowDays),
     promosOpen: { value: n(sql.promosOpen), target: 10, stopBelow: 3 },
     sharersRate: { value: n(sql.sharersRate), target: 0.2, stopBelow: 0.05 },
@@ -297,6 +365,47 @@ export function toKpis(sql: SqlKpis): Kpis & { sampleSizes: Record<string, numbe
     viralCoefficient: { value: n(sql.viralCoefficient), target: 0.5, stopBelow: 0.1 },
     medianSecondsClickToFirstVote: { value: n(sql.medianSecondsClickToFirstVote), target: 60, stopAbove: 180 },
     funnel,
-    sampleSizes: Object.fromEntries(Object.entries(sql.sampleSizes).map(([k, v]) => [k, n(v)])),
+    sampleSizes: Object.fromEntries(Object.entries(sql.sampleSizes ?? {}).map(([k, v]) => [k, n(v)])),
+  };
+  if (sql.growth) {
+    out.growth = {
+      activationRate: n(sql.growth.activationRate),
+      activatedReferrals: n(sql.growth.activatedReferrals),
+      activeUsers: n(sql.growth.activeUsers),
+      shareIntents: n(sql.growth.shareIntents),
+      personal: breakdown(sql.growth.personal),
+      community: breakdown(sql.growth.community),
+    };
+  }
+  if (sql.retention) {
+    const r = (x: SqlRetention | undefined) => ({ cohort: n(x?.cohort), retained: n(x?.retained), rate: n(x?.rate) });
+    out.retention = { timezone: sql.retention.timezone ?? "Africa/Abidjan", d7Strict: r(sql.retention.d7Strict), d7to13: r(sql.retention.d7to13) };
+  }
+  return out;
+}
+
+interface SqlAuditEntry {
+  id: Num;
+  actorId?: string | null;
+  actorEmail?: string | null;
+  action: string;
+  targetUserId?: string | null;
+  promoId?: string | null;
+  reportId?: string | null;
+  details?: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export function toAuditEntry(e: SqlAuditEntry): AdminAuditEntry {
+  return {
+    id: Number(e.id),
+    actorId: e.actorId ?? null,
+    actorEmail: e.actorEmail ?? null,
+    action: e.action,
+    targetUserId: e.targetUserId ?? null,
+    promoId: e.promoId ?? null,
+    reportId: e.reportId ?? null,
+    details: e.details ?? {},
+    createdAt: iso(e.createdAt),
   };
 }

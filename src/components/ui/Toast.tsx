@@ -1,11 +1,14 @@
 "use client";
 
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { KudoMark } from "./Brand";
 
 interface ToastItem {
   id: number;
   message: string;
   tone: "info" | "flame";
+  /** Sortie en cours (300 ms) avant le retrait. */
+  out?: boolean;
 }
 
 type ShowToast = (message: string, tone?: ToastItem["tone"]) => void;
@@ -23,6 +26,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback<ShowToast>((message, tone = "info") => {
     const id = nextId.current++;
     setItems((cur) => [...cur.slice(-2), { id, message, tone }]);
+    setTimeout(() => setItems((cur) => cur.map((t) => (t.id === id ? { ...t, out: true } : t))), 3300);
     setTimeout(() => setItems((cur) => cur.filter((t) => t.id !== id)), 3600);
   }, []);
 
@@ -38,17 +42,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         className="pointer-events-none fixed inset-x-0 bottom-[calc(144px+env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 px-4"
       >
         {items.map((t) => (
+          // Notification de la marque : bulle chocolat qui glisse depuis le bas avec un léger rebond (450 ms), sortie en 300 ms.
           <div
             key={t.id}
-            className="a-rise fl-card flex max-w-[440px] items-center gap-2 rounded-full px-4 py-2.5 text-[15px] text-fg shadow-lg"
-            style={{ background: "var(--surface)" }}
+            className={`a-toast${t.out ? " out" : ""} flex max-w-[440px] items-center gap-3.5 rounded-[16px] bg-[var(--choc-800)] px-[18px] py-3.5 text-[15px] text-white`}
+            style={{ boxShadow: "var(--shadow-pop)" }}
           >
-            {t.tone === "flame" && (
-              // Flamme en ligne (et non <Icon>) : ce composant est dans le layout racine, on y évite la bibliothèque d'icônes.
-              <svg width="18" height="18" viewBox="0 0 32 32" fill="currentColor" className="text-flame" aria-hidden="true">
-                <path d="M16.6 2.2c.5 4.1 2.7 6.9 5.2 9.5 2.4 2.5 4.4 5 4.4 8.6 0 5.6-4.3 9.7-10.2 9.7S5.8 25.9 5.8 20.4c0-2.7 1.1-4.9 2.6-6.6.4 1.7 1.5 3 3.1 3.4-.9-3.5-.1-7.3 2.2-10.6 1.1-1.6 2.1-3 2.9-4.4z" />
-              </svg>
-            )}
+            {t.tone === "flame" && <KudoMark size={26} ink="#ffffff" />}
             {t.message}
           </div>
         ))}

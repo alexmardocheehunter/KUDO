@@ -1,5 +1,5 @@
 {
-  "name": "flamme",
+  "name": "kudo",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -13,8 +13,7 @@
     "test": "npm run test:backend && npm run test:contract"
   },
   "dependencies": {
-    "@fontsource/inter": "^5.3.1",
-    "@fontsource/source-serif-4": "^5.3.2",
+    "@fontsource/gelasio": "5.3.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "framer-motion": "^15.0.2",

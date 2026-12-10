@@ -3,7 +3,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 
 /**
- * Rail + barre flamme. La barre se remplit à l'arrivée (transform seulement : la largeur n'est jamais animée).
+ * Rail + barre d'encre (« meter » de la marque). La barre se remplit à l'arrivée (transform seulement : la largeur n'est jamais animée).
  */
 export function ScoreBar({
   value,

@@ -36,7 +36,7 @@ export function downloadFile(file: File) {
 }
 
 /** Partage une image (carte 1080×1920) avec un texte. À appeler directement dans un gestionnaire de clic. */
-export async function shareImageFile(file: File | null, text: string, title = "Flamme"): Promise<ShareOutcome> {
+export async function shareImageFile(file: File | null, text: string, title = "Kudo"): Promise<ShareOutcome> {
   try {
     if (file && canShareFile(file)) {
       await navigator.share({ files: [file], text, title });
@@ -55,7 +55,7 @@ export async function shareImageFile(file: File | null, text: string, title = "F
 export async function shareLink(opts: { url: string; text: string; title?: string }): Promise<ShareOutcome> {
   try {
     if (typeof navigator.share === "function") {
-      await navigator.share({ title: opts.title ?? "Flamme", text: opts.text, url: opts.url });
+      await navigator.share({ title: opts.title ?? "Kudo", text: opts.text, url: opts.url });
       return "shared";
     }
     return await copyText(`${opts.text} ${opts.url}`);
@@ -90,14 +90,14 @@ export async function copyText(text: string): Promise<ShareOutcome> {
 
 // ───────── Textes de partage ─────────
 
-export function flameShareText(question: string, promoLabel: string, link: string): string {
-  return `🔥 Quelqu'un de ma promo m'a choisi(e) : « ${question} »\nJoue avec nous sur Flamme (${promoLabel}) : ${link}`;
+export function flameShareText(question: string, communityLabel: string, link: string): string {
+  return `🔥 Quelqu'un de ma communauté m'a choisi(e) : « ${question} »\nJoue avec nous sur Kudo (${communityLabel}) : ${link}`;
 }
 
-export function counterShareText(memberCount: number, threshold: number, promoLabel: string, link: string): string {
-  return `On est ${memberCount}/${threshold} pour ouvrir ${promoLabel} sur Flamme 🔥 Rejoins-nous : ${link}`;
+export function counterShareText(memberCount: number, threshold: number, communityLabel: string, link: string): string {
+  return `On est ${memberCount}/${threshold} pour ouvrir ${communityLabel} sur Kudo 🔥 Rejoins-nous : ${link}`;
 }
 
-export function inviteShareText(promoLabel: string): string {
-  return `Rejoins ${promoLabel} sur Flamme : des compliments anonymes, que du positif 🔥`;
+export function inviteShareText(communityLabel: string): string {
+  return `Rejoins ${communityLabel} sur Kudo : des compliments anonymes, que du positif 🔥`;
 }

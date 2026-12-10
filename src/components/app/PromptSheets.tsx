@@ -2,7 +2,8 @@
 
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
-import { FlameMark, Icon } from "@/components/ui/Icon";
+import { KudoMark } from "@/components/ui/Brand";
+import { Icon } from "@/components/ui/Icon";
 import { Sheet, SheetBody } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
 import { copyText } from "@/lib/ui/share";
@@ -18,14 +19,12 @@ import { useApp } from "./AppProvider";
 function AppIconHero({ compact = false }: { compact?: boolean }) {
   return (
     <div className={`relative mx-auto flex items-center justify-center ${compact ? "mb-3 size-20" : "mb-6 size-28"}`}>
-      <span aria-hidden="true" className="a-glow absolute inset-0 rounded-full bg-flame/25 blur-2xl" />
+      <span aria-hidden="true" className="a-glow absolute inset-0 rounded-full bg-dot/25 blur-2xl" />
+      {/* Icône de l'appli : symbole KUDO sur fond blanc, point couleur du thème. */}
       <span
-        className={`a-pop relative flex items-center justify-center border border-line ${compact ? "size-16 rounded-[18px]" : "size-24 rounded-[26px]"}`}
-        style={{ background: "radial-gradient(circle at 50% 58%, #f8e7b0, #f4ede0 70%)" }}
+        className={`a-pop relative flex items-center justify-center border border-line bg-white text-[var(--choc-700)] ${compact ? "size-16 rounded-[var(--r-lg)]" : "size-24 rounded-[var(--r-xl)]"}`}
       >
-        <span className="a-flicker">
-          <FlameMark size={compact ? 38 : 58} />
-        </span>
+        <KudoMark size={compact ? 38 : 58} />
       </span>
     </div>
   );
@@ -34,7 +33,7 @@ function AppIconHero({ compact = false }: { compact?: boolean }) {
 function Benefit({ children }: { children: ReactNode }) {
   return (
     <li className="flex items-start gap-3 text-[16px] leading-snug text-fg">
-      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent">
+      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-acc text-white">
         <Icon name="check" size={15} strokeWidth={2.8} />
       </span>
       {children}
@@ -49,8 +48,8 @@ function IosStepOne() {
     <svg viewBox="0 0 320 120" role="img" aria-label="Safari : appuie sur le bouton Partager, au milieu de la barre du bas" className="w-full">
       <rect x="1" y="1" width="318" height="118" rx="20" fill="var(--surface)" stroke="var(--border)" />
       <rect x="24" y="16" width="272" height="30" rx="15" fill="var(--track)" />
-      <text x="160" y="36" textAnchor="middle" fontSize="13" fill="var(--text-muted)" fontFamily="Inter, sans-serif">
-        flamme.app
+      <text x="160" y="36" textAnchor="middle" fontSize="13" fill="var(--text-muted)" fontFamily="Georgia, Gelasio, serif">
+        Kudo
       </text>
       <line x1="1" y1="62" x2="319" y2="62" stroke="var(--border)" />
       <g stroke="var(--text-muted)" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round">
@@ -74,14 +73,14 @@ function IosStepTwo() {
   return (
     <svg viewBox="0 0 320 128" role="img" aria-label="Dans le menu, choisis « Sur l'écran d'accueil »" className="w-full">
       <rect x="1" y="1" width="318" height="126" rx="20" fill="var(--surface)" stroke="var(--border)" />
-      <g fontFamily="Inter, sans-serif" fontSize="14" fill="var(--text-muted)">
+      <g fontFamily="Georgia, Gelasio, serif" fontSize="14" fill="var(--text-muted)">
         <text x="20" y="30">Copier</text>
         <text x="20" y="64">Ajouter aux favoris</text>
       </g>
       <line x1="1" y1="40" x2="319" y2="40" stroke="var(--border)" />
       <line x1="1" y1="74" x2="319" y2="74" stroke="var(--border)" />
       <rect x="8" y="80" width="304" height="38" rx="12" fill="var(--accent)" />
-      <text x="20" y="104" fontSize="15" fontWeight="700" fill="var(--on-accent)" fontFamily="Inter, sans-serif">
+      <text x="20" y="104" fontSize="15" fontWeight="700" fill="var(--on-accent)" fontFamily="Georgia, Gelasio, serif">
         Sur l&apos;écran d&apos;accueil
       </text>
       <g stroke="var(--on-accent)" strokeWidth="2.2" fill="none" strokeLinecap="round">
@@ -114,7 +113,7 @@ export function InstallSheet({ open, onClose, onLater, onDone }: { open: boolean
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  if (!platform) return <Sheet open={false} onClose={onClose} label="Installer Flamme">{null}</Sheet>;
+  if (!platform) return <Sheet open={false} onClose={onClose} label="Installer Kudo">{null}</Sheet>;
 
   const inApp = platform.inApp.isInApp;
   const browser = platform.os === "ios" ? "Safari" : "Chrome";
@@ -129,7 +128,7 @@ export function InstallSheet({ open, onClose, onLater, onDone }: { open: boolean
       track("install_accepted");
       await patchMe({ appInstalled: true }).catch(() => {});
       await refreshMe();
-      toast("Flamme est sur ton écran d'accueil", "flame");
+      toast("Kudo est sur ton écran d'accueil", "flame");
       onDone();
     } else if (outcome === "dismissed") {
       onLater();
@@ -145,19 +144,19 @@ export function InstallSheet({ open, onClose, onLater, onDone }: { open: boolean
     }
   }
 
-  let title = "Ajoute Flamme à ton écran d'accueil";
-  let intro = "Un tap et tu retrouves ta promo, tes flammes et tes notifs. Comme une vraie appli, sans passer par un store.";
+  let title = "Ajoute Kudo à ton écran d'accueil";
+  let intro = "Un tap et tu retrouves ta communauté et tes Kudos. Comme une vraie appli, sans passer par un store.";
   let body: ReactNode = (
     <ul className="space-y-3">
-      <Benefit>Tu ouvres Flamme en un tap, sans retaper de lien</Benefit>
-      <Benefit>Tu reçois les notifs quand quelqu&apos;un te choisit</Benefit>
+      <Benefit>Tu ouvres Kudo en un tap, sans retaper de lien</Benefit>
+      <Benefit>Tu peux, si tu veux, être prévenu(e) d&apos;un nouveau Kudo</Benefit>
       <Benefit>Léger : quasiment pas de data</Benefit>
     </ul>
   );
   let actions: ReactNode;
 
   if (inApp) {
-    title = `Ouvre Flamme dans ${browser}`;
+    title = `Ouvre Kudo dans ${browser}`;
     intro = `${platform.inApp.name ?? "Ce navigateur"} ne permet ni d'installer l'appli, ni de te connecter avec Google. Ouvre ce lien dans ${browser} pour continuer.`;
     body =
       platform.inApp.os === "ios" ? (
@@ -166,11 +165,11 @@ export function InstallSheet({ open, onClose, onLater, onDone }: { open: boolean
             <p className="text-[15px] text-muted">Ou sur l&apos;icône de partage, selon l&apos;appli.</p>
           </Step>
           <Step n={2} title="Choisis « Ouvrir dans Safari »">
-            <p className="text-[15px] text-muted">Tu pourras ensuite ajouter Flamme à ton écran d&apos;accueil.</p>
+            <p className="text-[15px] text-muted">Tu pourras ensuite ajouter Kudo à ton écran d&apos;accueil.</p>
           </Step>
         </ol>
       ) : (
-        <p className="text-[16px] text-muted">Tu gardes toutes tes flammes : ta session te suit.</p>
+        <p className="text-[16px] text-muted">Ton navigateur habituel permet aussi d&apos;ajouter Kudo à l&apos;écran d&apos;accueil.</p>
       );
     actions =
       platform.inApp.os === "ios" ? (
@@ -183,7 +182,7 @@ export function InstallSheet({ open, onClose, onLater, onDone }: { open: boolean
         </Button>
       );
   } else if (platform.os === "ios") {
-    intro = "Sur iPhone, c'est deux gestes dans Safari. C'est aussi ce qui permet de recevoir les notifs.";
+    intro = "Sur iPhone, c'est deux gestes dans Safari. C'est aussi ce qui permet de recevoir les notifications, si tu choisis de les activer.";
     body = (
       <ol className="space-y-4">
         <Step n={1} title="Appuie sur Partager">
@@ -225,7 +224,7 @@ export function InstallSheet({ open, onClose, onLater, onDone }: { open: boolean
   }
 
   return (
-    <Sheet open={open} onClose={onClose} label="Installer Flamme sur ton écran d'accueil">
+    <Sheet open={open} onClose={onClose} label="Installer Kudo sur ton écran d'accueil">
       <SheetBody
         actions={
           <>
@@ -260,14 +259,14 @@ export function NotifSheet({ open, onClose, onLater, onDone }: { open: boolean; 
     if (r === "enabled") {
       track("notif_accepted");
       await refreshMe();
-      toast("Notifs activées. On te prévient pour tes flammes", "flame");
+      toast("Notifications activées. Tu peux les couper à tout moment dans Réglages.", "flame");
       onDone();
     } else if (r === "denied") {
       setProblem(
         "Tu as refusé la demande du navigateur. Pour changer d'avis, ouvre les réglages de ton téléphone ou du site, rubrique Notifications.",
       );
     } else if (r === "unsupported") {
-      setProblem("Ce navigateur ne gère pas les notifs. Sur iPhone, ajoute d'abord Flamme à ton écran d'accueil.");
+      setProblem("Ce navigateur ne gère pas les notifications. Sur iPhone, ajoute d'abord Kudo à ton écran d'accueil.");
     } else {
       setProblem("L'activation n'a pas marché. Réessaie dans un instant.");
     }
@@ -277,44 +276,51 @@ export function NotifSheet({ open, onClose, onLater, onDone }: { open: boolean; 
   const denied = useNotifPermission() === "denied";
 
   return (
-    <Sheet open={open} onClose={onClose} label="Activer les notifications">
+    <Sheet open={open} onClose={onClose} label="Notifications Nouveau Kudo">
       <SheetBody
         actions={
           <>
             <Button variant="primary" size="lg" fullWidth icon="bell" loading={busy} onClick={onEnable} disabled={denied}>
-              Activer les notifs
+              Activer les notifications
             </Button>
             <Button variant="ghost" size="md" fullWidth onClick={onLater}>
-              Plus tard
+              Pas maintenant
             </Button>
           </>
         }
       >
         <div className="relative mx-auto mb-6 flex size-28 items-center justify-center">
-          <span aria-hidden="true" className="a-glow absolute inset-0 rounded-full bg-accent/20 blur-2xl" />
-          <span className="a-pop relative flex size-24 items-center justify-center rounded-full border border-line bg-surface text-accent">
-            <Icon name="bell" size={44} className="a-flicker" />
+          <span aria-hidden="true" className="a-glow absolute inset-0 rounded-full bg-dot/20 blur-2xl" />
+          <span className="a-pop relative flex size-24 items-center justify-center rounded-[var(--r-xl)] bg-tint text-acc-text">
+            <Icon name="bell" size={44} />
           </span>
         </div>
-        <h2 className="text-center text-[28px] leading-[1.15] text-fg">Active les notifs pour savoir quand quelqu&apos;un te choisit</h2>
-        <p className="mt-3 mb-6 text-center text-[17px] leading-relaxed text-muted">
-          2 notifs maximum par jour, toujours signées Flamme. Tu peux les couper quand tu veux dans les réglages.
+        <h2 className="text-center text-[28px] leading-[32px] text-fg-strong">Être prévenu(e) d&apos;un <em>nouveau Kudo</em> ?</h2>
+        <p className="mt-3 mb-5 text-center text-[17px] leading-relaxed text-muted">
+          C&apos;est ton choix : rien n&apos;est activé tant que tu ne confirmes pas. Voici ce que tu recevras.
         </p>
 
+        <ul className="mx-auto mb-5 max-w-sm space-y-3">
+          <Benefit>2 notifications par jour au maximum</Benefit>
+          <Benefit>Jamais entre 22 h et 7 h (heure d&apos;Abidjan)</Benefit>
+          <Benefit>Toujours le même message, sans rien de privé</Benefit>
+          <Benefit>Tu peux tout couper dans Réglages</Benefit>
+        </ul>
+
         <div className="fl-card mx-auto flex max-w-sm items-center gap-3 p-3" aria-hidden="true">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-line" style={{ background: "#14120e" }}>
-            <FlameMark size={24} />
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-line bg-white text-[var(--choc-700)]">
+            <KudoMark size={24} />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[14px] font-bold text-fg">Flamme</p>
-            <p className="truncate text-[14px] text-muted">Tu as reçu une nouvelle flamme</p>
+            <p className="text-[14px] font-bold text-fg-strong">Kudo</p>
+            <p className="truncate text-[14px] text-muted">Tu as un nouveau Kudo.</p>
           </div>
           <span className="shrink-0 text-[12px] text-muted">maintenant</span>
         </div>
 
         {(problem || denied) && (
-          <p role="alert" className="mx-auto mt-5 max-w-sm rounded-2xl border border-line p-3 text-[15px] leading-snug text-muted">
-            {problem ?? "Les notifs sont bloquées pour ce site. Ouvre les réglages de ton navigateur pour les autoriser."}
+          <p role="alert" className="mx-auto mt-5 max-w-sm rounded-[var(--r)] border border-line p-3 text-[15px] leading-snug text-muted">
+            {problem ?? "Les notifications sont bloquées pour ce site. Ouvre les réglages de ton navigateur pour les autoriser."}
           </p>
         )}
       </SheetBody>

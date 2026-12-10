@@ -15,7 +15,7 @@ import { NumberInput, TextInput } from "./fields";
 import { AdminTitle, useAdmin } from "./AdminShell";
 
 const SCOPES: Array<{ value: PromoScope; label: string }> = [
-  { value: "promo", label: "Promo" },
+  { value: "promo", label: "Communauté seule" },
   { value: "filiere", label: "Filière" },
   { value: "etablissement", label: "Établissement" },
 ];
@@ -30,7 +30,7 @@ function Members({ promo, onChanged }: { promo: AdminPromoRow; onChanged: () => 
     try {
       if (ambassador) await adminSetAmbassador(promo.id, m.userId);
       else await adminRemoveAmbassador(promo.id, m.userId);
-      toast(ambassador ? `${m.displayName} est maintenant fondateur de la promo` : "Rôle retiré");
+      toast(ambassador ? `${m.displayName} est maintenant ambassadeur de la communauté` : "Rôle retiré");
       members.reload();
       onChanged();
     } catch (e) {
@@ -48,18 +48,19 @@ function Members({ promo, onChanged }: { promo: AdminPromoRow; onChanged: () => 
     <ul className="divide-y divide-line rounded-[14px] border border-line">
       {members.data.map((m) => (
         <li key={m.userId} className="flex items-center gap-3 px-3 py-2">
-          <Avatar name={m.displayName} photoUrl={m.photoUrl} size={36} />
+          <Avatar name={m.displayName} size={36} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[15px] font-medium text-fg">
               {m.displayName}
               {m.status === "removed" && <span className="ml-2 text-[13px] font-normal text-danger">retiré</span>}
+              {m.status === "quarantined" && <span className="ml-2 text-[13px] font-normal text-muted">en vérification</span>}
             </p>
             <p className="text-[13px] text-muted">Inscrit le {shortDate(m.joinedAt)}</p>
           </div>
           {m.role === "ambassador" ? (
             <>
               <Pill tone="accent" className="hidden sm:inline-flex">
-                Fondateur
+                Ambassadeur
               </Pill>
               <Button variant="ghost" size="sm" loading={busy === m.userId} onClick={() => setRole(m, false)}>
                 Retirer le rôle
@@ -67,7 +68,7 @@ function Members({ promo, onChanged }: { promo: AdminPromoRow; onChanged: () => 
             </>
           ) : (
             <Button variant="secondary" size="sm" loading={busy === m.userId} onClick={() => setRole(m, true)}>
-              Nommer fondateur
+              Nommer ambassadeur
             </Button>
           )}
         </li>
@@ -92,7 +93,7 @@ function PromoDetail({ promo, onSaved, onRefresh }: { promo: AdminPromoRow; onSa
     setSaving(true);
     try {
       onSaved(await adminUpdatePromo(promo.id, { openThreshold: threshold, scope }));
-      toast("Promo mise à jour");
+      toast("Communauté mise à jour");
     } catch (e) {
       toast(friendlyError(e));
     } finally {
@@ -114,11 +115,11 @@ function PromoDetail({ promo, onSaved, onRefresh }: { promo: AdminPromoRow; onSa
   return (
     <div className="a-fade mt-4 grid gap-6 border-t border-line pt-4 lg:grid-cols-[320px_1fr]">
       <div className="space-y-4">
-        <NumberInput label="Seuil d'ouverture" suffix="inscrits" min={1} value={threshold} onChange={setThreshold} hint="Nombre d'inscrits pour débloquer les sondages." />
+        <NumberInput label="Seuil d'ouverture" suffix="inscrits" min={1} value={threshold} onChange={setThreshold} hint="Nombre de membres actifs pour ouvrir les sondages." />
         <div>
           <p className="mb-1.5 text-[13px] font-medium text-muted">Niveau d&apos;ouverture</p>
           <Segmented<PromoScope> label="Niveau d'ouverture" size="sm" value={scope} onChange={setScope} options={SCOPES} />
-          <p className="mt-1 text-[12px] leading-snug text-muted">Élargir fait apparaître les camarades de la filière ou de l&apos;établissement.</p>
+          <p className="mt-1 text-[12px] leading-snug text-muted">Élargir fait apparaître des membres de la filière ou de l&apos;établissement.</p>
         </div>
         <Button variant="primary" size="md" disabled={!dirty} loading={saving} onClick={save}>
           Enregistrer
@@ -133,7 +134,7 @@ function PromoDetail({ promo, onSaved, onRefresh }: { promo: AdminPromoRow; onSa
       </div>
 
       <div>
-        <SectionLabel className="mb-2">Inscrits récents</SectionLabel>
+        <SectionLabel className="mb-2">Membres</SectionLabel>
         <Members promo={promo} onChanged={onRefresh} />
       </div>
     </div>
@@ -158,7 +159,7 @@ function CreatePromo({ onCreated }: { onCreated: (p: AdminPromoRow) => void }) {
       });
       onCreated(row);
       setF({ etablissement: "", filiere: "", niveau: "", annee: f.annee, openThreshold: f.openThreshold });
-      toast("Promo créée");
+      toast("Communauté créée");
     } catch (e) {
       toast(friendlyError(e));
     } finally {
@@ -168,7 +169,7 @@ function CreatePromo({ onCreated }: { onCreated: (p: AdminPromoRow) => void }) {
 
   return (
     <Card>
-      <SectionLabel className="mb-3">Créer une promo</SectionLabel>
+      <SectionLabel className="mb-3">Créer une communauté</SectionLabel>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <TextInput label="Établissement" placeholder="Université FHB" value={f.etablissement} onChange={(e) => setF({ ...f, etablissement: e.target.value })} />
         <TextInput label="Filière" placeholder="Droit" value={f.filiere} onChange={(e) => setF({ ...f, filiere: e.target.value })} />
@@ -178,21 +179,21 @@ function CreatePromo({ onCreated }: { onCreated: (p: AdminPromoRow) => void }) {
       </div>
       <div className="mt-4">
         <Button variant="primary" size="md" icon="plus" disabled={!ready} loading={busy} onClick={submit}>
-          Créer la promo
+          Créer la communauté
         </Button>
       </div>
     </Card>
   );
 }
 
-/** SPEC : après 7 jours sous le seuil, on propose d'ouvrir la promo au niveau filière ou établissement. */
+/** SPEC : après 7 jours sous le seuil, on propose d'élargir la communauté au niveau filière ou établissement. */
 const WIDEN_AFTER_DAYS = 7;
 
 const SCOPE_RANK: Record<PromoScope, number> = { promo: 0, filiere: 1, etablissement: 2 };
 
 /**
- * Vue de l'ambassadeur : sa promo seulement, et le niveau d'ouverture seulement (le seuil reste réservé à l'admin).
- * Le back n'autorise l'élargissement que si `suggestWiden` est vrai (promo restée > 7 jours sous le seuil) ; resserrer reste libre.
+ * Vue de l'ambassadeur : sa communauté seulement, et le niveau d'ouverture seulement (le seuil reste réservé à l'admin).
+ * Le back n'autorise l'élargissement que si `suggestWiden` est vrai (communauté restée > 7 jours sous le seuil) ; resserrer reste libre.
  */
 function MyPromo() {
   const toast = useToast();
@@ -222,11 +223,11 @@ function MyPromo() {
 
   return (
     <>
-      <AdminTitle title="Ma promo" subtitle="Le niveau d'ouverture de ta promo : élargir fait apparaître les camarades de la filière ou de l'établissement." />
+      <AdminTitle title="Ma communauté" subtitle="Le niveau d'ouverture de ta communauté : élargir fait apparaître des membres de la filière ou de l'établissement." />
       {promos.error && !promos.data ? (
         <ErrorState message={friendlyError(promos.error)} onRetry={promos.reload} />
       ) : !promo ? (
-        <Skeleton className="h-40 rounded-[18px]" />
+        <Skeleton className="h-40 rounded-[var(--r-lg)]" />
       ) : (
         <Card>
           <p className="text-[17px] leading-snug font-bold text-fg">{promo.label}</p>
@@ -246,8 +247,8 @@ function MyPromo() {
             )}
             <p className="mt-2 text-[14px] leading-snug text-muted">
               {canWiden
-                ? "Ta promo est restée plus de 7 jours sous le seuil : tu peux l'ouvrir à la filière ou à l'établissement. Les promos ne se voient que si les deux ont élargi."
-                : "Tu pourras ouvrir ta promo à la filière ou à l'établissement si elle reste plus de 7 jours sous le seuil."}
+                ? "Ta communauté est restée plus de 7 jours sous le seuil : tu peux l'ouvrir à la filière ou à l'établissement. Deux communautés ne se voient que si les deux ont élargi."
+                : "Tu pourras ouvrir ta communauté à la filière ou à l'établissement si elle reste plus de 7 jours sous le seuil."}
             </p>
           </div>
           {options.length > 1 && (
@@ -277,7 +278,7 @@ function AllPromos() {
 
   return (
     <>
-      <AdminTitle title="Promos" subtitle="Seuils d'ouverture, niveau d'ouverture et fondateurs de promo (ambassadeurs)." />
+      <AdminTitle title="Communautés" subtitle="Seuils d'ouverture, niveau d'ouverture et ambassadeurs de communauté." />
 
       <CreatePromo onCreated={(p) => promos.mutate((cur) => [p, ...(cur ?? [])])} />
 
@@ -287,12 +288,12 @@ function AllPromos() {
         ) : !promos.data ? (
           <div className="space-y-2" aria-busy="true" aria-label="Chargement">
             {Array.from({ length: 4 }, (_, i) => (
-              <Skeleton key={i} className="h-24 rounded-[18px]" />
+              <Skeleton key={i} className="h-24 rounded-[var(--r-lg)]" />
             ))}
           </div>
         ) : promos.data.length === 0 ? (
-          <EmptyState icon="building" title="Aucune promo">
-            Crée la première promo pour générer un lien d&apos;invitation.
+          <EmptyState icon="building" title="Aucune communauté">
+            Crée la première communauté pour générer un lien d&apos;invitation.
           </EmptyState>
         ) : (
           <ul className="space-y-3">
@@ -308,11 +309,11 @@ function AllPromos() {
                           <Pill tone={p.isOpen ? "success" : "default"}>{p.isOpen ? "Ouverte" : "Fermée"}</Pill>
                           <Pill>{SCOPES.find((s) => s.value === p.scope)?.label ?? p.scope}</Pill>
 
-                          <span>{p.ambassadorName ? `Fondateur : ${p.ambassadorName}` : "Pas de fondateur"}</span>
+                          <span>{p.ambassadorName ? `Ambassadeur : ${p.ambassadorName}` : "Pas d'ambassadeur"}</span>
                         </p>
                         {!p.isOpen && p.scope === "promo" && now - new Date(p.createdAt).getTime() > WIDEN_AFTER_DAYS * 86_400_000 && (
                           <p className="mt-1.5 text-[13px] leading-snug text-fg">
-                            Sous le seuil depuis plus de {WIDEN_AFTER_DAYS} jours : propose d&apos;ouvrir à la filière ou à l&apos;établissement (« Gérer »).
+                            Sous le seuil depuis plus de {WIDEN_AFTER_DAYS} jours : propose d&apos;élargir à la filière ou à l&apos;établissement (« Gérer »).
                           </p>
                         )}
                       </div>

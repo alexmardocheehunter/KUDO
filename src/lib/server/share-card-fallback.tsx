@@ -11,8 +11,9 @@ const W = 1080;
 const H = 1920;
 
 const COLORS = {
-  dark: { bg: "#0E0D0B", text: "#FAFAF2", muted: "#A9A697", accent: "#F6CB4E", onAccent: "#0E0D0B", flame: "#ED6636" },
-  light: { bg: "#F4EDE0", text: "#1A1814", muted: "#6B665A", accent: "#F6CB4E", onAccent: "#1A1814", flame: "#ED6636" },
+  // Marque « La Voix » : chocolat, point corail (voir src/lib/share-card/tokens.ts)
+  dark: { bg: "#1A110D", text: "#F7F1EC", muted: "#C9B6A8", accent: "#BD5034", onAccent: "#FFFFFF", flame: "#E0704F" },
+  light: { bg: "#FFFFFF", text: "#3B231A", muted: "#6E4A3A", accent: "#BD5034", onAccent: "#FFFFFF", flame: "#E0704F" },
 } as const;
 
 function Frame({ theme, children }: { theme: "dark" | "light"; children: React.ReactNode }) {
@@ -31,7 +32,7 @@ function Frame({ theme, children }: { theme: "dark" | "light"; children: React.R
         color: c.text,
       }}
     >
-      <div style={{ display: "flex", fontSize: 64, fontWeight: 700, color: c.flame, letterSpacing: 2 }}>Flamme</div>
+      <div style={{ display: "flex", fontSize: 64, fontWeight: 700, color: c.flame, letterSpacing: 2 }}>Kudo</div>
       {children}
     </div>
   );
@@ -57,21 +58,18 @@ function LinkPill({ theme, link }: { theme: "dark" | "light"; link: string }) {
   );
 }
 
-export function FallbackFlameCard({ question, promoLabel, flameCount, inviteLink, theme }: FlameCardProps) {
+export function FallbackFlameCard({ question, promoLabel, inviteLink, theme }: FlameCardProps) {
+  // Anonymat / pas d'affichage public des votes : jamais de décompte de Kudos sur une carte partagée.
   const c = COLORS[theme];
-  const n = Math.max(0, Math.round(flameCount));
   return (
     <Frame theme={theme}>
       <div style={{ display: "flex", marginTop: 160, fontSize: 34, color: c.muted, textAlign: "center" }}>
-        Quelqu&apos;un de ma promo m&apos;a choisi(e)
+        Quelqu&apos;un de ma communauté m&apos;a envoyé un Kudo
       </div>
       <div style={{ display: "flex", marginTop: 40, fontSize: 72, fontWeight: 700, textAlign: "center", justifyContent: "center" }}>
         {question}
       </div>
       <div style={{ display: "flex", marginTop: 60, fontSize: 40, color: c.muted }}>{promoLabel}</div>
-      <div style={{ display: "flex", marginTop: 40, fontSize: 56, fontWeight: 700, color: c.flame }}>
-        {n <= 1 ? `${n} flamme` : `${n} flammes`}
-      </div>
       <LinkPill theme={theme} link={inviteLink} />
     </Frame>
   );
@@ -87,7 +85,7 @@ export function FallbackPromoCounterCard({ promoLabel, memberCount, openThreshol
         {`${memberCount}/${openThreshold}`}
       </div>
       <div style={{ display: "flex", marginTop: 20, fontSize: 52, fontWeight: 700, textAlign: "center", justifyContent: "center" }}>
-        {missing === 0 ? "La promo est ouverte !" : `Plus que ${missing} pour ouvrir la promo`}
+        {missing === 0 ? "La communauté est ouverte !" : `Plus que ${missing} pour ouvrir la communauté`}
       </div>
       <LinkPill theme={theme} link={inviteLink} />
     </Frame>
