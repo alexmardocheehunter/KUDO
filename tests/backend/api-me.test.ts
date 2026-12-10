@@ -37,9 +37,9 @@ describe("PATCH /api/me", () => {
     expect((await call(getMe, "GET", "/api/me", { user: u })).body).toMatchObject({ displayName: "Yao K.", hiddenFromPolls: true });
   });
 
-  it("GET /api/me : 404 sans profil ; profil synthétique pour l'admin", async () => {
+  it("GET /api/me : compte authentifié sans promo et profil synthétique pour l'admin", async () => {
     const stranger = await app.newAuthUser();
-    expect((await call(getMe, "GET", "/api/me", { user: stranger })).status).toBe(404);
+    expect((await call<Me>(getMe, "GET", "/api/me", { user: stranger })).body).toMatchObject({ id: stranger.id, promo: null, isAdmin: false });
     const admin = await app.newAuthUser();
     const r = await call<Me>(getMe, "GET", "/api/me", { user: { id: admin.id, googleEmail: ADMIN_EMAIL } });
     expect(r.status).toBe(200);

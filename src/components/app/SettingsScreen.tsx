@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useState, type ReactNode } from "react";
 import { API_MOCKS, deleteMe, friendlyError, patchMe } from "@/lib/api";
 import { signOut } from "@/lib/api/auth";
@@ -10,7 +11,7 @@ import { Segmented, Switch } from "@/components/ui/Form";
 import { Icon } from "@/components/ui/Icon";
 import { Sheet, SheetBody } from "@/components/ui/Sheet";
 import { useToast } from "@/components/ui/Toast";
-import { plural, prettyLink } from "@/lib/ui/format";
+import { prettyLink } from "@/lib/ui/format";
 import { memberStatus } from "@/lib/ui/member";
 import { hardNavigate } from "@/lib/ui/nav";
 import { usePlatform } from "@/lib/ui/platform";
@@ -63,8 +64,10 @@ export function SettingsScreen() {
   const [photoOpen, setPhotoOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [inviteQrOpen, setInviteQrOpen] = useState(false);
 
   const canSeeInstall = !!platform && platform.mobile && !platform.standalone && !me.appInstalled;
+  const hasPromo = !!me.promo;
   const status = memberStatus(me);
 
   async function toggleHidden(v: boolean) {
@@ -107,11 +110,11 @@ export function SettingsScreen() {
   return (
     <div className="pb-8">
       <ScreenHeader title="Réglages" />
-      <PhotoEditor open={photoOpen} onClose={() => setPhotoOpen(false)} hasPhoto={!!me.photoUrl} />
+        {hasPromo && <PhotoEditor open={photoOpen} onClose={() => setPhotoOpen(false)} hasPhoto={!!me.photoUrl} />}
 
       <div className="px-4">
         <Card className="flex items-center gap-4">
-          <button
+          {hasPromo ? <button
             type="button"
             onClick={() => setPhotoOpen(true)}
             aria-label={me.photoUrl ? "Modifier ma photo" : "Ajouter ma photo"}
@@ -124,13 +127,13 @@ export function SettingsScreen() {
             >
               +
             </span>
-          </button>
+          </button> : <div className="relative shrink-0 rounded-full"><Avatar name={me.displayName} size={80} /></div>}
           <div className="min-w-0 flex-1">
             <p className="truncate text-[22px] leading-tight font-bold text-fg">{me.displayName}</p>
             <p className="mt-0.5 truncate text-[14px] text-muted">{me.promo?.label ?? "Pas de communauté"}</p>
-            <button type="button" onClick={() => setPhotoOpen(true)} className="mt-1 inline-flex min-h-11 items-center text-[15px] font-medium text-acc underline underline-offset-4">
+            {hasPromo && <button type="button" onClick={() => setPhotoOpen(true)} className="mt-1 inline-flex min-h-11 items-center text-[15px] font-medium text-acc underline underline-offset-4">
               {me.photoUrl ? "Modifier ma photo" : "Ajouter ma photo"}
-            </button>
+            </button>}
             {(me.role === "ambassador" || status.state !== "active") && (
               <p className="mt-2 flex flex-wrap gap-2">
                 {me.role === "ambassador" && <Pill tone="accent">Ambassadeur</Pill>}
@@ -143,10 +146,11 @@ export function SettingsScreen() {
       </div>
 
       <div className="px-4">
-        <div className="mt-6">
+        {hasPromo && <div className="mt-6">
           <SecureAccountCard primary />
-        </div>
+        </div>}
 
+        {hasPromo && <>
         <Section title="Notifications">
           <Card className="divide-y divide-line !py-2">
             <Row
@@ -178,20 +182,18 @@ export function SettingsScreen() {
             </Row>
           </Card>
         </Section>
+        </>}
 
-        <Section title="Mon lien d'invitation">
+        <Section title="Inviter mes amis sur Kudo">
           <Card>
             <p className="text-[15px] leading-snug text-muted">
-              Invite des personnes de ta communauté, 18 ans et plus. Plus on est nombreux, plus les sondages sont variés.
-              {invite && invite.joinedCount > 0 && (
-                <>
-                  {" "}
-                  <span className="font-medium text-fg">
-                    {invite.joinedCount} {plural(invite.joinedCount, "personne a rejoint", "personnes ont rejoint")} avec ton lien.
-                  </span>
-                </>
-              )}
+              {hasPromo ? "Invite des personnes de ta communauté, 18 ans et plus. Plus on est nombreux, plus les sondages sont variés." : "Partage Kudo avec tes amis. Ils pourront découvrir les communautés et demander la création de la leur. Réservé aux 18 ans et plus."}
             </p>
+            {invite && <dl className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
+              {[["Visites", invite.visitCount], ["Inscriptions", invite.signupCount ?? invite.joinedCount], ["Membres éligibles", invite.eligibleCount], ["Activés", invite.activatedCount]].map(([label, value]) => (
+                <div key={label as string} className="rounded-[var(--r)] bg-surface px-2 py-2"><dd className="fl-tabular text-[20px] font-bold text-fg">{Number(value ?? 0).toLocaleString("fr-FR")}</dd><dt className="text-[12px] text-muted">{label as string}</dt></div>
+              ))}
+            </dl>}
             <p className="mt-3 truncate rounded-[var(--r)] border border-line bg-surface px-4 py-2.5 text-[15px] text-fg">
               {invite ? prettyLink(invite.url) : "…"}
             </p>
@@ -203,6 +205,16 @@ export function SettingsScreen() {
                 Partager
               </Button>
             </div>
+            <div className="mt-2">
+              <Button variant="ghost" size="md" fullWidth onClick={() => setInviteQrOpen((open) => !open)}>
+                {inviteQrOpen ? "Masquer mon QR Code" : "Afficher mon QR Code personnel"}
+              </Button>
+            </div>
+            {inviteQrOpen && invite && (
+              <div className="mt-3 flex justify-center rounded-[var(--r)] bg-white p-3">
+                <Image src="/api/me/invite/qr" alt="QR Code de mon lien d’invitation personnel" width={220} height={220} unoptimized />
+              </div>
+            )}
           </Card>
         </Section>
 
@@ -250,7 +262,7 @@ export function SettingsScreen() {
           <p className="mt-1 text-[13px] leading-snug text-muted">Corail, bleu ou rose : à toi de choisir. Mémorisé sur cet appareil seulement.</p>
         </Section>
 
-        <Section title="Signaler ou bloquer">
+        {hasPromo && <Section title="Signaler ou bloquer">
           <Card>
             <p className="text-[15px] leading-snug text-muted">
               Un faux profil, quelqu&apos;un qui n&apos;est pas de ta communauté ? Pendant le sondage, appuie sur les trois points « ⋯ » à côté d&apos;un
@@ -262,7 +274,7 @@ export function SettingsScreen() {
               </Button>
             </div>
           </Card>
-        </Section>
+        </Section>}
 
         {isStaff && (
           <Section title="Équipe">

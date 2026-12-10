@@ -67,11 +67,14 @@ describe("GET /api/admin/kpis", () => {
       viralCoefficient: { target: 0.5, stopBelow: 0.1 },
       medianSecondsClickToFirstVote: { target: 60, stopAbove: 180 },
     });
-    // ADAPTÉ (v2) : l'entonnoir compte 16 événements (anciens + share_intent, referral_visit, signup_attributed, session_completed, referral_qualified)
+    // V3 : l'entonnoir inclut aussi la découverte publique et la création des promotions.
     expect(Object.keys(r.body.funnel).sort()).toEqual(
       ["account_secured", "first_vote", "install_accepted", "install_prompt_shown", "invite_click", "join", "notif_accepted", "notif_prompt_shown",
-        "referral_qualified", "referral_visit", "return_d7", "session_completed", "share_clicked", "share_completed", "share_intent", "signup_attributed"].sort(),
+        "referral_qualified", "referral_visit", "return_d7", "session_completed", "share_clicked", "share_completed", "share_intent", "signup_attributed",
+        "landing_view", "promo_join_intent", "promo_create_intent", "promo_search", "public_qr_open", "personal_qr_open", "promo_request_started",
+        "promo_request_submitted", "promo_request_accepted", "promo_request_rejected", "promo_opened"].sort(),
     );
+    expect(r.body.acquisition).toMatchObject({ requestsPending: expect.any(Number), promosOpen: expect.any(Number), usersActivated: expect.any(Number) });
     // v2 : KPI principal de croissance + rétention stricte J7 / large J7–J13 (fuseau Africa/Abidjan)
     expect(r.body.growth).toMatchObject({
       activeUsers: expect.any(Number), activatedReferrals: expect.any(Number), activationRate: expect.any(Number), shareIntents: expect.any(Number),

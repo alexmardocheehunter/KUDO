@@ -89,7 +89,7 @@ describe("POST /api/session/answer", () => {
     const pause = r.body as Extract<SessionState, { status: "pause" }>;
     expect(new Date(pause.resumeAt).getTime() - Date.now()).toBeGreaterThan(55 * 60_000);
     expect(pause.invite.url).toBe(`https://flamme.test/j/${pause.invite.code}`);
-    expect(pause.invite.promo.id).toBeTruthy();
+    expect(pause.invite.promo?.id).toBeTruthy();
     expect(pause.invite.joinedCount).toBe(0);
 
     // rejeu de la dernière réponse : idempotent, renvoie l'état courant (pause) sans doublon

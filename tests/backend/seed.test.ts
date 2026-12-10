@@ -5,7 +5,7 @@ import { buildMarkdown, buildSql, loadQuestions, THEMES } from "../../supabase/s
 import { createTestDb, type TestDb } from "./helpers/db";
 
 const ROOT = path.resolve(__dirname, "../..");
-const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8");
+const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8").replaceAll("\r\n", "\n");
 const questions = loadQuestions(path.join(ROOT, "supabase/seed")) as Array<{ theme: string; audience: string; text: string }>;
 
 // Sujets exclus par la spec : drague / amour, physique.

@@ -45,6 +45,26 @@ export const adminRemoveAmbassador = (promoId: string, userId: string) =>
 export const adminInviteLink = (promoId: string) =>
   api<{ code: string; url: string }>("POST", `/api/admin/promos/${encodeURIComponent(promoId)}/invite-link`);
 
+export interface AdminPromoRequest {
+  id: string;
+  etablissement: string;
+  filiere: string;
+  niveau: string;
+  annee: string;
+  requesterFirstName: string;
+  requesterEmail: string;
+  submittedAt: string;
+  status: "pending" | "accepted" | "rejected" | "more_info";
+  decisionNote: string | null;
+  promoId: string | null;
+  duplicatePromoId?: string | null;
+  duplicateInviteCode?: string | null;
+}
+export const adminPromoRequests = (status = "pending") =>
+  api<AdminPromoRequest[]>("GET", `/api/admin/promo-requests?status=${encodeURIComponent(status)}`);
+export const adminReviewPromoRequest = (id: string, action: "accept" | "reject" | "more_info", note?: string) =>
+  api<{ status: string; promoId?: string }>("POST", `/api/admin/promo-requests/${encodeURIComponent(id)}/review`, { action, note });
+
 export const adminReports = (status: "open" | "dismissed" | "actioned" = "open") =>
   api<AdminReport[]>("GET", `/api/admin/reports?status=${status}`);
 export const adminResolveReport = (id: string, action: ReportResolveAction) =>

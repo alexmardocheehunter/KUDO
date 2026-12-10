@@ -110,6 +110,20 @@ describe("notifications : plafond de 2 par jour", () => {
 });
 
 describe("notifications : seulement des messages réels, au bon moment", () => {
+  it("ouverture de communauté : notifie chaque membre opt-in une fois, dans les limites existantes", async () => {
+    const { promo, users } = await makeCrowd(t, 2, 2, { openThreshold: 4 });
+    for (const user of users) await t.q("update profiles set notifications_enabled=true where id=$1", [user.id]);
+    await subscribed(users);
+    await t.q("delete from events where event='promo_opened' and promo_id=$1", [promo.id]);
+    await t.q("update promos set opened_at=null where id=$1", [promo.id]);
+    await t.rpc("fl_refresh_open", { p_promo: promo.id, p_now: NOON.toISOString() });
+    const planned = (await plan(NOON.toISOString())).filter((p) => p.kind === "promo_opened");
+    expect(planned.map((p) => p.userId).sort()).toEqual(users.map((u) => u.id).sort());
+    expect(planned.every((p) => p.tag.startsWith("opened:"))).toBe(true);
+    expect(await reserve(users[0].id, "promo_opened", planned.find((p) => p.userId === users[0].id)!.tag, NOON.toISOString())).toBe(true);
+    expect(await reserve(users[0].id, "promo_opened", planned.find((p) => p.userId === users[0].id)!.tag, NOON.toISOString())).toBe(false);
+  });
+
   it("nouveau Kudo livré -> un message « new_kudo » (regroupé par lot), puis plus rien tant qu'il n'y a rien de neuf", async () => {
     const { users } = await makeCrowd(t, 4, 4);
     const u = users[0];

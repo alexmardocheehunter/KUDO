@@ -90,7 +90,12 @@ export interface InviteInfo {
   url: string;
   /** Nombre d'inscrits venus par ce lien. */
   joinedCount: number;
-  promo: PromoPublic;
+  /** Mesure du lien personnel, sans identité des personnes invitées. */
+  visitCount?: number;
+  signupCount?: number;
+  eligibleCount?: number;
+  activatedCount?: number;
+  promo: PromoPublic | null;
 }
 
 // ───────────── Sondage ─────────────
@@ -184,7 +189,10 @@ export type FunnelEvent =
   | "referral_visit" // visite via un lien (serveur), avec `link_kind`
   | "signup_attributed" // inscription attribuée à un lien (serveur, dans l'inscription)
   | "session_completed" // 1re session terminée (serveur)
-  | "referral_qualified"; // nouvel utilisateur activé : inscription attribuée + 1re session terminée (serveur)
+  | "referral_qualified" // nouvel utilisateur activé : inscription attribuée + 1re session terminée (serveur)
+  | "landing_view" | "promo_join_intent" | "promo_create_intent" | "promo_search" | "public_qr_open"
+  | "personal_qr_open" | "promo_request_started" | "promo_request_submitted" | "promo_request_accepted"
+  | "promo_request_rejected" | "promo_opened";
 
 /** Événements que le CLIENT peut déclarer par `POST /api/events` (les autres sont écrits par le serveur seul). */
 export type ClientFunnelEvent =
@@ -337,6 +345,18 @@ export interface KpiRetention {
   d7to13: RetentionRate;
 }
 
+export interface KpiAcquisition {
+  landingVisits: number;
+  requestsPending: number;
+  requestsAccepted: number;
+  requestsRejected: number;
+  promosOpen: number;
+  promosWaiting: number;
+  usersActivated: number;
+  cardShares: number;
+  personalSignups: number;
+}
+
 export interface Kpis {
   windowDays: number;
   promosOpen: { value: number; target: 10; stopBelow: 3 };
@@ -352,6 +372,7 @@ export interface Kpis {
   growth?: KpiGrowth;
   /** v2 : rétention D7 strict et D7–D13. */
   retention?: KpiRetention;
+  acquisition?: KpiAcquisition;
 }
 
 /** Entrée du journal admin (append-only) : `GET /api/admin/audit`. Admin seulement. */

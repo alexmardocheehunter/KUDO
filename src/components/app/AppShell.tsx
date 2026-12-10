@@ -101,7 +101,7 @@ function Frame({ children }: { children: ReactNode }) {
         )}
         {children}
       </main>
-      <TabBar flamesUnread={me.flamesUnread} />
+      {me.promo && <TabBar flamesUnread={me.flamesUnread} />}
     </PromptProvider>
   );
 }

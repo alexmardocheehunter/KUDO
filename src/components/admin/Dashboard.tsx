@@ -78,7 +78,7 @@ function KpiCard({ k, def }: { k: Kpis; def: KpiDef }) {
 }
 
 /** Étapes affichées (l'ordre suit le parcours). `base` = étape de référence du pourcentage. */
-const FUNNEL_LABELS: Array<{ key: FunnelEvent; label: string; base: "referral_visit" | "join"; note?: string }> = [
+const FUNNEL_LABELS: Array<{ key: FunnelEvent; label: string; base: FunnelEvent; note?: string }> = [
   { key: "referral_visit", label: "Visites via un lien", base: "referral_visit" },
   { key: "signup_attributed", label: "Inscriptions attribuées à un lien", base: "referral_visit" },
   { key: "join", label: "Inscrits", base: "referral_visit" },
@@ -91,6 +91,15 @@ const FUNNEL_LABELS: Array<{ key: FunnelEvent; label: string; base: "referral_vi
   { key: "notif_accepted", label: "Notifications activées", base: "join" },
   { key: "share_intent", label: "Clics de partage", base: "join", note: "Une intention, pas une preuve de diffusion." },
   { key: "account_secured", label: "Compte sécurisé", base: "join" },
+  { key: "landing_view", label: "Visites de la page publique", base: "landing_view" },
+  { key: "public_qr_open", label: "Ouvertures du QR Code public", base: "landing_view" },
+  { key: "promo_join_intent", label: "Clics pour rejoindre une promotion", base: "landing_view" },
+  { key: "promo_create_intent", label: "Clics pour créer une promotion", base: "landing_view" },
+  { key: "promo_request_started", label: "Formulaires commencés", base: "promo_create_intent" },
+  { key: "promo_request_submitted", label: "Demandes envoyées", base: "promo_request_started" },
+  { key: "promo_request_accepted", label: "Demandes acceptées", base: "promo_request_submitted" },
+  { key: "promo_request_rejected", label: "Demandes refusées", base: "promo_request_submitted" },
+  { key: "promo_opened", label: "Promotions ouvertes", base: "join" },
 ];
 
 function Funnel({ funnel }: { funnel: Record<FunnelEvent, number> }) {
@@ -194,6 +203,28 @@ function Retention({ k }: { k: Kpis }) {
   );
 }
 
+function Acquisition({ k }: { k: Kpis }) {
+  const a = k.acquisition;
+  if (!a) return <Notice>Le serveur n&apos;a pas encore fourni les indicateurs d&apos;acquisition.</Notice>;
+  const rows = [
+    ["Visites de la page découverte", a.landingVisits],
+    ["Demandes en attente", a.requestsPending],
+    ["Promotions acceptées", a.requestsAccepted],
+    ["Promotions refusées", a.requestsRejected],
+    ["Communautés ouvertes", a.promosOpen],
+    ["Communautés en attente", a.promosWaiting],
+    ["Utilisateurs activés · 1re séance terminée", a.usersActivated],
+    ["Partages de cartes Kudo", a.cardShares],
+    ["Inscriptions via lien personnel", a.personalSignups],
+  ] as const;
+  return <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{rows.map(([label, value]) => (
+    <Card key={label}>
+      <p className="text-[14px] leading-snug text-muted">{label}</p>
+      <p className="fl-tabular mt-2 font-serif text-[38px] leading-none text-fg">{value.toLocaleString("fr-FR")}</p>
+    </Card>
+  ))}</div>;
+}
+
 function Notice({ children }: { children: ReactNode }) {
   return (
     <p role="note" className="rounded-[14px] border border-line px-4 py-3 text-[14px] leading-snug text-muted">
@@ -232,6 +263,9 @@ export function Dashboard() {
         <div className={kpis.refreshing ? "opacity-60 transition-opacity" : "transition-opacity"}>
           <SectionLabel className="mb-3 px-1">Croissance · {kpis.data.windowDays} derniers jours</SectionLabel>
           <Growth k={kpis.data} />
+
+          <SectionLabel className="mt-10 mb-3 px-1">Acquisition et communautés</SectionLabel>
+          <Acquisition k={kpis.data} />
 
           <SectionLabel className="mt-10 mb-3 px-1">Rétention</SectionLabel>
           <Retention k={kpis.data} />

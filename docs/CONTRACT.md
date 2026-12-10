@@ -42,6 +42,16 @@ désactivées par défaut) sont des suppressions assumées, listées une par une
 | `DELETE /api/me` | → `204` | Supprime compte et données (page de suppression des données). |
 | `PUT /api/me/push-subscription` | `{ endpoint, keys: { p256dh, auth } }` → `204` | Positionne `notificationsEnabled`. `DELETE` la retire. |
 | `GET /api/me/invite` | → `InviteInfo` | Lien d'invitation personnel. |
+| `GET /api/me/invite/qr` *(image)* | → `image/svg+xml` | QR du même lien personnel. Si le compte n'a pas encore de communauté, le lien mène à `/r/{code}` puis à la découverte publique. |
+| `GET /api/promos/search` *(public)* | `?etablissement=&filiere=&niveau=&annee=` → `PublicPromo[]` | Retourne uniquement le libellé public, le compteur, le seuil, l'état d'ouverture et le lien générique. Limité par IP. |
+| `POST /api/public-events` *(public)* | `{ event: PublicEvent }` → `204` | `landing_view`, `promo_join_intent`, `promo_create_intent`, `promo_search`, `public_qr_open`, `promo_request_started`. Cookie visiteur opaque. |
+| `GET /api/qr/public` *(public, image)* | → `image/svg+xml` | QR unique vers `/decouvrir?source=public_qr`. |
+| `GET /r/{code}` *(public)* | → `303 /decouvrir` | Lien personnel sans communauté. Cookie d'attribution signé par le serveur, gardé lors du choix d'une promotion. Les robots de prévisualisation ne sont pas comptés. |
+| `POST /api/promo-requests` | `{ firstName, etablissement, filiere, niveau, annee, isAdult }` → `{ status }` | E-mail vérifié via Supabase obligatoire; contrôle 18+, doublons, demandes répétées et limites de débit. |
+| `GET /api/promo-requests/mine` | → `PromoRequestStatus \| null` | Statut de sa demande; actualisé périodiquement sur `/creer-promotion`. |
+| `POST /api/promo-requests/mine/respond` | `{ id, response }` → statut | Réponse au complément demandé par l'équipe. |
+| `GET /api/admin/promo-requests` | → `AdminPromoRequest[]` | Admin seulement; filtres de statut et détection de promotion existante. |
+| `POST /api/admin/promo-requests/{id}/review` | `{ action, note? }` → statut | Admin seulement; créer la promo et nommer l'initiateur, refuser ou demander un complément. |
 | `GET /api/promos/{promoId}` | → `PromoPublic` | Membres de la promo seulement. Alimente le compteur « 17/20 ». |
 | `GET /api/session` | → `SessionState` | État courant : `locked`, `pause`, `active`, `no_candidates`. Reprend la session en cours. `pause.invite` = lien de partage **sans promesse de déblocage** (v2 : aucun crédit, la pause finit à l'horloge). 403 `forbidden` en quarantaine ou si retiré. |
 | `POST /api/session/answer` | `AnswerRequest` → `SessionState` (état suivant) | `vote` donne un Kudo (livré plus tard, par lots). `skip` illimité. `shuffle` : 1 fois par question (`shuffle_used`). Après la 12e question → `pause`. 403 `promo_not_open` / `forbidden` (quarantaine), 409 `pause_active`. |

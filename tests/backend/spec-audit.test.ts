@@ -122,7 +122,7 @@ describe("SPEC § Sécurité et données personnelles : ce qui ne doit pas exist
   it("aucune route pour révéler le votant, payer, importer une liste de classe ou lire les contacts", () => {
     const routes = walk(path.join(ROOT, "src/app/api"))
       .filter((f) => f.endsWith("route.ts"))
-      .map((f) => path.relative(path.join(ROOT, "src/app/api"), f));
+      .map((f) => path.relative(path.join(ROOT, "src/app/api"), f).replaceAll(path.sep, "/"));
     expect(routes.length).toBeGreaterThan(20);
     expect(routes.filter((r) => /reveal|unmask|who-?voted|voter|premium|paid|payment|checkout|billing|purchase|buy|import|roster|csv|contacts/i.test(r))).toEqual([]);
   });
@@ -154,7 +154,7 @@ describe("Déploiement Vercel (plan Hobby)", () => {
     const durations = new Map<string, number>();
     for (const f of walk(apiDir).filter((p) => /route\.tsx?$/.test(p))) {
       const m = /export const maxDuration = (\d+)/.exec(readFileSync(f, "utf8"));
-      if (m) durations.set(path.relative(apiDir, f), Number(m[1]));
+      if (m) durations.set(path.relative(apiDir, f).replaceAll(path.sep, "/"), Number(m[1]));
     }
     expect([...durations.keys()].sort()).toEqual(["cron/dispatch/route.ts", "share/flame/[id]/route.tsx", "share/promo-counter/route.tsx"]);
     for (const [file, seconds] of durations) expect(seconds, file).toBeLessThanOrEqual(60);

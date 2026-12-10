@@ -26,7 +26,7 @@ const CLIENT_READABLE: Record<string, string[]> = {
 };
 /** Tables sans AUCUN accès client : tout passe par les fonctions fl_* (service_role). */
 const SERVER_ONLY = [
-  "activity_days", "admin_audit_log", "draw_counts", "events", "forbidden_names", "invite_unlocks", "invites",
+  "activity_days", "admin_audit_log", "draw_counts", "events", "forbidden_names", "invite_unlocks", "invites", "promo_creation_requests", "discovery_referrals",
   "push_log", "push_subscriptions", "rate_limits", "reports", "session_items", "settings", "staff", "votes",
 ];
 /** Colonnes qui ne doivent JAMAIS être lisibles par un client (identité du votant, vie privée, modération). */

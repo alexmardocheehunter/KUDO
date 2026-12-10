@@ -287,7 +287,7 @@ function flameToApi(db: Db, f: Db["flames"][number], invite: InviteInfo): Flame 
   const q = questionPublic(db, f.qId);
   const props = new URLSearchParams({
     q: q.text,
-    label: invite.promo.label,
+    label: invite.promo?.label ?? "Kudo",
     link: prettyLink(invite.url),
   });
   return {

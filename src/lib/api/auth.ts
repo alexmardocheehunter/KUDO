@@ -78,6 +78,36 @@ export async function signInWithGoogle(next = "/admin"): Promise<"done" | "redir
   return "redirecting";
 }
 
+/** Vérifie l'e-mail du compte et revient au formulaire de demande de promotion. */
+export async function verifyPromoRequestEmail(email: string, captchaToken?: string): Promise<void> {
+  if (API_MOCKS) throw new AuthFlowError("La vérification d’e-mail n’est pas disponible en mode démo.");
+  const sb = await supabase();
+  const { data } = await sb.auth.getUser();
+  const redirectTo = callbackUrl("/creer-promotion");
+  if (data.user?.is_anonymous) {
+    const { error } = await sb.auth.updateUser({ email: email.trim().toLowerCase() }, { emailRedirectTo: redirectTo });
+    if (error) throw new AuthFlowError(/already|exist/i.test(error.message)
+      ? "Cet e-mail est déjà associé à un autre compte Kudo. Connecte-toi à ce compte pour continuer."
+      : "Impossible d’envoyer le lien de vérification. Vérifie l’adresse puis réessaie.");
+  } else {
+    const { error } = await sb.auth.signInWithOtp({
+      email: email.trim().toLowerCase(),
+      options: { emailRedirectTo: redirectTo, shouldCreateUser: true, captchaToken },
+    });
+    if (error) throw new AuthFlowError(/captcha/i.test(error.message)
+      ? "La vérification anti-robots a expiré. Relance-la puis réessaie."
+      : "Impossible d’envoyer le lien de vérification. Vérifie l’adresse puis réessaie.", /captcha/i.test(error.message) ? "captcha" : "other");
+  }
+}
+
+export async function getVerifiedEmail(): Promise<string | null> {
+  if (API_MOCKS) return null;
+  const sb = await supabase();
+  const { data, error } = await sb.auth.getUser();
+  if (error || !data.user || data.user.is_anonymous || !data.user.email_confirmed_at) return null;
+  return data.user.email ?? null;
+}
+
 export async function signOut(): Promise<void> {
   if (API_MOCKS) return;
   const sb = await supabase();

@@ -21,7 +21,7 @@ export function useInviteShare(initial?: InviteInfo) {
     // Intention seulement (jamais une preuve de diffusion) : les inscriptions via ton lien sont mesurées côté serveur.
     track("share_intent");
     try {
-      const r = await shareLink({ url: invite.url, text: inviteShareText(invite.promo.label) });
+      const r = await shareLink({ url: invite.url, text: inviteShareText(invite.promo?.label ?? "Kudo") });
       if (r === "copied") toast("Lien copié. Colle-le dans ton statut ou ton groupe");
       else if (r === "shared") toast("Menu de partage ouvert. Merci d'inviter ta communauté !", "flame");
       else if (r === "error") toast("Le partage n'a pas marché. Copie le lien à la main.");

@@ -58,7 +58,7 @@ describe("A. lecture directe des tables par un client (rôles authenticated et a
   // Tables dont AUCUNE colonne n'est lisible par un client (votes, signalements, abonnements, réglages, journal…).
   const CLOSED = [
     "votes", "reports", "invites", "events", "settings", "admin_audit_log", "push_log", "push_subscriptions",
-    "staff", "session_items", "draw_counts", "rate_limits", "forbidden_names", "activity_days", "invite_unlocks",
+    "staff", "session_items", "draw_counts", "rate_limits", "forbidden_names", "activity_days", "invite_unlocks", "promo_creation_requests", "discovery_referrals",
   ];
 
   it("contrôle positif : les tables sensibles contiennent bien des lignes (le refus n'est pas dû à une table vide)", async () => {

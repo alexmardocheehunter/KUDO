@@ -253,6 +253,17 @@ export function mockKpis(days: number): Kpis {
       signup_attributed: n(1090),
       session_completed: n(930),
       referral_qualified: n(610),
+      landing_view: n(3900),
+      promo_join_intent: n(610),
+      promo_create_intent: n(280),
+      promo_search: n(460),
+      public_qr_open: n(850),
+      personal_qr_open: n(420),
+      promo_request_started: n(193),
+      promo_request_submitted: n(126),
+      promo_request_accepted: n(85),
+      promo_request_rejected: n(12),
+      promo_opened: n(6),
     },
     sampleSizes: { playersInWindow: n(1126), playersTotal: 1480, joinsInWindow: n(1126), d7Cohort: n(420), clickToFirstVote: n(982) },
     growth: {
@@ -267,6 +278,10 @@ export function mockKpis(days: number): Kpis {
       timezone: "Africa/Abidjan",
       d7Strict: { cohort: n(420), retained: n(96), rate: 0.2286 },
       d7to13: { cohort: n(310), retained: n(118), rate: 0.3806 },
+    },
+    acquisition: {
+      landingVisits: n(3900), requestsPending: 7, requestsAccepted: n(85), requestsRejected: n(12),
+      promosOpen: 6, promosWaiting: 23, usersActivated: n(930), cardShares: n(84), personalSignups: n(760),
     },
   };
 }

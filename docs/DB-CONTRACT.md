@@ -96,7 +96,7 @@ Rôles créateurs couverts par `alter default privileges` : `postgres`, `supabas
 
 ## 6. Revue RLS table par table (encodée dans `tests/backend/sql-rls-review.test.ts`)
 
-Principe : **tout passe par les fonctions `fl_*` appelées avec `service_role`** ; un client (`anon` / `authenticated`) n'a au mieux qu'une lecture par colonnes, filtrée par la RLS. RLS activée (non forcée) sur les 23 tables de `public` ; aucune vue.
+Principe : **tout passe par les fonctions `fl_*` appelées avec `service_role`** ; un client (`anon` / `authenticated`) n'a au mieux qu'une lecture par colonnes, filtrée par la RLS. RLS activée (non forcée) sur les 25 tables de `public` ; aucune vue.
 `anon` : **aucun** privilège (tables, colonnes, séquences). `authenticated` : `SELECT` seulement (aucune écriture, aucun `TRUNCATE`), uniquement les colonnes ci-dessous. Le test échoue si une table/colonne lisible change sans revue.
 
 | Table | Politique `authenticated` (SELECT) | Colonnes lisibles | Colonnes jamais lisibles / remarques |
@@ -111,7 +111,7 @@ Principe : **tout passe par les fonctions `fl_*` appelées avec `service_role`**
 | `votes`, `session_items` | **aucune** | — | Identité du votant : jamais accessible à un client. |
 | `reports` | **aucune** | — | Identité des signaleurs : seulement via la base (`service_role`), jamais dans `fl_admin_reports` ni dans le journal. |
 | `admin_audit_log` | **aucune** | — | Ajout seul (trigger UPDATE/DELETE/TRUNCATE refusés, y compris superutilisateur) ; `service_role` : `SELECT` seulement ; lecture par `fl_admin_audit_list`. |
-| `events`, `activity_days`, `draw_counts`, `push_log`, `push_subscriptions`, `rate_limits`, `invites`, `invite_unlocks`, `forbidden_names`, `settings`, `staff` | **aucune** | — | `invite_unlocks` : conservée (historique), plus lue ni écrite (F3). `invites.code` (lien personnel) uniquement via `fl_*`. |
+| `events`, `activity_days`, `draw_counts`, `push_log`, `push_subscriptions`, `rate_limits`, `invites`, `invite_unlocks`, `forbidden_names`, `settings`, `staff`, `promo_creation_requests`, `discovery_referrals` | **aucune** | — | Tables serveur seulement. Les demandes ne copient pas l'e-mail du demandeur : l'admin le lit depuis `auth.users`. Les codes sans promo restent isolés de `invites`. |
 
 Stockage : bucket `avatars` **privé** (`public = false`), politique **RESTRICTIVE** `avatars_server_only` (refuse `anon` / `authenticated` même si une politique permissive large est ajoutée plus tard) ; lecture/écriture par le serveur seulement. Données et bucket conservés (photos désactivées côté API).
 Fonctions : `app_private.my_promo_ids()` / `promo_mate_ids()` = seules exceptions exécutables par `authenticated` (§5). Aucune fonction `STABLE` n'appelle de fonction qui écrit (`fl_active_membership`, `fl_quarantine_expire`, `fl_audit`, `fl_promo_for_member`, `fl_touch`, `fl_housekeeping`) : testé.

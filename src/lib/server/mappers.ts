@@ -35,6 +35,7 @@ export const photoUrl = (
 export const iso = (v: string | Date): string => new Date(v).toISOString();
 
 export const inviteUrl = (siteUrl: string, code: string): string => `${siteUrl}/j/${code}`;
+export const discoveryReferralUrl = (siteUrl: string, code: string): string => `${siteUrl}/r/${code}`;
 
 /** Lien court affiché sur les cartes : « kudo.app/j/ab12 » (sans protocole). */
 export function shortInviteLink(siteUrl: string, code: string): string {
@@ -97,6 +98,15 @@ export function adminOnlyMe(id: string, label: string, flags: { isAnonymous: boo
     promo: null,
     flamesUnread: 0,
     flamesTotal: 0,
+  };
+}
+
+/** Compte authentifié qui n'a pas encore rejoint de communauté : autorise l'accès au partage personnel. */
+export function noPromoMe(id: string, flags: { isAnonymous: boolean }): Me {
+  return {
+    id, displayName: "Étudiant", photoUrl: null, classNickname: null,
+    isAnonymous: flags.isAnonymous, notificationsEnabled: false, appInstalled: false,
+    hiddenFromPolls: true, role: "player", isAdmin: false, promo: null, flamesUnread: 0, flamesTotal: 0,
   };
 }
 
@@ -305,6 +315,17 @@ const FUNNEL_EVENTS: FunnelEvent[] = [
   "signup_attributed",
   "session_completed",
   "referral_qualified",
+  "landing_view",
+  "promo_join_intent",
+  "promo_create_intent",
+  "promo_search",
+  "public_qr_open",
+  "personal_qr_open",
+  "promo_request_started",
+  "promo_request_submitted",
+  "promo_request_accepted",
+  "promo_request_rejected",
+  "promo_opened",
 ];
 
 interface SqlBreakdown {
@@ -336,6 +357,7 @@ interface SqlKpis {
     community?: SqlBreakdown;
   } | null;
   retention?: { timezone?: string; d7Strict?: SqlRetention; d7to13?: SqlRetention } | null;
+  acquisition?: Partial<Record<"landingVisits" | "requestsPending" | "requestsAccepted" | "requestsRejected" | "promosOpen" | "promosWaiting" | "usersActivated" | "cardShares" | "personalSignups", Num>> | null;
 }
 
 const n = (v: Num | undefined | null) => Number(v ?? 0);
@@ -380,6 +402,19 @@ export function toKpis(sql: SqlKpis): Kpis & { sampleSizes: Record<string, numbe
   if (sql.retention) {
     const r = (x: SqlRetention | undefined) => ({ cohort: n(x?.cohort), retained: n(x?.retained), rate: n(x?.rate) });
     out.retention = { timezone: sql.retention.timezone ?? "Africa/Abidjan", d7Strict: r(sql.retention.d7Strict), d7to13: r(sql.retention.d7to13) };
+  }
+  if (sql.acquisition) {
+    out.acquisition = {
+      landingVisits: n(sql.acquisition.landingVisits),
+      requestsPending: n(sql.acquisition.requestsPending),
+      requestsAccepted: n(sql.acquisition.requestsAccepted),
+      requestsRejected: n(sql.acquisition.requestsRejected),
+      promosOpen: n(sql.acquisition.promosOpen),
+      promosWaiting: n(sql.acquisition.promosWaiting),
+      usersActivated: n(sql.acquisition.usersActivated),
+      cardShares: n(sql.acquisition.cardShares),
+      personalSignups: n(sql.acquisition.personalSignups),
+    };
   }
   return out;
 }

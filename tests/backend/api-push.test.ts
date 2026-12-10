@@ -250,8 +250,9 @@ describe("dispatcher", () => {
       /^Un Kudo de bienvenue de l'équipe t'attend$/,
       /^Nouvelle session disponible$/,
       /^Ta communauté a \d+ nouveaux inscrits$/,
+      /^Ta promotion est ouverte\. À toi de jouer !$/,
     ];
-    expect([...PUSH_KINDS].sort()).toEqual(["new_kudo", "promo_new_members", "session_ready", "welcome"]);
+    expect([...PUSH_KINDS].sort()).toEqual(["new_kudo", "promo_new_members", "promo_opened", "session_ready", "welcome"]);
     for (const kind of PUSH_KINDS) {
       for (const count of [1, 3]) {
         const p: PushPayload = buildPushPayload(kind, count);

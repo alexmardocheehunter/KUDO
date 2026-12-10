@@ -131,7 +131,11 @@ export const inviteInfoSchema = z.strictObject({
   code: z.string().min(1),
   url: z.string().min(1),
   joinedCount: count,
-  promo: promoPublicSchema,
+  visitCount: count.optional(),
+  signupCount: count.optional(),
+  eligibleCount: count.optional(),
+  activatedCount: count.optional(),
+  promo: promoPublicSchema.nullable(),
 });
 
 // ───────────── Sondage ─────────────
@@ -209,6 +213,17 @@ export const funnelEventSchema = z.enum([
   "signup_attributed",
   "session_completed",
   "referral_qualified",
+  "landing_view",
+  "promo_join_intent",
+  "promo_create_intent",
+  "promo_search",
+  "public_qr_open",
+  "personal_qr_open",
+  "promo_request_started",
+  "promo_request_submitted",
+  "promo_request_accepted",
+  "promo_request_rejected",
+  "promo_opened",
 ]);
 export const clientFunnelEventSchema = z.enum([
   "install_prompt_shown",
@@ -308,6 +323,17 @@ export const kpiGrowthSchema = z.strictObject({
 });
 export const retentionRateSchema = z.strictObject({ cohort: count, retained: count, rate: z.number().min(0).max(1) });
 export const kpiRetentionSchema = z.strictObject({ timezone: z.string().min(1), d7Strict: retentionRateSchema, d7to13: retentionRateSchema });
+export const kpiAcquisitionSchema = z.strictObject({
+  landingVisits: count,
+  requestsPending: count,
+  requestsAccepted: count,
+  requestsRejected: count,
+  promosOpen: count,
+  promosWaiting: count,
+  usersActivated: count,
+  cardShares: count,
+  personalSignups: count,
+});
 
 export const kpisSchema = z.strictObject({
   windowDays: z.number().int().min(1),
@@ -321,6 +347,7 @@ export const kpisSchema = z.strictObject({
   sampleSizes: z.record(z.string(), z.number()).optional(),
   growth: kpiGrowthSchema.optional(),
   retention: kpiRetentionSchema.optional(),
+  acquisition: kpiAcquisitionSchema.optional(),
 });
 
 export const adminAuditEntrySchema = z.strictObject({

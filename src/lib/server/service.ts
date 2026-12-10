@@ -3,7 +3,7 @@ import { isDemoCode, isVercelProduction } from "./config";
 import type { AuthUser } from "./auth";
 import { ApiError, Errors } from "./errors";
 import type { Deps } from "./deps";
-import { adminOnlyMe, toMe, type SqlMe } from "./mappers";
+import { adminOnlyMe, noPromoMe, toMe, type SqlMe } from "./mappers";
 import { resolveStaff, type Staff } from "./http";
 
 /**
@@ -15,8 +15,11 @@ export async function buildMe(deps: Deps, user: AuthUser, isAdmin: boolean): Pro
     const sql = await deps.db.rpc<SqlMe>("fl_get_me", { p_user: user.id, p_is_anonymous: user.isAnonymous });
     return toMe(sql, { isAnonymous: user.isAnonymous, isAdmin, photos: deps.config.photosEnabled });
   } catch (e) {
-    if (isAdmin && e instanceof ApiError && e.code === "not_found") {
-      return adminOnlyMe(user.id, "Admin", { isAnonymous: user.isAnonymous });
+    if (e instanceof ApiError && e.code === "not_found") {
+      if (isAdmin) return adminOnlyMe(user.id, "Admin", { isAnonymous: user.isAnonymous });
+      if (await deps.db.rpc<boolean>("fl_user_exists", { p_user: user.id })) {
+        return noPromoMe(user.id, { isAnonymous: user.isAnonymous });
+      }
     }
     throw e;
   }

@@ -11,6 +11,29 @@ export const inviteCodeSchema = z
   .max(32, "Code d'invitation invalide.")
   .regex(/^[A-Za-z0-9]+$/, "Code d'invitation invalide.");
 
+export const promoSearchQuerySchema = z.object({
+  etablissement: z.string().trim().min(1).max(120).optional(),
+  filiere: z.string().trim().min(1).max(120).optional(),
+  niveau: z.string().trim().min(1).max(40).optional(),
+  annee: z.string().trim().min(1).max(20).optional(),
+});
+export const promoRequestSchema = z.object({
+  firstName: displayNameSchema,
+  etablissement: z.string().trim().min(2).max(120),
+  filiere: z.string().trim().min(1).max(120),
+  niveau: z.string().trim().min(1).max(40),
+  annee: z.string().trim().min(1).max(20),
+  isAdult: z.boolean(),
+});
+export const promoRequestResponseSchema = z.object({ id: idSchema, response: z.string().trim().min(3).max(500) });
+export const promoRequestReviewSchema = z.object({
+  action: z.enum(["accept", "reject", "more_info"]),
+  note: z.string().trim().max(500).optional(),
+});
+export const publicEventSchema = z.object({
+  event: z.enum(["landing_view", "promo_join_intent", "promo_create_intent", "promo_search", "public_qr_open", "promo_request_started"]),
+});
+
 /**
  * Inscription : prénom + case « 18 ans ou plus ». Le genre n'est plus demandé : un éventuel `gender`
  * envoyé par un ancien client est ignoré (jamais stocké). `classNickname` reste accepté (compatibilité).

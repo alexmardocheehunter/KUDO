@@ -195,7 +195,7 @@ describe("sondage", () => {
     }
     expect(s.status).toBe("pause");
     const pause = s as Extract<SessionState, { status: "pause" }>;
-    expect(pause.invite.promo.id).toBeTruthy();
+    expect(pause.invite.promo?.id).toBeTruthy();
     expect(mustParse(sessionStateSchema, await sessionOf(me), "GET /api/session pendant la pause").status).toBe("pause");
   });
 

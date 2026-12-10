@@ -223,7 +223,9 @@ describe("matrice 14 : attribution correcte des deux liens", () => {
     const [m] = await t.q<{ referrer_id: string | null; via_player_link: boolean }>("select referrer_id, via_player_link from memberships where user_id=$1", [friend.id]);
     expect(m).toEqual({ referrer_id: null, via_player_link: false });
     await finishSession(t, friend.id);
-    expect((await events(t, "referral_qualified", friend.id))).toHaveLength(0);
+    expect((await events(t, "referral_qualified", friend.id))).toEqual([
+      expect.objectContaining({ link_kind: "community", referrer_id: null }),
+    ]);
     expect(promo.id).toBeTruthy();
   });
 });

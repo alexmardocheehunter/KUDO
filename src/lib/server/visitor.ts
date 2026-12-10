@@ -7,7 +7,9 @@ import type { ServerConfig } from "./config";
  * Ce n'est pas un contrôle infaillible : vider les cookies suffit à le contourner.
  */
 export const VISITOR_COOKIE = "fl_vid";
+export const PERSONAL_REFERRAL_COOKIE = "kudo_ref";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const REFERRAL_RE = /^[a-f0-9]{14}$/i;
 
 export function readVisitorId(req: Request): string | null {
   const header = req.headers.get("cookie");
@@ -24,6 +26,25 @@ export function readVisitorId(req: Request): string | null {
 
 export function newVisitorId(): string {
   return crypto.randomUUID();
+}
+
+export function readPersonalReferralCode(req: Request): string | null {
+  const header = req.headers.get("cookie");
+  if (!header) return null;
+  for (const part of header.split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+    if (name === PERSONAL_REFERRAL_COOKIE) {
+      const value = rest.join("=").trim();
+      return REFERRAL_RE.test(value) ? value.toLowerCase() : null;
+    }
+  }
+  return null;
+}
+
+export function personalReferralSetCookie(code: string, config: Pick<ServerConfig, "isProduction">): string {
+  const parts = [`${PERSONAL_REFERRAL_COOKIE}=${code}`, "Path=/", "Max-Age=2592000", "HttpOnly", "SameSite=Lax"];
+  if (config.isProduction) parts.push("Secure");
+  return parts.join("; ");
 }
 
 export function visitorSetCookie(id: string, config: Pick<ServerConfig, "isProduction">): string {

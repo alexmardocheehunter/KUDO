@@ -6,6 +6,6 @@ import { kpisQuerySchema } from "@/lib/server/schemas";
 export const GET = route(async (req, _ctx, deps) => {
   await requireAdmin(req, deps);
   const days = parseParam(kpisQuerySchema, new URL(req.url).searchParams.get("days") ?? "28", "days");
-  const sql = await deps.db.rpc<Parameters<typeof toKpis>[0]>("fl_admin_kpis", { p_days: days });
+  const sql = await deps.db.rpc<Parameters<typeof toKpis>[0]>("fl_admin_acquisition_kpis", { p_days: days });
   return json(toKpis(sql));
 });

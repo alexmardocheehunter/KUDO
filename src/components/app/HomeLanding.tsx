@@ -103,6 +103,9 @@ export function HomeLanding() {
             <Link className="fl-link text-[16px]" href="/j/esatic-rt-l3">
               ESATIC · Réseaux &amp; Télécoms · L3 : communauté ouverte
             </Link>
+            <a className="fl-link text-[16px]" href="/galerie/index.html" target="_blank" rel="noreferrer">
+              Voir la galerie des 39 écrans ↗
+            </a>
           </div>
         </Card>
       )}

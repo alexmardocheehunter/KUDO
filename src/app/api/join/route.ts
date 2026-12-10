@@ -3,7 +3,7 @@ import { json, rateLimit, readJson, requireUser, route } from "@/lib/server/http
 import { assertNamesAllowed } from "@/lib/server/names";
 import { joinSchema } from "@/lib/server/schemas";
 import { assertInviteCodeAllowed, buildMe } from "@/lib/server/service";
-import { newVisitorId, readVisitorId, visitorSetCookie } from "@/lib/server/visitor";
+import { newVisitorId, readPersonalReferralCode, readVisitorId, visitorSetCookie } from "@/lib/server/visitor";
 
 /**
  * Inscription : prénom + case « 18 ans ou plus » (le genre n'est plus demandé). Exige une session (compte anonyme
@@ -31,6 +31,7 @@ export const POST = route(async (req, _ctx, deps) => {
     p_display_name: body.displayName,
     p_class_nickname: body.classNickname ? body.classNickname : null,
     p_visitor_id: deps.config.singleAccountPerBrowser ? visitor : null,
+    p_discovery_referral_code: readPersonalReferralCode(req),
   });
   const me = await buildMe(deps, user, false);
   return json({ me }, 201, issueCookie ? { "Set-Cookie": visitorSetCookie(visitor, deps.config) } : {});

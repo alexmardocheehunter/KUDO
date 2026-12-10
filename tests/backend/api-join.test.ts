@@ -203,12 +203,12 @@ describe("GET /api/promos/by-invite/{code} (public)", () => {
 });
 
 describe("GET /api/me", () => {
-  it("401 sans session, 404 sans profil, profil synthétique pour un admin Google lié", async () => {
+  it("401 sans session, profil synthétique sans communauté et pour un admin Google lié", async () => {
     expect((await call(getMe, "GET", "/api/me")).status).toBe(401);
     const user = await app.newAuthUser();
-    const none = await call<{ error: { code: string } }>(getMe, "GET", "/api/me", { user });
-    expect(none.status).toBe(404);
-    expect(none.body.error.code).toBe("not_found");
+    const none = await call<Me>(getMe, "GET", "/api/me", { user });
+    expect(none.status).toBe(200);
+    expect(none.body).toMatchObject({ promo: null, isAdmin: false });
 
     const admin = { id: user.id, googleEmail: "alex@example.test" };
     const r = await call<Me>(getMe, "GET", "/api/me", { user: admin });
@@ -216,7 +216,8 @@ describe("GET /api/me", () => {
     expect(r.body).toMatchObject({ isAdmin: true, promo: null, isAnonymous: false });
 
     // un e-mail admin sans Google lié (anonyme) ne donne aucun droit
-    const fake = await call<{ error: { code: string } }>(getMe, "GET", "/api/me", { user: { id: user.id, email: "alex@example.test", anonymous: true } });
-    expect(fake.status).toBe(404);
+    const fake = await call<Me>(getMe, "GET", "/api/me", { user: { id: user.id, email: "alex@example.test", anonymous: true } });
+    expect(fake.status).toBe(200);
+    expect(fake.body).toMatchObject({ promo: null, isAdmin: false, isAnonymous: true });
   });
 });

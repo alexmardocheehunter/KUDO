@@ -15,7 +15,7 @@ import type { PushPayload } from "@/lib/contracts/types";
  * Plafond : 2 par jour toutes catégories confondues, silence 22 h – 7 h (Africa/Abidjan) : appliqués par
  * `fl_push_plan` / `fl_push_reserve` (docs/DB-CONTRACT.md) et revérifiés par le dispatcher (dispatch.ts).
  */
-export const PUSH_KINDS = ["new_kudo", "welcome", "session_ready", "promo_new_members"] as const;
+export const PUSH_KINDS = ["new_kudo", "welcome", "session_ready", "promo_new_members", "promo_opened"] as const;
 export type PushKind = (typeof PUSH_KINDS)[number];
 
 export const PUSH_TITLE = "Kudo";
@@ -26,6 +26,7 @@ export const PUSH_URLS: Record<PushKind, string> = {
   welcome: "/flammes",
   session_ready: "/sondage",
   promo_new_members: "/sondage",
+  promo_opened: "/sondage",
 };
 
 export function isPushKind(v: unknown): v is PushKind {
@@ -67,6 +68,9 @@ export function buildPushPayload(kind: PushKind, count = 1, batchTag?: string | 
       break;
     case "promo_new_members":
       body = `Ta communauté a ${n} nouveaux inscrits`;
+      break;
+    case "promo_opened":
+      body = "Ta promotion est ouverte. À toi de jouer !";
       break;
   }
   // Une notification par lot : le tag (et le `tag` Web Push) est celui de la catégorie, jamais de contenu privé.
